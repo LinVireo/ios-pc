@@ -1,0 +1,41 @@
+# 本地敏感数据与私密目录（绝不入库）
+local/
+*.local.conf
+*.local.list
+*.p12
+*.cer
+*.pem
+*.key
+*.mobileconfig
+*.har
+*.pcap
+*.pcapng
+*secret*
+*token*
+*cookie*
+.env
+CLAUDE.local.md
+*.local.md
+
+# 仅保留在本地的辅助工具、共享源与说明（不推送到 GitHub 公开仓库）
+tools/
+shared/
+README.md
+
+# AI 助手与编辑器工作区缓存
+.pi/
+.claude/
+.cursor/
+
+# 运行时与系统垃圾
+.ruff_cache/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+
+# 临时构建产物
+dist/

@@ -1,0 +1,28 @@
+# Generated from shared/rules/ai.txt — DO NOT EDIT DIRECTLY
+# 个人 AI / 服务路由源（纯类型与值，不含策略名）
+# 由 tools/sync_rules.py 编译生成 loon/rules/ 与 qx/rules/ 原生格式
+
+# --- OpenAI / ChatGPT ---
+host-suffix, openai.com, AI
+host-suffix, chatgpt.com, AI
+host-suffix, oaistatic.com, AI
+host-suffix, oaiusercontent.com, AI
+host-suffix, auth0.com, AI
+
+# --- Anthropic / Claude ---
+host-suffix, anthropic.com, AI
+host-suffix, claude.ai, AI
+host-suffix, claudeusercontent.com, AI
+
+# --- Google Gemini / AI Studio ---
+host-suffix, gemini.google.com, AI
+host-suffix, aistudio.google.com, AI
+host-suffix, generativelanguage.googleapis.com, AI
+host-suffix, alkalimakersuite-pa.clients6.google.com, AI
+host-suffix, makersuite.google.com, AI
+
+# --- Perplexity / Cursor / Copilot ---
+host-suffix, perplexity.ai, AI
+host-suffix, cursor.sh, AI
+host-suffix, cursor.com, AI
+host-suffix, githubcopilot.com, AI

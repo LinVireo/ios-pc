@@ -1,0 +1,28 @@
+# Generated from shared/rules/ai.txt — DO NOT EDIT DIRECTLY
+# 个人 AI / 服务路由源（纯类型与值，不含策略名）
+# 由 tools/sync_rules.py 编译生成 loon/rules/ 与 qx/rules/ 原生格式
+
+# --- OpenAI / ChatGPT ---
+DOMAIN-SUFFIX,openai.com
+DOMAIN-SUFFIX,chatgpt.com
+DOMAIN-SUFFIX,oaistatic.com
+DOMAIN-SUFFIX,oaiusercontent.com
+DOMAIN-SUFFIX,auth0.com
+
+# --- Anthropic / Claude ---
+DOMAIN-SUFFIX,anthropic.com
+DOMAIN-SUFFIX,claude.ai
+DOMAIN-SUFFIX,claudeusercontent.com
+
+# --- Google Gemini / AI Studio ---
+DOMAIN-SUFFIX,gemini.google.com
+DOMAIN-SUFFIX,aistudio.google.com
+DOMAIN-SUFFIX,generativelanguage.googleapis.com
+DOMAIN-SUFFIX,alkalimakersuite-pa.clients6.google.com
+DOMAIN-SUFFIX,makersuite.google.com
+
+# --- Perplexity / Cursor / Copilot ---
+DOMAIN-SUFFIX,perplexity.ai
+DOMAIN-SUFFIX,cursor.sh
+DOMAIN-SUFFIX,cursor.com
+DOMAIN-SUFFIX,githubcopilot.com

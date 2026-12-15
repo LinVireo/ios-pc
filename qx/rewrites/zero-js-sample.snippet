@@ -1,0 +1,10 @@
+# QX 1.9.0 零 JS 原生复写示例（reject-* + jsonjq）
+# 说明：与 Loon 插件保持思路一致，优先用 reject-dict / jsonjq 替代 JS 以降低 NetworkExtension 内存占用
+
+hostname = app-measurement.com, *.crashlytics.com
+
+^https?:\/\/app-measurement\.com\/a$ url reject-dict
+^https?:\/\/[^/]*\.crashlytics\.com\/ url reject-200
+
+# jsonjq 示例（需要目标接口返回 JSON 时按需参考启用）：
+# ^https?:\/\/api\.example\.com\/v1\/config$ url jsonjq-response-body 'del(.ads, .tracking)'
