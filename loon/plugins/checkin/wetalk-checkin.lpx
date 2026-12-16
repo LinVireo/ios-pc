@@ -9,10 +9,11 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
 cron = input, "20 8,20 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 20 8,20 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/api\.wetalkapp\.com\/app\/(?:queryBalanceAndBonus|checkIn|videoBonus)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with tag="WeTalk捕获凭据"
+request if ${url} ~= /^https:\/\/api\.wetalkapp\.com\/app\/(?:queryBalanceAndBonus|checkIn|videoBonus)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with enable=${capture}, tag="WeTalk捕获凭据"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with timeout=180, tag="WeTalk 自动签到与视频奖励"
 
 [Mitm]

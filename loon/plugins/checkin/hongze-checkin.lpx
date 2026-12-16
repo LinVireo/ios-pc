@@ -9,10 +9,11 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
 cron = input, "8 1 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 8 1 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/app\.hongze\.net\/mag\/user\/v1\/User\/getUserInfo/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js") with tag="洪泽论坛捕获账号"
+request if ${url} ~= /^https:\/\/app\.hongze\.net\/mag\/user\/v1\/User\/getUserInfo/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js") with enable=${capture}, tag="洪泽论坛捕获账号"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js") with timeout=60, tag="洪泽论坛多账号签到"
 
 [Mitm]

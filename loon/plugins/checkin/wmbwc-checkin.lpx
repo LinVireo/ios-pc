@@ -9,11 +9,12 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
 city = input, "南宁市", type=string, tag = 查询城市, desc = 用于用户信息查询的默认城市
 cron = input, "15 8 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 08:15 执行
 
 [Script]
-request if ${url} ~= /^https:\/\/wmapp-api\.waimaimingtang\.com\/api\/api\/v2\/user\/api_user_info_one/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js") with requires_body=true, tag="歪麦捕获凭据"
+request if ${url} ~= /^https:\/\/wmapp-api\.waimaimingtang\.com\/api\/api\/v2\/user\/api_user_info_one/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js") with enable=${capture}, requires_body=true, tag="歪麦捕获凭据"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js", {${city}}) with timeout=60, tag="歪麦霸王餐签到"
 
 [Mitm]

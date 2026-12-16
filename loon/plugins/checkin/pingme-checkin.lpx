@@ -9,10 +9,11 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
 cron = input, "30 8,20 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 30 8,20 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/api\.pingmeapp\.net\/app\/queryBalanceAndBonus/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js") with tag="PingMe捕获凭据"
+request if ${url} ~= /^https:\/\/api\.pingmeapp\.net\/app\/queryBalanceAndBonus/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js") with enable=${capture}, tag="PingMe捕获凭据"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js") with timeout=180, tag="PingMe 自动签到与视频奖励"
 
 [Mitm]

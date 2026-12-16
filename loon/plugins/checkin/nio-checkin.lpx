@@ -9,11 +9,12 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
 cron = input, "40 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 40 8 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/gateway-front-external\.nio\.com\/moat\/2001244\/n\/c\/csd-config\/config/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with tag="蔚来捕获配置头"
-request if ${url} ~= /^https:\/\/app\.nio\.com\/n\/c\/award\/v2\/checkin/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with tag="蔚来捕获签到头"
+request if ${url} ~= /^https:\/\/gateway-front-external\.nio\.com\/moat\/2001244\/n\/c\/csd-config\/config/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with enable=${capture}, tag="蔚来捕获配置头"
+request if ${url} ~= /^https:\/\/app\.nio\.com\/n\/c\/award\/v2\/checkin/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with enable=${capture}, tag="蔚来捕获签到头"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with timeout=60, tag="蔚来签到与惊喜商城"
 
 [Mitm]

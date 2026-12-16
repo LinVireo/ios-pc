@@ -9,11 +9,13 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 捕获签到参数开关, desc = 首次手动签到捕获参数时开启，抓完后可关闭
+refresh = switch, true, type=boolean, tag = 静默刷新Cookie开关, desc = 打开 QQ 音乐时自动续期短效 Cookie，建议保持开启
 cron = input, "11 11 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 11:11 执行
 
 [Script]
-request if ${url} ~= /^https?:\/\/u6\.y\.qq\.com\/cgi-bin\/musicu\.fcg$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with tag="QQ音乐刷新Cookie"
-request if ${url} ~= /^https:\/\/u6\.y\.qq\.com\/cgi-bin\/musics\.fcg\?_webcgikey=EveryDaySignLvzScore&_=\d+&sign=\w+$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with requires_body=true, tag="QQ音乐捕获签到参数"
+request if ${url} ~= /^https?:\/\/u6\.y\.qq\.com\/cgi-bin\/musicu\.fcg$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with enable=${refresh}, tag="QQ音乐刷新Cookie"
+request if ${url} ~= /^https:\/\/u6\.y\.qq\.com\/cgi-bin\/musics\.fcg\?_webcgikey=EveryDaySignLvzScore&_=\d+&sign=\w+$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with enable=${capture}, requires_body=true, tag="QQ音乐捕获签到参数"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with timeout=30, tag="QQ音乐绿钻签到"
 
 [Mitm]

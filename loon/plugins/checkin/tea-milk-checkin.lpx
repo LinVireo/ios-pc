@@ -9,11 +9,12 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
 cron = input, "10 8 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 08:10 执行
 
 [Script]
-response if ${url} ~= /^https:\/\/(webapi|webapi2)\.qmai\.cn\/web\/seller\/(oauth\/flash-sale-login|account\/login-minp)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with requires_body=true, timeout=60, tag="奶茶获取Token"
-request if ${url} ~= /^https:\/\/(webapi|webapi2|qmwebapi)\.qmai\.cn\/web\/(catering\/integral|cmk-center)\/sign\/(signIn|takePartInSign)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with requires_body=true, timeout=60, tag="奶茶获取签到活动ID"
+response if ${url} ~= /^https:\/\/(webapi|webapi2)\.qmai\.cn\/web\/seller\/(oauth\/flash-sale-login|account\/login-minp)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with enable=${capture}, requires_body=true, timeout=60, tag="奶茶获取Token"
+request if ${url} ~= /^https:\/\/(webapi|webapi2|qmwebapi)\.qmai\.cn\/web\/(catering\/integral|cmk-center)\/sign\/(signIn|takePartInSign)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with enable=${capture}, requires_body=true, timeout=60, tag="奶茶获取签到活动ID"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with timeout=180, tag="奶茶多合一签到"
 
 [Mitm]

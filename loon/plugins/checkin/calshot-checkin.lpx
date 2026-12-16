@@ -9,10 +9,11 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
 cron = input, "1 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 1 8 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/calshotapi\.sdtsdt\.net\/api\/v1\/(check-ins\/statistics|co-builder\/profile)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js") with tag="CalShot捕获请求头"
+request if ${url} ~= /^https:\/\/calshotapi\.sdtsdt\.net\/api\/v1\/(check-ins\/statistics|co-builder\/profile)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js") with enable=${capture}, tag="CalShot捕获请求头"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js") with timeout=30, tag="CalShot 每日打卡"
 
 [Mitm]

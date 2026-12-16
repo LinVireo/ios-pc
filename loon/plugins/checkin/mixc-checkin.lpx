@@ -9,10 +9,11 @@
 #!date = 2026-12-16
 
 [Argument]
+capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
 cron = input, "1 0 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 1 0 * * *
 
 [Script]
-request if ${url} ~= /^https?:\/\/app\.mixcapp\.com\/mixc\/gateway/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js") with requires_body=true, tag="一点万象捕获参数"
+request if ${url} ~= /^https?:\/\/app\.mixcapp\.com\/mixc\/gateway/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js") with enable=${capture}, requires_body=true, tag="一点万象捕获参数"
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js") with timeout=30, tag="一点万象自动签到"
 
 [Mitm]
