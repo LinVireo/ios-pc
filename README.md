@@ -9,7 +9,7 @@ ios-pc/
 ├── loon/
 │   ├── loon.conf                  # Loon 3.5+ 主配置（14 段官方顺序，零私密）
 │   ├── plugins/
-│   │   ├── checkin/               # 自动化签到插件 (17)
+│   │   ├── checkin/               # 自动化签到插件 (18)
 │   │   ├── adblock/               # 去广告与页面净化插件 (4)
 │   │   └── tools/                 # AI 接入、节点检测与测速工具插件 (4)
 │   └── rules/                     # 本地自定义规则
@@ -25,10 +25,11 @@ ios-pc/
 
 - **Loon 主配置**：`https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf`
 
-## 自动化签到（17）
+## 自动化签到（18）
 
 | 名称 | 说明 | Loon 一键导入 | QX 重写 |
 | --- | --- | --- | --- |
+| **大肥鱼 (apikey.casa) 双号错峰签到** | 免 MITM、无需 BoxJs！支持双账号邮箱登录 + Token 自动续期、独立出口节点隔离（防同 IP 关联）、非整点错峰 Cron 与随机抖动延迟 | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/checkin/apikey-casa-checkin.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/apikey-casa-checkin.snippet) |
 | **B站每日签到** | 免 MITM 证书！一键扫码登录或参数填 Cookie，每日自动完成任务检查、分享(+5经验)与可选投币 | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/checkin/bili-checkin.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/bili-checkin.snippet) |
 | **B站星榜全网热播推送** | 每日定时拉取 B 站星榜全网热播并推送封面通知（无需抓包/MITM） | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/checkin/bili-hot-rank.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/bili-hot-rank.snippet) |
 | **CalShot 每日打卡** | 打开 App 自动捕获 Authorization，每日定时自动打卡（已去除明文日志与空变量修复） | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/checkin/calshot-checkin.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/calshot-checkin.snippet) |

@@ -1,0 +1,22 @@
+#!name = 大肥鱼 (apikey.casa) 双号错峰签到
+#!desc = 免 MITM、无需 BoxJs！支持双账号邮箱登录 + Token 自动续期、独立出口节点隔离（防同 IP 关联）、非整点错峰 Cron 与随机抖动延迟。留空账号2即仅跑单号。
+#!author = LinVireo
+#!homepage = https://github.com/LinVireo/ios-pc
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+cron1 = input, "17 8 * * *", tag = 账号1定时(非整点), desc = 账号1每日签到 Cron（默认 08:17，避开整点高峰）
+email1 = input, "", tag = 账号1邮箱, desc = 大肥鱼登录邮箱（仅存本机 Loon，不外传）
+password1 = input, "", tag = 账号1密码, desc = 大肥鱼登录密码（仅存本机 Loon，不外传）
+node1 = input, "", tag = 账号1出口策略/节点, desc = 可选：填 Loon 策略组或节点名（如 DIRECT / 🇭🇰 香港节点），留空走默认规则
+cron2 = input, "43 9 * * *", tag = 账号2定时(错峰非整点), desc = 账号2每日签到 Cron（默认 09:43，与账号1错开 1 小时以上）
+email2 = input, "", tag = 账号2邮箱(可选), desc = 第二个账号邮箱，留空则自动跳过不执行
+password2 = input, "", tag = 账号2密码(可选), desc = 第二个账号密码
+node2 = input, "", tag = 账号2出口策略/节点, desc = 强烈建议与账号1填不同节点/策略组（如 🇯🇵 日本节点 / 🇸🇬 新加坡节点）实现 IP 隔离
+jitter_max = input, "25", tag = 随机延迟上限(秒), desc = 触发后随机等待 0~N 秒再签到（上限 45 秒，填 0 关闭）
+notify = switch, true, tag = 每次推送通知, desc = 关闭后仅在失败时推送提醒
+
+[Script]
+cron "{cron1}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js, timeout=90, tag=大肥鱼签到-账号1, argument=[{email1},{password1},{node1},{jitter_max},{notify}]
+cron "{cron2}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js, timeout=90, tag=大肥鱼签到-账号2, argument=[{email2},{password2},{node2},{jitter_max},{notify}]

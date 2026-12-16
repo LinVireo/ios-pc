@@ -1,0 +1,8 @@
+# 大肥鱼 (apikey.casa) 自动签到 - Quantumult X 任务片段（免 MITM）
+# 凭据配置方式（任选其一，通过 BoxJs 写入 $prefs，无需修改脚本）：
+# 1. JSON 数组键 apikey_casa_accounts:
+#    [{"email":"a@example.com","password":"***","node":"🇭🇰 香港节点"},{"email":"b@example.com","password":"***","node":"🇯🇵 日本节点"}]
+# 2. 或分项键: apikey_casa_email1 / apikey_casa_password1 / apikey_casa_node1（以及 2）
+# 建议将定时表达式设为非整点（如 17 8 * * *）。
+
+17 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js, tag=大肥鱼自动签到, enabled=true

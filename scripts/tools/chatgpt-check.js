@@ -74,7 +74,9 @@ function createEnv(name) {
       }
     }
     if (isQX) {
-      return $task.fetch({ url: base.url, method, headers, body, timeout: timeoutMs })
+      const qxReq = { url: base.url, method, headers, body, timeout: timeoutMs };
+      if (base.opts) qxReq.opts = base.opts;
+      return $task.fetch(qxReq)
         .then((r) => ({ status: r.statusCode ?? r.status ?? 0, headers: r.headers || {}, body: r.body || "" }));
     }
     if (isLoon || isSurge) {
@@ -83,6 +85,8 @@ function createEnv(name) {
         return Promise.reject(new Error(`Unsupported HTTP method on ${platform}: ${method}`));
       }
       const req = { url: base.url, headers, body, timeout: Math.max(1, Math.ceil(timeoutMs / 1000)) };
+      if (base.node) req.node = base.node;
+      if (base.policy) req.policy = base.policy;
       return new Promise((resolve, reject) => {
         fn.call($httpClient, req, (err, resp, respBody) => {
           if (err) reject(err);
