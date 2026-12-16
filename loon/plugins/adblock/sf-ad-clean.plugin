@@ -2,6 +2,7 @@
 #!desc = 零 JS 纯重写：移除顺丰视频标签、积分商城推荐、信息流广告与推荐。
 #!author = 怎么肥事 (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Orz-3/mini/master/Color/sfexpress.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告

@@ -2,6 +2,7 @@
 #!desc = 手动签到一次捕获请求体，后续每日定时自动签到
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Category_Medical.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

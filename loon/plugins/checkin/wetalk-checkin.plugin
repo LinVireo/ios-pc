@@ -2,6 +2,7 @@
 #!desc = 多账号自动捕获凭据，每日定时签到并领取视频奖励（30.6.3）
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Talkatone.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

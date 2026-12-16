@@ -2,6 +2,7 @@
 #!desc = 免 MITM 证书：支持扫码登录或手动填写 Cookie（仅存本机），每日自动完成任务检查、分享(+5经验)与可选投币。
 #!author = zhiaon (v1.2.2, Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/bilibili.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

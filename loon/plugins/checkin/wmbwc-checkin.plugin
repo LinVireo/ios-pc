@@ -2,6 +2,7 @@
 #!desc = 进入「我的」页面自动保存多账号，每日定时自动签到并完成视频任务。
 #!author = zv201413 (ported by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/WaiMaiBaWangCan.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

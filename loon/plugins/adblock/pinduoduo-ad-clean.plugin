@@ -2,6 +2,7 @@
 #!desc = 精简拼多多底栏为首页/聊天/我的，净化弹窗与顶部推荐（适用 v8.29.0）。
 #!author = 怎么肥事 (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/PinDuoDuo.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告

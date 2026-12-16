@@ -2,6 +2,7 @@
 #!desc = 免 MITM：在 Loon 节点/策略组一键并发探测 ChatGPT 网页端、会话接口与 OpenAI API 可用性、出口地区、Cloudflare 节点与延迟。
 #!author = zhiaon / LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/ChatGPT.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 工具,AI

@@ -2,6 +2,7 @@
 #!desc = 手动签到一次捕获参数，打开 App 自动静默刷新 Cookie，每日定时完成绿钻成长值签到。
 #!author = 怎么肥事 (deobfuscated & ported by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/QQMusic.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

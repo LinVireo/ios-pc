@@ -2,6 +2,7 @@
 #!desc = 免 MITM：在 Loon 节点/策略组一键检测当前出口 IP 归属、住宅/机房属性、原生/广播与风险评分。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/ipInfo.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 工具

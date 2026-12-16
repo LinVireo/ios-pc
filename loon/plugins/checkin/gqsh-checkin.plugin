@@ -2,6 +2,7 @@
 #!desc = 自动捕获锅圈食汇凭据，内置纯 JS 加解密每日定时完成签到与积分任务
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/Foodie.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到
