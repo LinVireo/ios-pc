@@ -53,7 +53,7 @@ function createEnv(name) {
 
   // 参数降级链: Loon $argument -> KV/BoxJs 持久化 -> Node env -> 默认值
   const arg = (key, fallback = "") => {
-    if (args[key] !== undefined && args[key] !== "") return args[key];
+    if (args[key] !== undefined && args[key] !== null && args[key] !== "") return args[key];
     const stored = get(key);
     if (stored !== undefined && stored !== null && stored !== "") return stored;
     return fallback;

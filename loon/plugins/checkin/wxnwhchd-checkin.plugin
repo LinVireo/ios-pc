@@ -2,6 +2,8 @@
 #!desc = 双小程序自动捕获并刷新登录态，每日定时自动签到
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
 #!tag = 签到
 #!date = 2026-12-16
 
@@ -9,9 +11,9 @@
 cron = input, "35 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 35 8 * * *
 
 [Script]
-http-response ^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\/auth\/(appletLogin|token|appAuth) script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js, requires-body=true, tag=皖小能捕获登录响应
-http-request ^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\/ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js, tag=皖小能捕获请求头
-cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js, timeout=120, tag=皖小能与芜湖充换电签到
+response if ${url} ~= /^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\/auth\/(appletLogin|token|appAuth)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with requires_body=true, tag="皖小能捕获登录响应"
+request if ${url} ~= /^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\// then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with tag="皖小能捕获请求头"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with timeout=120, tag="皖小能与芜湖充换电签到"
 
-[MITM]
+[Mitm]
 hostname = ahzhyy.ahcce.com

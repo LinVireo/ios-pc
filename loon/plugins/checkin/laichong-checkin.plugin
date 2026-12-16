@@ -2,6 +2,8 @@
 #!desc = 自动捕获并刷新莱充小程序登录态，每日定时完成签到、视频与分享任务
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
 #!tag = 签到
 #!date = 2026-12-16
 
@@ -9,8 +11,8 @@
 cron = input, "45 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 45 8 * * *
 
 [Script]
-http-request ^https:\/\/saas\.laichon\.com\/api\/app\/.* script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js, tag=莱充捕获凭据
-cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js, timeout=180, tag=莱充签到与视频分享任务
+request if ${url} ~= /^https:\/\/saas\.laichon\.com\/api\/app\/.*/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js") with tag="莱充捕获凭据"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js") with timeout=180, tag="莱充签到与视频分享任务"
 
-[MITM]
+[Mitm]
 hostname = saas.laichon.com

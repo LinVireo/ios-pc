@@ -1,7 +1,9 @@
 #!name = Keep 净化
-#!desc = 移除 Keep 广告、未读红点、搜索热词，并精简个人页与底栏（含 QX jsonjq 无损转译）
-#!author = 怎么肥事 (Loon port by LinVireo)
+#!desc = 移除 Keep 广告、未读红点与搜索热词，并精简个人页与底栏。
+#!author = 怎么肥事 (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
 #!tag = 去广告
 #!date = 2026-12-16
 
@@ -10,17 +12,17 @@ DOMAIN, hc-ssp.sm.cn, REJECT
 DOMAIN, httpdns.calorietech.com, REJECT
 
 [Rewrite]
-^https:\/\/api\.gotokeep\.com\/messenger\/v\d\/conversations\/unread reject-dict
-^https:\/\/kad\.gotokeep\.com\/op-engine-webapp\/v\d\/ad reject-dict
-^https:\/\/api\.gotokeep\.com\/op-engine-webapp\/v\d\/ad\/preload reject-dict
-^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotHashtag\/list reject-dict
-^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotCourse\/list reject-dict
-^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotword\/list reject-dict
-^https:\/\/api\.gotokeep\.com\/search\/v\d\/default\/keyword\/list reject-dict
+request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/messenger\/v\d\/conversations\/unread/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/kad\.gotokeep\.com\/op-engine-webapp\/v\d\/ad/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/op-engine-webapp\/v\d\/ad\/preload/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotHashtag\/list/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotCourse\/list/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotword\/list/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/search\/v\d\/default\/keyword\/list/ then reject_dict(200)
 
 [Script]
-http-response ^https:\/\/api\.gotokeep\.com\/athena\/v\d\/people\/my script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/keep-ad-clean.js, requires-body=true, tag=Keep个人页精简
-http-response ^https:\/\/api\.gotokeep\.com\/config\/v\d\/basic script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/keep-ad-clean.js, requires-body=true, tag=Keep底栏与课程Tab精简
+response if ${url} ~= /^https:\/\/api\.gotokeep\.com\/athena\/v\d\/people\/my/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/keep-ad-clean.js") with requires_body=true, tag="Keep个人页精简"
+response if ${url} ~= /^https:\/\/api\.gotokeep\.com\/config\/v\d\/basic/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/keep-ad-clean.js") with requires_body=true, tag="Keep底栏与课程Tab精简"
 
-[MITM]
+[Mitm]
 hostname = kad.gotokeep.com, 42.187.199.248, api.gotokeep.com

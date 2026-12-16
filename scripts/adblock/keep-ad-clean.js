@@ -2,8 +2,8 @@
  * Keep 个人页与底栏净化（将 QX jsonjq-response-body 无损翻译为极轻跨端 JS）
  * Upstream: https://github.com/ZenmoFeiShi/Qx/blob/main/Keep.snippet (2026-04-14)
  */
-const url = $request.url || "";
-let body = $response.body || "";
+const url = (typeof $request !== "undefined" && $request && $request.url) || "";
+let body = (typeof $response !== "undefined" && $response && $response.body) || "";
 
 const DROP_GROUP_TAGS = new Set(["订单与钱包", "我的团队", "帮助中心"]);
 const DROP_COURSE_TABS = new Set(["直播", "会员"]);

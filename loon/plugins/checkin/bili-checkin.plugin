@@ -1,20 +1,22 @@
 #!name = B站每日签到
-#!desc = 免 MITM 证书！支持一键弹出 B 站登录二维码（或在参数中粘贴 Cookie）保存登录态至本机，每日自动完成任务检查、分享(+5经验)与可选投币
-#!author = zhiaon (v1.2.2, Loon 适配整理)
+#!desc = 免 MITM 证书：支持扫码登录或手动填写 Cookie（仅存本机），每日自动完成任务检查、分享(+5经验)与可选投币。
+#!author = zhiaon (v1.2.2, Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
 #!tag = 签到
 #!date = 2026-12-16
 
 [Argument]
-cron = input, "0 8 * * *", tag = 定时表达式, desc = 每天自动执行签到的 Cron（默认 08:00）
-auto = switch, true, tag = 开启自动签到, desc = 控制每日定时任务是否执行
-share = switch, true, tag = 自动分享视频, desc = 分享任务未完成时自动分享一个热门视频 (+5 经验)
-coin = select, "0", "1", "2", tag = 自动投币数量, desc = 0 不投币；1 或 2 会真实消耗账号硬币
-notifyFail = switch, true, tag = 失败时发送通知, desc = 登录失效或网络异常时弹窗提醒
-cookie = input, "", tag = 手动Cookie(可选), desc = 留空则使用扫码登录保存的本机登录态；需含 SESSDATA 与 bili_jct
+auto = switch, true, type=boolean, tag = 开启自动签到, desc = 控制每日定时任务启停
+cron = input, "13 8 * * *", type=string, tag = 定时表达式(非整点), desc = 每天自动执行签到的 Cron（默认 08:13）
+share = switch, true, type=boolean, tag = 自动分享视频, desc = 分享任务未完成时自动分享一个热门视频 (+5 经验)
+coin = select, 0, 1, 2, type=number, tag = 自动投币数量, desc = 0 不投币；1 或 2 会真实消耗账号硬币
+notifyFail = switch, true, type=boolean, tag = 失败时发送通知, desc = 登录失效或网络异常时弹窗提醒
+cookie = input, "", type=string, tag = 手动Cookie(可选), desc = 留空则使用扫码登录保存的本机登录态；需含 SESSDATA 与 bili_jct
 
 [Script]
-cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js, timeout=60, tag=B站自动签到, argument=[{auto},{share},{coin},{notifyFail},{cookie}]
-generic script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js, timeout=60, tag=B站扫码登录, argument="scan|true|true|0||true|true|"
-generic script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js, timeout=60, tag=B站立即签到, argument="manual|true|true|0||true|false|"
-generic script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js, timeout=30, tag=B站签到状态, argument="status|true|true|0||true|false|"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", {${auto}, ${share}, ${coin}, ${notifyFail}, ${cookie}}) with enable=${auto}, timeout=60, tag="B站自动签到"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "scan|true|true|0||true|true|") with timeout=60, img_url="qrcode.viewfinder.system", tag="B站扫码登录"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "manual|true|true|0||true|false|") with timeout=60, img_url="checkmark.seal.fill.system", tag="B站立即签到"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "status|true|true|0||true|false|") with timeout=30, img_url="info.circle.system", tag="B站签到状态"

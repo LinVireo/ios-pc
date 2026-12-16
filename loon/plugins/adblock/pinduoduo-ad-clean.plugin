@@ -1,7 +1,9 @@
 #!name = 拼多多底栏与弹窗净化
-#!desc = 精简拼多多底栏为首页/聊天/我的，净化弹窗与顶部推荐（v8.29.0）
-#!author = 怎么肥事 (Loon port by LinVireo)
+#!desc = 精简拼多多底栏为首页/聊天/我的，净化弹窗与顶部推荐（适用 v8.29.0）。
+#!author = 怎么肥事 (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
 #!tag = 去广告
 #!date = 2026-12-16
 
@@ -26,9 +28,9 @@ IP-CIDR, 183.194.214.21/32, REJECT, no-resolve
 IP-CIDR, 117.185.244.145/32, REJECT, no-resolve
 
 [Script]
-http-response ^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(\/refresh)?\? script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js, requires-body=true, tag=拼多多底栏净化
-http-response ^https:\/\/api\.pinduoduo\.com\/api\/(aquarius|flow)\/hungary\/(window\/)?global\/ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js, requires-body=true, tag=拼多多全局弹窗净化
-http-response ^https:\/\/api\.pinduoduo\.com\/api\/growth\/nagato\/app\/index\/gather script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js, requires-body=true, tag=拼多多横幅净化
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(\/refresh)?\?/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js") with requires_body=true, tag="拼多多底栏净化"
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/(aquarius|flow)\/hungary\/(window\/)?global\// then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js") with requires_body=true, tag="拼多多全局弹窗净化"
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/growth\/nagato\/app\/index\/gather/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js") with requires_body=true, tag="拼多多横幅净化"
 
-[MITM]
+[Mitm]
 hostname = api.pinduoduo.com

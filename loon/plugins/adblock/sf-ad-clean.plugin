@@ -1,15 +1,17 @@
 #!name = 顺丰 App 净化
-#!desc = 移除顺丰视频标签、积分商城推荐、信息流广告与推荐（零 JS 纯重写）
-#!author = 怎么肥事 (Loon port by LinVireo)
+#!desc = 零 JS 纯重写：移除顺丰视频标签、积分商城推荐、信息流广告与推荐。
+#!author = 怎么肥事 (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
 #!tag = 去广告
 #!date = 2026-12-16
 
 [Rewrite]
-^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-video\/video\/app\/video\/labelClusterList reject-dict
-^https:\/\/ucmp\.sf-express\.com\/proxy\/esgcempcore\/memberGoods\/pointMallService\/goodsList reject-dict
-^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-base\/base\/app\/ad\/queryInfoFlow reject-dict
-^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-base\/base\/app\/bms\/queryRecommend reject-dict
+request if ${url} ~= /^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-video\/video\/app\/video\/labelClusterList/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/ucmp\.sf-express\.com\/proxy\/esgcempcore\/memberGoods\/pointMallService\/goodsList/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-base\/base\/app\/ad\/queryInfoFlow/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-base\/base\/app\/bms\/queryRecommend/ then reject_dict(200)
 
-[MITM]
+[Mitm]
 hostname = ucmp.sf-express.com, ccsp-egmas.sf-express.com

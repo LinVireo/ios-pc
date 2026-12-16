@@ -2,6 +2,8 @@
 #!desc = 多账号自动捕获凭据，每日定时签到并领取视频奖励（30.6.3）
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
 #!tag = 签到
 #!date = 2026-12-16
 
@@ -9,8 +11,8 @@
 cron = input, "20 8,20 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 20 8,20 * * *
 
 [Script]
-http-request ^https:\/\/api\.wetalkapp\.com\/app\/(?:queryBalanceAndBonus|checkIn|videoBonus) script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js, tag=WeTalk捕获凭据
-cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js, timeout=180, tag=WeTalk 自动签到与视频奖励
+request if ${url} ~= /^https:\/\/api\.wetalkapp\.com\/app\/(?:queryBalanceAndBonus|checkIn|videoBonus)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with tag="WeTalk捕获凭据"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with timeout=180, tag="WeTalk 自动签到与视频奖励"
 
-[MITM]
+[Mitm]
 hostname = api.wetalkapp.com

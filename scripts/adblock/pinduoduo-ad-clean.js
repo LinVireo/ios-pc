@@ -2,8 +2,8 @@
  * 拼多多底栏与弹窗净化（跨 Loon / Quantumult X / Surge 共用纯响应脚本）
  * Upstream: https://github.com/ZenmoFeiShi/Qx/blob/main/Pinduoduo.js (v8.29.0)
  */
-const url = $request.url || "";
-let body = $response.body || "";
+const url = (typeof $request !== "undefined" && $request && $request.url) || "";
+let body = (typeof $response !== "undefined" && $response && $response.body) || "";
 
 const keepTabs = ["index.html", "chat_list.html", "personal.html"];
 
