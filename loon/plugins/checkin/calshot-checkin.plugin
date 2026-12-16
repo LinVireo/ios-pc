@@ -2,7 +2,7 @@
 #!desc = 打开 App 自动捕获登录态，每日定时自动打卡。
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
-#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Apple_Fitness.png
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4e/3b/db/4e3bdb8c-a3d4-590c-5408-b8030eec53fc/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

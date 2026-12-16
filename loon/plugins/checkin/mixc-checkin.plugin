@@ -2,7 +2,7 @@
 #!desc = 自动捕获一点万象请求参数，每日定时自动签到。
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
-#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/PuPuMall.png
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/49/dd/3349dd46-b5e9-d465-f660-de290d874d39/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

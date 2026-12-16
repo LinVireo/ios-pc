@@ -2,7 +2,7 @@
 #!desc = 登录后进入个人页自动捕获请求头，支持随机/保底鸡腿模式每日定时签到。
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
-#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Server.png
+#!icon = https://www.nodeseek.com/static/image/favicon/apple-touch-icon.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

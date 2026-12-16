@@ -2,7 +2,7 @@
 #!desc = 自动捕获蔚来登录态，每日定时签到并完成惊喜商城浏览任务
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
-#!icon = https://raw.githubusercontent.com/Orz-3/mini/master/Color/nio.png
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/03/68/c8/0368c8e5-4147-d62c-cbf9-c724aab76faf/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

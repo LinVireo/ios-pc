@@ -2,7 +2,7 @@
 #!desc = 多账号自动捕获凭据，每日定时签到并领取视频奖励
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
-#!icon = https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/PingMe.png
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a2/c5/9f/a2c59f3e-be77-cd0f-1f5c-533f933ff404/AppIcon-0-0-1x_U007emarketing-0-8-0-0-sRGB-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到

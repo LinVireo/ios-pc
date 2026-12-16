@@ -2,7 +2,7 @@
 #!desc = 拦截网易云 9.5.x 开屏广告，并清洗首页推荐 Banner、二楼入口、运营商免流弹窗与会员投放卡。
 #!author = zbsdsb (Loon v2 port by LinVireo)
 #!homepage = https://github.com/zbsdsb/loon-adblock-plugins
-#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Netease_Music.png
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/98/fe/6d/98fe6de3-0bc8-129d-2c35-2be925b479e2/appIconNew-0-0-1x_U007epad-0-1-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告
