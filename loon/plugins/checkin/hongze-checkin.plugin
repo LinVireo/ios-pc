@@ -1,0 +1,16 @@
+#!name = 洪泽论坛多账号签到
+#!desc = 进入我的页面自动保存/更新多账号 Cookie，每日定时批量签到
+#!author = 怎么肥事 (Loon port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+cron = input, "8 1 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 8 1 * * *
+
+[Script]
+http-request ^https:\/\/app\.hongze\.net\/mag\/user\/v1\/User\/getUserInfo script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js, tag=洪泽论坛捕获账号
+cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js, timeout=60, tag=洪泽论坛多账号签到
+
+[MITM]
+hostname = app.hongze.net

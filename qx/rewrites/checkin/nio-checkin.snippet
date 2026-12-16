@@ -1,0 +1,9 @@
+#!name = 蔚来签到与惊喜商城
+#!desc = 自动捕获蔚来登录态，每日定时签到并完成惊喜商城浏览任务
+#!task_local = 40 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js, tag=蔚来签到与惊喜商城, enabled=true
+#!author = 怎么肥事 (synced by LinVireo)
+
+^https:\/\/gateway-front-external\.nio\.com\/moat\/2001244\/n\/c\/csd-config\/config url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js
+^https:\/\/app\.nio\.com\/n\/c\/award\/v2\/checkin url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js
+
+hostname = app.nio.com, gateway-front-external.nio.com

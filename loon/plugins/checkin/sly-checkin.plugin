@@ -1,0 +1,16 @@
+#!name = 随乐游公众号签到
+#!desc = 捕获随乐游登录态，每日定时自动签到领时长（已修复空头崩溃并移除明文 Cookie 日志）
+#!author = 怎么肥事 (Loon port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+cron = input, "1 0 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 1 0 * * *
+
+[Script]
+http-request ^https:\/\/m\.suileyoo\.com\/api\/user\/profile script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/sly-checkin.js, tag=随乐游捕获凭据
+cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/sly-checkin.js, timeout=30, tag=随乐游公众号签到
+
+[MITM]
+hostname = m.suileyoo.com

@@ -17,10 +17,9 @@ local/
 CLAUDE.local.md
 *.local.md
 
-# 仅保留在本地的辅助工具、共享源与说明（不推送到 GitHub 公开仓库）
+# 仅保留在本地的辅助工具与共享源（不推送到 GitHub 公开仓库）
 tools/
 shared/
-README.md
 
 # AI 助手与编辑器工作区缓存
 .pi/

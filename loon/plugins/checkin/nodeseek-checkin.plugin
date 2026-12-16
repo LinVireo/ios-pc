@@ -1,0 +1,17 @@
+#!name = NodeSeek 论坛自动签到
+#!desc = 登录后点击头像进入个人页自动捕获请求头，每日定时自动签到（已清理明文 Cookie 日志并修复空头 Bug）
+#!author = 怎么肥事 (Loon port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+random = switch, true, type=boolean, tag = 随机鸡腿模式, desc = 开启为随机签到，关闭为固定保底
+cron = input, "1 0 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 00:01 执行
+
+[Script]
+http-request ^https:\/\/www\.nodeseek\.com\/api\/account\/getInfo\/\d+\?readme=1$ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js, tag=NodeSeek捕获请求头
+cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js, tag=NodeSeek每日签到, argument="random={random}"
+
+[MITM]
+hostname = www.nodeseek.com

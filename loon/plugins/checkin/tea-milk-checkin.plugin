@@ -1,0 +1,17 @@
+#!name = 奶茶多合一自动签到 (企迈系)
+#!desc = 支持霸王茶姬、沪上阿姨、益禾堂、丘大叔、老娘舅等企迈小程序签到（已移除 eval 与第三方 MongoDB 助力外连）
+#!author = Sliverkiss (cleaned & ported by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+cron = input, "10 8 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 08:10 执行
+
+[Script]
+http-response ^https:\/\/(webapi|webapi2)\.qmai\.cn\/web\/seller\/(oauth\/flash-sale-login|account\/login-minp) script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js, requires-body=true, timeout=60, tag=奶茶获取Token
+http-request ^https:\/\/(webapi|webapi2|qmwebapi)\.qmai\.cn\/web\/(catering\/integral|cmk-center)\/sign\/(signIn|takePartInSign) script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js, requires-body=true, timeout=60, tag=奶茶获取签到活动ID
+cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js, timeout=180, tag=奶茶多合一签到
+
+[MITM]
+hostname = webapi2.qmai.cn, webapi.qmai.cn, qmwebapi.qmai.cn

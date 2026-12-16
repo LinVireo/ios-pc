@@ -1,0 +1,8 @@
+#!name = CalShot 每日打卡
+#!desc = 打开 App 自动捕获 Authorization，每日定时自动打卡（已去除明文日志与空变量修复）
+#!task_local = 1 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js, tag=CalShot 每日打卡, enabled=true
+#!author = 怎么肥事 (synced by LinVireo)
+
+^https:\/\/calshotapi\.sdtsdt\.net\/api\/v1\/(check-ins\/statistics|co-builder\/profile) url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js
+
+hostname = calshotapi.sdtsdt.net

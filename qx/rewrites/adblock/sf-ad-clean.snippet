@@ -1,0 +1,10 @@
+#!name = 顺丰 App 净化
+#!desc = 移除顺丰视频标签、积分商城推荐、信息流广告与推荐（零 JS 纯重写）
+#!author = 怎么肥事 (synced by LinVireo)
+
+^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-video\/video\/app\/video\/labelClusterList url reject-dict
+^https:\/\/ucmp\.sf-express\.com\/proxy\/esgcempcore\/memberGoods\/pointMallService\/goodsList url reject-dict
+^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-base\/base\/app\/ad\/queryInfoFlow url reject-dict
+^https:\/\/ccsp-egmas\.sf-express\.com\/cx-app-base\/base\/app\/bms\/queryRecommend url reject-dict
+
+hostname = ucmp.sf-express.com, ccsp-egmas.sf-express.com

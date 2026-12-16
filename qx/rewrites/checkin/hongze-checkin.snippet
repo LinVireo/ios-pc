@@ -1,0 +1,8 @@
+#!name = 洪泽论坛多账号签到
+#!desc = 进入我的页面自动保存/更新多账号 Cookie，每日定时批量签到
+#!task_local = 8 1 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js, tag=洪泽论坛多账号签到, enabled=true
+#!author = 怎么肥事 (synced by LinVireo)
+
+^https:\/\/app\.hongze\.net\/mag\/user\/v1\/User\/getUserInfo url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js
+
+hostname = app.hongze.net

@@ -1,0 +1,8 @@
+#!name = NodeSeek 论坛自动签到（抓包重写）
+#!desc = 登录后点击头像进入个人页捕获请求头；定时任务请在 [task_local] 额外添加：
+#!  1 0 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js, tag=NodeSeek签到, enabled=true
+#!author = 怎么肥事 (synced by LinVireo)
+
+^https:\/\/www\.nodeseek\.com\/api\/account\/getInfo\/\d+\?readme=1$ url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js
+
+hostname = www.nodeseek.com

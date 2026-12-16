@@ -1,0 +1,8 @@
+#!name = PingMe 自动签到与视频奖励
+#!desc = 多账号自动捕获凭据，每日定时签到并领取视频奖励
+#!task_local = 30 8,20 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js, tag=PingMe 自动签到与视频奖励, enabled=true
+#!author = 怎么肥事 (synced by LinVireo)
+
+^https:\/\/api\.pingmeapp\.net\/app\/queryBalanceAndBonus url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js
+
+hostname = api.pingmeapp.net

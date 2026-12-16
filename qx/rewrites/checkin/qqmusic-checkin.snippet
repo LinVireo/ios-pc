@@ -1,0 +1,9 @@
+#!name = QQ 音乐绿钻成长值签到
+#!desc = 反混淆审计还原明文版：手动签到一次捕获参数，打开 App 自动静默刷新 Cookie
+#!task_local = 11 11 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js, tag=QQ音乐绿钻签到, enabled=true
+#!author = 怎么肥事 (deobfuscated & synced by LinVireo)
+
+^https?:\/\/u6\.y\.qq\.com\/cgi-bin\/musicu\.fcg$ url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js
+^https:\/\/u6\.y\.qq\.com\/cgi-bin\/musics\.fcg\?_webcgikey=EveryDaySignLvzScore&_=\d+&sign=\w+$ url script-request-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js
+
+hostname = u6.y.qq.com

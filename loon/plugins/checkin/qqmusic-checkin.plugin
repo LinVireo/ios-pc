@@ -1,0 +1,17 @@
+#!name = QQ 音乐绿钻成长值签到
+#!desc = 反混淆审计还原明文版：手动签到一次捕获参数，打开 App 自动静默刷新 Cookie，每日定时签到
+#!author = 怎么肥事 (deobfuscated & ported by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+cron = input, "11 11 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 11:11 执行
+
+[Script]
+http-request ^https?:\/\/u6\.y\.qq\.com\/cgi-bin\/musicu\.fcg$ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js, tag=QQ音乐刷新Cookie
+http-request ^https:\/\/u6\.y\.qq\.com\/cgi-bin\/musics\.fcg\?_webcgikey=EveryDaySignLvzScore&_=\d+&sign=\w+$ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js, requires-body=true, tag=QQ音乐捕获签到参数
+cron "{cron}" script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js, timeout=30, tag=QQ音乐绿钻签到
+
+[MITM]
+hostname = u6.y.qq.com

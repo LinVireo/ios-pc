@@ -1,0 +1,9 @@
+#!name = 皖小能与芜湖充换电签到
+#!desc = 双小程序自动捕获并刷新登录态，每日定时自动签到
+#!task_local = 35 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js, tag=皖小能与芜湖充换电签到, enabled=true
+#!author = 怎么肥事 (synced by LinVireo)
+
+^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\/auth\/(appletLogin|token|appAuth) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js
+^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\/ url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js
+
+hostname = ahzhyy.ahcce.com

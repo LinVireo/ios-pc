@@ -1,0 +1,8 @@
+#!name = 一点万象自动签到
+#!desc = 捕获一点万象请求参数，每日定时自动签到（已清理原版不可见空格）
+#!task_local = 1 0 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js, tag=一点万象自动签到, enabled=true
+#!author = 怎么肥事 (synced by LinVireo)
+
+^https?:\/\/app\.mixcapp\.com\/mixc\/gateway url script-request-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js
+
+hostname = app.mixcapp.com
