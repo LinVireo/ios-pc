@@ -60,7 +60,7 @@ function createEnv(name) {
     return fallback;
   };
 
-  // timeout 统一使用毫秒（默认 10000ms）；内部自动换算给 Loon/Surge（秒）、QX（毫秒）、Node AbortSignal
+  // timeout 统一使用毫秒（默认 10000ms）；内部按平台换算：Loon(毫秒，官方文档 §7.2)、Surge(秒)、QX(毫秒)、Node AbortSignal
   const http = (opts) => {
     const base = typeof opts === "string" ? { url: opts, method: "GET" } : { method: "GET", ...opts };
     const method = String(base.method || "GET").toUpperCase();
@@ -74,7 +74,8 @@ function createEnv(name) {
       }
     }
     if (isQX) {
-      const qxReq = { url: base.url, method, headers, body, timeout: timeoutMs };
+      const qxReq = { url: base.url, method, headers, timeout: timeoutMs };
+      if (body !== undefined && body !== null && method !== "GET" && method !== "HEAD") qxReq.body = body;
       if (base.opts) qxReq.opts = base.opts;
       return $task.fetch(qxReq)
         .then((r) => ({ status: r.statusCode ?? r.status ?? 0, headers: r.headers || {}, body: r.body || "" }));
@@ -84,9 +85,24 @@ function createEnv(name) {
       if (typeof fn !== "function") {
         return Promise.reject(new Error(`Unsupported HTTP method on ${platform}: ${method}`));
       }
-      const req = { url: base.url, headers, body, timeout: Math.max(1, Math.ceil(timeoutMs / 1000)) };
+      const req = {
+        url: base.url,
+        headers,
+        timeout: isLoon ? timeoutMs : Math.max(1, Math.ceil(timeoutMs / 1000)),
+      };
+      if (body !== undefined && body !== null && method !== "GET" && method !== "HEAD") req.body = body;
       if (base.node) req.node = base.node;
+      else if (isLoon && base.opts?.policy) req.node = base.opts.policy;
       if (base.policy) req.policy = base.policy;
+      if (isLoon) {
+        if (typeof base["auto-cookie"] === "boolean") req["auto-cookie"] = base["auto-cookie"];
+        else if (typeof base.opts?.["auto-cookie"] === "boolean") req["auto-cookie"] = base.opts["auto-cookie"];
+        if (typeof base["auto-redirect"] === "boolean") req["auto-redirect"] = base["auto-redirect"];
+        else if (typeof base.opts?.redirection === "boolean") req["auto-redirect"] = base.opts.redirection;
+        if (typeof base["binary-mode"] === "boolean") req["binary-mode"] = base["binary-mode"];
+        if (typeof base.insecure === "boolean") req.insecure = base.insecure;
+        if (base.alpn) req.alpn = base.alpn;
+      }
       return new Promise((resolve, reject) => {
         fn.call($httpClient, req, (err, resp, respBody) => {
           if (err) reject(err);
