@@ -1,5 +1,5 @@
 # 本地敏感数据与私密目录（绝不入库）
-local/
+/local/
 *.local.conf
 *.local.list
 *.p12
@@ -17,9 +17,9 @@ local/
 CLAUDE.local.md
 *.local.md
 
-# 仅保留在本地的辅助工具与共享源（不推送到 GitHub 公开仓库）
-tools/
-shared/
+# 仅保留在本地的辅助工具与共享源（仅锚定仓库根，不误伤插件分类 tools/）
+/tools/
+/shared/
 
 # AI 助手与编辑器工作区缓存
 .pi/
