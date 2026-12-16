@@ -1,0 +1,9 @@
+#!name = ChatGPT 可用性检测
+#!desc = 在 Loon 节点/策略组长按一键并发探测 ChatGPT 网页端、会话接口与 OpenAI API 可用性、出口地区、Cloudflare 节点与延迟（免 MITM）
+#!author = zhiaon / LinVireo
+#!homepage = https://github.com/LinVireo/ios-pc
+#!tag = 工具,AI
+#!date = 2026-12-16
+
+[Script]
+generic script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/chatgpt-check.js, timeout=15, img-url=checkmark.circle.fill.system, tag=ChatGPT可用性检测

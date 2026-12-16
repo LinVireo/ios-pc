@@ -1,0 +1,41 @@
+#!name = Siri 大模型 (SiriLLM)
+#!desc = 接管国行 iOS Apple Intelligence（千问扩展）的 Siri 通用问答、画图、写作工具与视觉智能，改走自定义 OpenAI 兼容中转或官方大模型（Claude/GPT/Gemini/DeepSeek/Grok）。支持「iOS 设置 → 千问 → 反馈与申诉」打开可视化配置页。
+#!author = baby (上游 Rabbit-Spec/Surge v1.6.0, Loon 适配整理)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!tag = 工具,AI
+#!date = 2026-12-16
+
+[Argument]
+Provider = select, "relay", "openai", "claude", "gemini", "deepseek", "grok", tag = 对话服务商, desc = relay 为 OpenAI/Anthropic 兼容中转；其余为官方直连
+RelayURL = input, "", tag = 中转地址 (RelayURL), desc = 写到 /v1 为止，例如 https://example.com/v1
+RelayKey = input, "", tag = 中转密钥 (RelayKey), desc = 中转 API Key（无密钥可留空）
+RelayModel = input, "", tag = 中转模型 (RelayModel), desc = 中转接口要求的模型名称
+RelayFormat = select, "openai", "anthropic", tag = 中转格式, desc = 绝大多数聚合中转选 openai
+OpenAIKey = input, "", tag = OpenAI Key, desc = 官方 OpenAI 平台密钥
+OpenAIModel = input, "gpt-5", tag = OpenAI 模型, desc = 官方 OpenAI 模型名
+ClaudeKey = input, "", tag = Claude Key, desc = 官方 Anthropic 平台密钥
+ClaudeModel = input, "claude-sonnet-5-5", tag = Claude 模型, desc = 官方 Claude 模型名
+GeminiKey = input, "", tag = Gemini Key, desc = 官方 Gemini API Key
+GeminiModel = input, "gemini-2.5-flash", tag = Gemini 模型, desc = 官方 Gemini 模型名
+DeepSeekKey = input, "", tag = DeepSeek Key, desc = 官方 DeepSeek API Key
+DeepSeekModel = input, "deepseek-chat", tag = DeepSeek 模型, desc = 官方 DeepSeek 模型名
+GrokKey = input, "", tag = Grok Key, desc = 官方 xAI API Key
+GrokModel = input, "grok-4", tag = Grok 模型, desc = 官方 Grok 模型名
+ImageProvider = select, "", "relay", "openai", "gemini", "grok", tag = 画图服务商, desc = 留空关闭画图
+ImageModel = input, "", tag = 画图模型, desc = 留空用默认，relay 画图必填
+Policy = input, "", tag = 出站策略组, desc = 留空按分流规则走；连不上时填策略组名（如 AI / OpenAI）
+Timeout = input, "60", tag = 超时秒数, desc = 10-110 秒，默认 60
+EnableChat = select, "1", "0", tag = 接管通用问答, desc = 1 开启 / 0 关闭
+EnableCompose = select, "1", "0", tag = 接管写作工具, desc = 1 开启 / 0 关闭
+EnableVision = select, "1", "0", tag = 接管视觉智能, desc = 1 开启 / 0 关闭
+EnableAccount = select, "1", "0", tag = 接管设置页账号显示, desc = 1 开启 / 0 关闭
+LogLevel = select, "WARN", "INFO", "DEBUG", "ERROR", tag = 日志级别, desc = 排查问题可改 INFO/DEBUG
+
+[Script]
+http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[^\/]+\/)?responses(?:\?.*)?$ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/siri-llm/SiriLLM.request.js, requires-body=true, max-size=4194304, timeout=120, tag=SiriLLM问答与视觉, argument=[{Provider},{GrokKey},{GrokModel},{ClaudeKey},{ClaudeModel},{OpenAIKey},{OpenAIModel},{GeminiKey},{GeminiModel},{DeepSeekKey},{DeepSeekModel},{RelayURL},{RelayKey},{RelayModel},{RelayFormat},{ImageProvider},{ImageModel},{Timeout},{Policy},{EnableChat},{EnableCompose},{EnableVision},{EnableAccount},{LogLevel}]
+http-request ^https:\/\/oauth2-open\.qianwen\.com\/gateway\/oauth2\/me(?:\?.*)?$ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/siri-llm/SiriLLM.account.js, timeout=30, tag=SiriLLM账号信息, argument=[{Provider},{GrokKey},{GrokModel},{ClaudeKey},{ClaudeModel},{OpenAIKey},{OpenAIModel},{GeminiKey},{GeminiModel},{DeepSeekKey},{DeepSeekModel},{RelayURL},{RelayKey},{RelayModel},{RelayFormat},{ImageProvider},{ImageModel},{Timeout},{Policy},{EnableChat},{EnableCompose},{EnableVision},{EnableAccount},{LogLevel}]
+http-request ^https:\/\/yabuli-sh-prod\.oss-cn-shanghai\.aliyuncs\.com\/yabuli\/image-generation\/prod\/final\/siri-llm\/[0-9a-f]+\.(?:png|jpg|webp)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/siri-llm/SiriLLM.image.js, binary-body-mode=true, timeout=30, tag=SiriLLM画图回传, argument=[{LogLevel}]
+http-request ^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$ script-path=https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/siri-llm/SiriLLM.web.js, requires-body=true, max-size=262144, timeout=70, tag=SiriLLM设置面板, argument=[{Provider},{GrokKey},{GrokModel},{ClaudeKey},{ClaudeModel},{OpenAIKey},{OpenAIModel},{GeminiKey},{GeminiModel},{DeepSeekKey},{DeepSeekModel},{RelayURL},{RelayKey},{RelayModel},{RelayFormat},{ImageProvider},{ImageModel},{Timeout},{Policy},{EnableChat},{EnableCompose},{EnableVision},{EnableAccount},{LogLevel}]
+
+[MITM]
+hostname = prod-yabuli.qianwen.com, oauth2-open.qianwen.com, yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com

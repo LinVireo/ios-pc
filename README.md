@@ -9,9 +9,9 @@ ios-pc/
 ├── loon/
 │   ├── loon.conf                  # Loon 3.5+ 主配置（14 段官方顺序，零私密）
 │   ├── plugins/
-│   │   ├── checkin/               # 自动化签到插件 (16)
+│   │   ├── checkin/               # 自动化签到插件 (17)
 │   │   ├── adblock/               # 去广告与页面净化插件 (4)
-│   │   └── tools/                 # 节点检测与测速工具插件 (2)
+│   │   └── tools/                 # AI 接入、节点检测与测速工具插件 (4)
 │   └── rules/                     # 本地自定义规则
 ├── qx/
 │   ├── baseline.conf              # Quantumult X 基线配置
@@ -25,10 +25,11 @@ ios-pc/
 
 - **Loon 主配置**：`https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf`
 
-## 自动化签到（16）
+## 自动化签到（17）
 
 | 名称 | 说明 | Loon 一键导入 | QX 重写 |
 | --- | --- | --- | --- |
+| **B站每日签到** | 免 MITM 证书！一键扫码登录或参数填 Cookie，每日自动完成任务检查、分享(+5经验)与可选投币 | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/checkin/bili-checkin.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/bili-checkin.snippet) |
 | **B站星榜全网热播推送** | 每日定时拉取 B 站星榜全网热播并推送封面通知（无需抓包/MITM） | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/checkin/bili-hot-rank.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/bili-hot-rank.snippet) |
 | **CalShot 每日打卡** | 打开 App 自动捕获 Authorization，每日定时自动打卡（已去除明文日志与空变量修复） | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/checkin/calshot-checkin.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/calshot-checkin.snippet) |
 | **锅圈食汇签到与积分任务** | 自动捕获锅圈食汇凭据，内置纯 JS 加解密每日定时完成签到与积分任务 | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/checkin/gqsh-checkin.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/gqsh-checkin.snippet) |
@@ -55,9 +56,11 @@ ios-pc/
 | **拼多多底栏与弹窗净化** | 精简拼多多底栏为首页/聊天/我的，净化弹窗与顶部推荐（v8.29.0） | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/adblock/pinduoduo-ad-clean.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/adblock/pinduoduo-ad-clean.snippet) |
 | **顺丰 App 净化** | 移除顺丰视频标签、积分商城推荐、信息流广告与推荐（零 JS 纯重写） | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/adblock/sf-ad-clean.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/adblock/sf-ad-clean.snippet) |
 
-## 网络诊断与工具（2）
+## 网络诊断与工具（4）
 
 | 名称 | 说明 | Loon 一键导入 | QX 重写 |
 | --- | --- | --- | --- |
+| **ChatGPT 可用性检测** | 在 Loon/QX 节点列表长按一键并发探测 ChatGPT 网页、会话与 OpenAI API 可用性、出口地区与延迟（免 MITM） | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/tools/chatgpt-check.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/tools/chatgpt-check.snippet) |
 | **IPPure 节点纯净度检测** | 在 Loon 节点/策略组长按或触发检测当前出口 IP 归属、住宅/机房属性、原生/广播与风险评分 | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/tools/ippure-check.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/tools/ippure-check.snippet) |
 | **节点速度测试** | v0.5.1 指定节点的上传与下载速度测试，支持单路、并发和对比；默认合计 64 MB。 | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/tools/loon-speedtest.plugin) | Loon 专属 |
+| **Siri 大模型 (SiriLLM)** | 接管国行 iOS Apple Intelligence（千问扩展）的 Siri 问答、画图、写作工具与视觉智能，改走自定义 OpenAI 兼容中转或官方大模型 | [导入 Loon](https://www.nsloon.com/openloon/import?plugin=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/plugins/tools/siri-llm.plugin) | [snippet](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/tools/siri-llm.snippet) |
