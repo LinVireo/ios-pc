@@ -54,7 +54,14 @@ function createEnv(name) {
   };
 
   const set = (key, val) => {
-    const s = val == null ? "" : String(val);
+    if (val == null) {
+      if (isQX) return typeof $prefs.removeValueForKey === "function" ? $prefs.removeValueForKey(key) : $prefs.setValueForKey("", key);
+      if (isLoon) return $persistentStore.write(undefined, key);
+      if (isSurge) return $persistentStore.write("", key);
+      delete memStore[key];
+      return true;
+    }
+    const s = String(val);
     if (isQX) return $prefs.setValueForKey(s, key);
     if (isLoon || isSurge) return $persistentStore.write(s, key);
     memStore[key] = s;
@@ -140,9 +147,11 @@ function createEnv(name) {
       if (attach && typeof attach === "object") {
         const media = attach["media-url"] || attach.mediaUrl;
         const open = attach["open-url"] || attach.openUrl;
+        const clip = attach.clipboard || attach["update-pasteboard"];
         const opt = {};
         if (media) opt.mediaUrl = media;
         if (open) opt.openUrl = open;
+        if (clip) opt.clipboard = clip;
         $notification.post(title, subtitle, body, Object.keys(opt).length ? opt : undefined);
       } else {
         $notification.post(title, subtitle, body);
