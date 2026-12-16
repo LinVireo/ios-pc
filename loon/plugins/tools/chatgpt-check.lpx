@@ -5,7 +5,7 @@
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d7/4d/88/d74d884b-081c-4959-2e9b-8326b767f03b/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
-#!tag = 工具,AI
+#!tag = 节点检测
 #!date = 2026-12-16
 
 [Script]

@@ -6,7 +6,7 @@
 #!desc = v0.5.1 指定节点的上传与下载速度测试，支持单路、并发和对比；默认合计 64 MB。
 #!loon_version = 3.5.1(983)
 #!date = 2026-11-03
-#!tag = 工具,测速
+#!tag = 节点检测
 
 [Argument]
 direction = select,"both","download","upload",type=string,tag=测试项目,desc=both 下载和上传 / download 仅下载 / upload 仅上传
