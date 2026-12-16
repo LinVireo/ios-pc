@@ -13,12 +13,12 @@ enable1 = switch, true, type=boolean, tag = 启用账号1, desc = 控制账号1�
 cron1 = input, "17 8 * * *", type=string, tag = 账号1定时(非整点), desc = 账号1每日签到 Cron（默认 08:17，避开整点高峰）
 email1 = input, "", type=string, tag = 账号1邮箱, desc = 大肥鱼登录邮箱（仅存本机 Loon，不外传）
 password1 = input, "", type=string, tag = 账号1密码, desc = 大肥鱼登录密码（仅存本机 Loon，不外传）
-node1 = input, "", type=string, tag = 账号1出口策略/节点, desc = 可选：填 Loon 策略组或节点名（如 DIRECT / 🇭🇰 香港节点），留空走默认规则
+node1 = select, "默认规则", "DIRECT", "🇭🇰 香港节点", "🇯🇵 日本节点", "🇸🇬 新加坡节点", "🇹🇼 台湾节点", "🇺🇸 美国节点", "🇰🇷 韩国节点", "🇪🇺 欧洲节点", "🚀 节点选择", type=string, tag = 账号1出口策略, desc = 直接下拉点选即可（与本仓 loon.conf 策略组名精确匹配），无需手打
 enable2 = switch, false, type=boolean, tag = 启用账号2, desc = 有第二个账号时开启；关闭则彻底停用账号2定时任务
 cron2 = input, "43 9 * * *", type=string, tag = 账号2定时(错峰非整点), desc = 账号2每日签到 Cron（默认 09:43，与账号1错开 1 小时以上）
 email2 = input, "", type=string, tag = 账号2邮箱, desc = 第二个账号邮箱
 password2 = input, "", type=string, tag = 账号2密码, desc = 第二个账号密码
-node2 = input, "", type=string, tag = 账号2出口策略/节点, desc = 建议与账号1填不同策略组/节点（如 🇯🇵 日本节点 / 🇸🇬 新加坡节点）实现 IP 隔离
+node2 = select, "默认规则", "DIRECT", "🇯🇵 日本节点", "🇸🇬 新加坡节点", "🇭🇰 香港节点", "🇹🇼 台湾节点", "🇺🇸 美国节点", "🇰🇷 韩国节点", "🇪🇺 欧洲节点", "🚀 节点选择", type=string, tag = 账号2出口策略, desc = 下拉选一个与账号1不同的地区组即可实现 IP 隔离（如号1选香港、号2选日本）
 jitter_max = input, 25, type=number, tag = 随机延迟上限(秒), desc = 触发后随机等待 0~N 秒再签到（上限 45 秒，填 0 关闭）
 notify = switch, true, type=boolean, tag = 每次推送通知, desc = 关闭后仅在失败时推送提醒
 

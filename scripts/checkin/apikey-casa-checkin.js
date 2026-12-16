@@ -197,6 +197,12 @@ function parseBool(v, def = true) {
   return s !== "false" && s !== "0" && s !== "off" && s !== "no";
 }
 
+function normalizeNode(v) {
+  const s = String(v || "").trim();
+  if (!s || s === "默认规则" || s.toLowerCase() === "default" || s.toLowerCase() === "auto") return "";
+  return s;
+}
+
 function loadConfig() {
   const g = globalThis;
   const rawArg = (g.$argument && typeof g.$argument === "object") ? g.$argument : null;
@@ -211,14 +217,14 @@ function loadConfig() {
   if (rawArg && ("email1" in rawArg || "password1" in rawArg)) {
     const email = String(rawArg.email1 || "").trim();
     const password = String(rawArg.password1 || "");
-    const node = String(rawArg.node1 || "").trim();
+    const node = normalizeNode(rawArg.node1);
     if (email && password) accounts.push({ label: "账号1", email, password, node });
     return { accounts, jitterMax, notifyOn, slotMode: "账号1" };
   }
   if (rawArg && ("email2" in rawArg || "password2" in rawArg)) {
     const email = String(rawArg.email2 || "").trim();
     const password = String(rawArg.password2 || "");
-    const node = String(rawArg.node2 || "").trim();
+    const node = normalizeNode(rawArg.node2);
     if (email && password) accounts.push({ label: "账号2", email, password, node });
     return { accounts, jitterMax, notifyOn, slotMode: "账号2" };
   }
