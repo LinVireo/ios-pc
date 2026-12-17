@@ -20,6 +20,8 @@ CLAUDE.local.md
 # 仅保留在本地的辅助工具与共享源（仅锚定仓库根，不误伤插件分类 tools/）
 /tools/
 /shared/
+# 本地研究文档（换机 clone 后同样排除，防止 git add . 误提交）
+/docs/
 
 # AI 助手与编辑器工作区缓存
 .pi/
