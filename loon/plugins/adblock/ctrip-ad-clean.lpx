@@ -1,0 +1,18 @@
+#!name = 携程去广告
+#!desc = 清空 tripAds 广告位数据并拦截广告/上报域名，预订与交易接口不动（源自 Surge ctrip.sgmodule；纯域名拒连免 MITM）。
+#!author = yisaings (Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 去广告
+#!date = 2026-12-17
+
+[Rule]
+DOMAIN, ma-adx.ctrip.com, REJECT
+DOMAIN, ubtlog.ctrip.com, REJECT
+
+[Script]
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/[^\/]+\/json\/tripAds/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/ctrip-ad-clean.js") with requires_body=true, tag="携程广告位净化"
+
+[Mitm]
+hostname = m.ctrip.com

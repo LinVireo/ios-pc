@@ -1,0 +1,40 @@
+#!name = 百度网盘精简
+#!desc = 去开屏、活动弹窗、金刚区多余入口与我的页营销卡（源自 Surge baidupan.sgmodule；10 个纯广告域升级为 Rule 拒连，MITM 由 14 域瘦身至 5 域）。
+#!author = yisaings (Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 去广告
+#!date = 2026-12-17
+
+[Rule]
+DOMAIN, cpc-service-square.58iclick.com, REJECT
+DOMAIN, cpc-service-square.yunxish.com, REJECT
+DOMAIN, cpc-service-square.iggrowth.cn, REJECT
+DOMAIN, bz-ipdx.baidu.com, REJECT
+DOMAIN, logrcv.yunxish.com, REJECT
+DOMAIN, usr-api.yunxish.com, REJECT
+DOMAIN, service.yunxish.com, REJECT
+DOMAIN, tracelog-debug.yunxish.com, REJECT
+DOMAIN, sessions.bugsnag.com, REJECT
+DOMAIN, api-nxs-v4.mentamob.com, REJECT
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/update\.pan\.baidu\.com\/statistics/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/diskapi\.baidu\.com\/rest\/2\.0\/netdisk\/log/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/pan\.baidu\.com\/api\/operate\/trace\/set/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/mssdk\.volces\.com\/ri\/report_otob/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tdid\.m\.qq\.com\/event\/report/ then reject_dict(200)
+
+[Script]
+response if ${url} ~= /^https:\/\/pan\.baidu\.com\/api\/getsyscfg/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js") with requires_body=true, tag="百度网盘开屏配置"
+response if ${url} ~= /^https:\/\/pan\.baidu\.com\/act\/api\/activityentry/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js") with requires_body=true, tag="百度网盘活动弹窗"
+response if ${url} ~= /^https:\/\/pan\.baidu\.com\/api\/notice\/list/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js") with requires_body=true, tag="百度网盘公告引导"
+response if ${url} ~= /^https:\/\/pan\.baidu\.com\/feed\/kingkongdistrict/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js") with requires_body=true, tag="百度网盘金刚区精简"
+response if ${url} ~= /^https:\/\/pan\.baidu\.com\/rest\/2\.0\/membership\/user/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js") with requires_body=true, tag="百度网盘SVIP卡精简"
+response if ${url} ~= /^https:\/\/pan\.baidu\.com\/coins\/center\/notice/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js") with requires_body=true, tag="百度网盘任务系统卡"
+response if ${url} ~= /^https:\/\/pan\.baidu\.com\/act\/v2\/gamecenter\// then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js") with requires_body=true, tag="百度网盘游戏中心"
+response if ${url} ~= /^https:\/\/pan\.baidu\.com\/api\/taskscore\/tasklist/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js") with requires_body=true, tag="百度网盘任务列表"
+
+[Mitm]
+hostname = pan.baidu.com, update.pan.baidu.com, diskapi.baidu.com, mssdk.volces.com, tdid.m.qq.com

@@ -1,0 +1,10 @@
+#!name = 携程去广告
+#!desc = 清空 tripAds 广告位数据并拦截广告/上报域名，预订与交易接口不动（源自 Surge ctrip.sgmodule；纯域名拒连免 MITM）
+#!author = yisaings (QX port by LinVireo)
+
+host, ma-adx.ctrip.com, reject
+host, ubtlog.ctrip.com, reject
+
+^https:\/\/m\.ctrip\.com\/restapi\/soa2\/[^\/]+\/json\/tripAds url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/ctrip-ad-clean.js
+
+hostname = m.ctrip.com

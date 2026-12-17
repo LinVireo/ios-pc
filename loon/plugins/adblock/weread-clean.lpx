@@ -1,0 +1,14 @@
+#!name = 微信读书精简
+#!desc = 去除底部小红点、阅读页小圈子提示、评论分享数字与发现流推广卡片（源自 Surge Maasea/WeRead.sgmodule）。
+#!author = Maasea (Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 去广告
+#!date = 2026-12-17
+
+[Script]
+response if ${url} ~= /^https:\/\/i\.weread\.qq\.com\/(book\/(reading[sS]tat|chapterReview)|user\/profile|groups\/readerEntrance|review\/list|mobileSync)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/weread-clean.js") with requires_body=true, tag="微信读书精简"
+
+[Mitm]
+hostname = i.weread.qq.com

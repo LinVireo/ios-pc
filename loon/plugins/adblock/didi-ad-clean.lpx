@@ -1,0 +1,21 @@
+#!name = 滴滴出行精简
+#!desc = 首页仅保留叫车服务，我的页去除营销卡与会员推广，移除开屏弹窗并拦截广告埋点（源自 Surge didi.sgmodule）。
+#!author = yisaings (Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 去广告
+#!date = 2026-12-17
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/adtrack\.xiaojukeji\.com\/trackx/ then reject_dict(200)
+
+[Script]
+response if ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/core/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴首页核心精简"
+response if ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/other\/fast/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴首页快速卡片精简"
+response if ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/other\/slow/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴首页慢速卡片精简"
+response if ${url} ~= /^https:\/\/common\.diditaxi\.com\.cn\/common\/v5\/usercenter\/layout/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴我的页精简"
+response if ${url} ~= /^https:\/\/res\.xiaojukeji\.com\/resapi\/activity\/mget/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴开屏弹窗净化"
+
+[Mitm]
+hostname = conf.diditaxi.com.cn, common.diditaxi.com.cn, res.xiaojukeji.com, adtrack.xiaojukeji.com

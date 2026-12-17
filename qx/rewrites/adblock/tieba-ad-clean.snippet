@@ -1,0 +1,64 @@
+#!name = 百度贴吧精简
+#!desc = 只留帖子查看，去视频贴、直播、商城、个人页推广与信息流广告（源自 Surge yisaings/tieba.sgmodule；注：信息流 tieba-feed-pb.js 需 QX 支持 binary body / $response.bodyBytes，若旧版 QX 不生效可注释该行保留其余 JSON 与广告拦截规则）
+#!author = yisaings (QX port by LinVireo)
+
+host, tiebapic.baidu.com, direct
+host, tb.himg.baidu.com, direct
+host, tb1.bdstatic.com, direct
+host, tb3.bdstatic.com, direct
+host, tbcdn.bdstatic.com, direct
+host, cdn.hiphotos.baidu.com, direct
+host, tieba-ares.cdn.bcebos.com, direct
+host, imgsrc.baidu.com, direct
+host, tieba.baidu.com, direct
+host, tiebac.baidu.com, direct
+host-suffix, pglstatp-toutiao.com, reject
+host, api-access.pangolin-sdk-toutiao.com, reject
+host, sdkquic.e.qq.com, reject
+host, mi.gdt.qq.com, reject
+host, sdk.e.qq.com, reject
+host, mobads.baidu.com, reject
+host, afd.baidu.com, reject
+host, h2tcbox.baidu.com, reject
+host, als.baidu.com, reject
+host, rpe.xdplt.com, reject
+host-suffix, bs2cdn.yy.com, reject
+host, gdfp.gifshow.com, reject
+host, nadvideo2.baidu.com, reject
+host, tb-video.bdstatic.com, reject
+host, toblog.ctobsnssdk.com, reject
+host, open.e.kuaishou.cn, reject
+host, adx-data-u1.ubixioe.com, reject
+host, lf-cdn-tos.bytescm.com, reject
+host, ala-rmb-gift.bj.bcebos.com, reject
+
+^https:\/\/tiebac\.baidu\.com\/c\/f\/ad\/getSplashAd url reject-200
+^https:\/\/tiebac\.baidu\.com\/c\/f\/ad\/getFeedAd url reject-200
+^https:\/\/tiebac\.baidu\.com\/c\/s\/adNewLog url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/s\/newlog url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/s\/pv url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/s\/nps\/global url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/s\/getIconToast url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/s\/shop\/getKjsIMList url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/s\/activateTask url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/s\/trackConfig url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/f\/video\/redIcon url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/f\/voiceroom\/newstab url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/f\/chat\/commonChannel url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/f\/chat\/getRoomListByFid url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/u\/chat\/getChatSubscriptionList url reject-dict
+^https:\/\/tiebac\.baidu\.com\/c\/c\/forum\/statClientStartTimes url reject-dict
+^https:\/\/tieba[c]?\.baidu\.com\/c\/f\/forum\/shopGoodsFeed url reject-dict
+^https:\/\/tieba\.baidu\.com\/mo\/q\/hybrid-main-forumtab\/forumShopStreet\/hybrid url reject-dict
+^https:\/\/gsp0\.baidu\.com\/.*\/tb\/img\/track\.gif url reject-img
+^https:\/\/tiebac\.baidu\.com\/livefeed\/feed url reject-dict
+^http:\/\/tiebac\.baidu\.com\/c\/s\/interactMsgAlter url reject-dict
+^http:\/\/[0-9.]+\/album\/ url reject-200
+
+^https:\/\/tiebac\.baidu\.com\/c\/f\/(excellent\/personalized|frs\/page|frs\/threadlist) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-feed-pb.js
+^https:\/\/tieba[c]?\.baidu\.com\/c\/f\/frs\/frsBottom url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js
+^https:\/\/tieba\.baidu\.com\/c\/f\/forum\/getForumAlbum url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js
+^https:\/\/tiebac\.baidu\.com\/c\/u\/user\/profile url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js
+^https:\/\/tiebac\.baidu\.com\/c\/s\/sync url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js
+
+hostname = tiebac.baidu.com, tieba.baidu.com, gsp0.baidu.com

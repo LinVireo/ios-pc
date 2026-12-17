@@ -1,0 +1,12 @@
+#!name = WPS 去推广
+#!desc = 移除 WPS 营销活动与稻壳推广，并在前端开启无广状态显示（源自 Surge yisaings/wps.sgmodule，双脚本合并为单 JS）
+#!author = yisaings (QX port by LinVireo)
+
+^https:\/\/tiance\.wps\.cn\/dce\/exec\/api\/(market\/activity|resource\/display|precise\/activity) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js
+^https:\/\/docer-api\.wps\.cn\/deliver\/(topic\/v1\/rec|meta\/v1\/rec|meta\/v2\/rec) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js
+^https:\/\/account\.wps\.cn\/api\/v3\/mine\/vips url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js
+^https:\/\/drive\.wps\.cn\/api\/v3\/userinfo url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js
+^https:\/\/vip\.wps\.cn\/v2\/vip_center\/my\/privilege url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js
+^https:\/\/vas\.wps\.cn\/query\/api\/v1\/list_purchase_info url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js
+
+hostname = tiance.wps.cn, account.wps.cn, drive.wps.cn, vip.wps.cn, docer-api.wps.cn, vas.wps.cn

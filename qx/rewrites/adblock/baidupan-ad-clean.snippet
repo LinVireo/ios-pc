@@ -1,0 +1,31 @@
+#!name = 百度网盘精简
+#!desc = 去开屏、活动弹窗、金刚区多余入口与我的页营销卡（源自 Surge baidupan.sgmodule；10 个纯广告域升级为 host 拒连，MITM 由 14 域瘦身至 5 域）
+#!author = yisaings (QX port by LinVireo)
+
+host, cpc-service-square.58iclick.com, reject
+host, cpc-service-square.yunxish.com, reject
+host, cpc-service-square.iggrowth.cn, reject
+host, bz-ipdx.baidu.com, reject
+host, logrcv.yunxish.com, reject
+host, usr-api.yunxish.com, reject
+host, service.yunxish.com, reject
+host, tracelog-debug.yunxish.com, reject
+host, sessions.bugsnag.com, reject
+host, api-nxs-v4.mentamob.com, reject
+
+^https:\/\/update\.pan\.baidu\.com\/statistics url reject-dict
+^https:\/\/diskapi\.baidu\.com\/rest\/2\.0\/netdisk\/log url reject-dict
+^https:\/\/pan\.baidu\.com\/api\/operate\/trace\/set url reject-dict
+^https:\/\/mssdk\.volces\.com\/ri\/report_otob url reject-dict
+^https:\/\/tdid\.m\.qq\.com\/event\/report url reject-dict
+
+^https:\/\/pan\.baidu\.com\/api\/getsyscfg url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js
+^https:\/\/pan\.baidu\.com\/act\/api\/activityentry url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js
+^https:\/\/pan\.baidu\.com\/api\/notice\/list url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js
+^https:\/\/pan\.baidu\.com\/feed\/kingkongdistrict url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js
+^https:\/\/pan\.baidu\.com\/rest\/2\.0\/membership\/user url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js
+^https:\/\/pan\.baidu\.com\/coins\/center\/notice url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js
+^https:\/\/pan\.baidu\.com\/act\/v2\/gamecenter\/ url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js
+^https:\/\/pan\.baidu\.com\/api\/taskscore\/tasklist url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/baidupan-ad-clean.js
+
+hostname = pan.baidu.com, update.pan.baidu.com, diskapi.baidu.com, mssdk.volces.com, tdid.m.qq.com

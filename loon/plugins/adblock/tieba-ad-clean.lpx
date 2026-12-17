@@ -1,0 +1,73 @@
+#!name = 百度贴吧精简
+#!desc = 只留帖子查看，去视频贴、直播、商城、个人页推广与信息流广告（源自 Surge yisaings/tieba.sgmodule；7 脚本精简合并为 2 脚本，4 个广告 SDK 域名升格为免 MITM Rule 拒连）。
+#!author = yisaings (Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 去广告
+#!date = 2026-12-17
+
+[Rule]
+DOMAIN, tiebapic.baidu.com, DIRECT
+DOMAIN, tb.himg.baidu.com, DIRECT
+DOMAIN, tb1.bdstatic.com, DIRECT
+DOMAIN, tb3.bdstatic.com, DIRECT
+DOMAIN, tbcdn.bdstatic.com, DIRECT
+DOMAIN, cdn.hiphotos.baidu.com, DIRECT
+DOMAIN, tieba-ares.cdn.bcebos.com, DIRECT
+DOMAIN, imgsrc.baidu.com, DIRECT
+DOMAIN, tieba.baidu.com, DIRECT
+DOMAIN, tiebac.baidu.com, DIRECT
+DOMAIN-SUFFIX, pglstatp-toutiao.com, REJECT
+DOMAIN, api-access.pangolin-sdk-toutiao.com, REJECT
+DOMAIN, sdkquic.e.qq.com, REJECT
+DOMAIN, mi.gdt.qq.com, REJECT
+DOMAIN, sdk.e.qq.com, REJECT
+DOMAIN, mobads.baidu.com, REJECT
+DOMAIN, afd.baidu.com, REJECT
+DOMAIN, h2tcbox.baidu.com, REJECT
+DOMAIN, als.baidu.com, REJECT
+DOMAIN, rpe.xdplt.com, REJECT
+DOMAIN-SUFFIX, bs2cdn.yy.com, REJECT
+DOMAIN, gdfp.gifshow.com, REJECT
+DOMAIN, nadvideo2.baidu.com, REJECT
+DOMAIN, tb-video.bdstatic.com, REJECT
+DOMAIN, toblog.ctobsnssdk.com, REJECT
+DOMAIN, open.e.kuaishou.cn, REJECT
+DOMAIN, adx-data-u1.ubixioe.com, REJECT
+DOMAIN, lf-cdn-tos.bytescm.com, REJECT
+DOMAIN, ala-rmb-gift.bj.bcebos.com, REJECT
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/ad\/getSplashAd/ then reject(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/ad\/getFeedAd/ then reject(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/adNewLog/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/newlog/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/pv/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/nps\/global/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/getIconToast/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/shop\/getKjsIMList/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/activateTask/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/trackConfig/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/video\/redIcon/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/voiceroom\/newstab/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/chat\/commonChannel/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/chat\/getRoomListByFid/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/u\/chat\/getChatSubscriptionList/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/c\/forum\/statClientStartTimes/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tieba[c]?\.baidu\.com\/c\/f\/forum\/shopGoodsFeed/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/tieba\.baidu\.com\/mo\/q\/hybrid-main-forumtab\/forumShopStreet\/hybrid/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/gsp0\.baidu\.com\/.*\/tb\/img\/track\.gif/ then reject_img(200)
+request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/livefeed\/feed/ then reject_dict(200)
+request if ${url} ~= /^http:\/\/tiebac\.baidu\.com\/c\/s\/interactMsgAlter/ then reject_dict(200)
+request if ${url} ~= /^http:\/\/[0-9.]+\/album\// then reject(200)
+
+[Script]
+response if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/(excellent\/personalized|frs\/page|frs\/threadlist)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-feed-pb.js") with requires_body=true, binary_body_mode=true, tag="贴吧信息流Protobuf净化"
+response if ${url} ~= /^https:\/\/tieba[c]?\.baidu\.com\/c\/f\/frs\/frsBottom/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js") with requires_body=true, tag="贴吧底部商城聊天室净化"
+response if ${url} ~= /^https:\/\/tieba\.baidu\.com\/c\/f\/forum\/getForumAlbum/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js") with requires_body=true, tag="贴吧相册推广净化"
+response if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/u\/user\/profile/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js") with requires_body=true, tag="贴吧我的页净化"
+response if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/s\/sync/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js") with requires_body=true, tag="贴吧顶栏标签精简"
+
+[Mitm]
+hostname = tiebac.baidu.com, tieba.baidu.com, gsp0.baidu.com

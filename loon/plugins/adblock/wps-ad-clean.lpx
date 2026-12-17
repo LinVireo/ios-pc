@@ -1,0 +1,19 @@
+#!name = WPS 去推广
+#!desc = 移除 WPS 营销活动与稻壳推广，并在前端开启无广状态显示（源自 Surge yisaings/wps.sgmodule，双脚本合并为单 JS）。
+#!author = yisaings (Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 去广告
+#!date = 2026-12-17
+
+[Script]
+response if ${url} ~= /^https:\/\/tiance\.wps\.cn\/dce\/exec\/api\/(market\/activity|resource\/display|precise\/activity)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS活动推广净化"
+response if ${url} ~= /^https:\/\/docer-api\.wps\.cn\/deliver\/(topic\/v1\/rec|meta\/v1\/rec|meta\/v2\/rec)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS稻壳推广净化"
+response if ${url} ~= /^https:\/\/account\.wps\.cn\/api\/v3\/mine\/vips/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS前端无广状态1"
+response if ${url} ~= /^https:\/\/drive\.wps\.cn\/api\/v3\/userinfo/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS前端无广状态2"
+response if ${url} ~= /^https:\/\/vip\.wps\.cn\/v2\/vip_center\/my\/privilege/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS前端特权状态"
+response if ${url} ~= /^https:\/\/vas\.wps\.cn\/query\/api\/v1\/list_purchase_info/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS前端购买信息"
+
+[Mitm]
+hostname = tiance.wps.cn, account.wps.cn, drive.wps.cn, vip.wps.cn, docer-api.wps.cn, vas.wps.cn

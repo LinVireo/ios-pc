@@ -1,0 +1,12 @@
+#!name = 滴滴出行精简
+#!desc = 首页仅保留叫车服务，我的页去除营销卡与会员推广，移除开屏弹窗并拦截广告埋点（源自 Surge didi.sgmodule）
+#!author = yisaings (QX port by LinVireo)
+
+^https:\/\/adtrack\.xiaojukeji\.com\/trackx url reject-dict
+^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/core url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js
+^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/other\/fast url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js
+^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/other\/slow url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js
+^https:\/\/common\.diditaxi\.com\.cn\/common\/v5\/usercenter\/layout url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js
+^https:\/\/res\.xiaojukeji\.com\/resapi\/activity\/mget url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js
+
+hostname = conf.diditaxi.com.cn, common.diditaxi.com.cn, res.xiaojukeji.com, adtrack.xiaojukeji.com
