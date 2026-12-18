@@ -1,18 +1,22 @@
 #!name = 携程去广告
-#!desc = 清空 tripAds 广告位数据并拦截广告/上报域名，预订与交易接口不动（源自 Surge ctrip.sgmodule；纯域名拒连免 MITM）。
+#!desc = 零 JS 纯重写（Rewrite v2）：清空 tripAds 广告位数据并拦截广告/上报域名，预订与交易接口不动（源自 Surge ctrip.sgmodule）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d3/54/fa/d354fa63-59cb-b16a-71f5-5cfe152b790d/AppIcon-0-0-1x_U007emarketing-0-5-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告
-#!date = 2026-12-17
+#!date = 2026-12-18
+
+[Argument]
+EnableClean = switch, true, type=boolean, tag = 启用广告位净化, desc = 关闭后仅保留广告与上报域名拦截
 
 [Rule]
 DOMAIN, ma-adx.ctrip.com, REJECT
 DOMAIN, ubtlog.ctrip.com, REJECT
 
-[Script]
-response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/[^\/]+\/json\/tripAds/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/ctrip-ad-clean.js") with requires_body=true, tag="携程广告位净化"
+[Rewrite]
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/[^\/]+\/json\/tripAds/ && ${response.status} == 200 then response.json.jq(`if (.seats | type) == "array" then .seats = [] else . end`)
 
 [Mitm]
 hostname = m.ctrip.com

@@ -6,7 +6,7 @@
 
 | 资源 | 说明 | 入口 |
 | --- | --- | --- |
-| [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **46 项**默认关闭插件（29 项上游精选 + 下表全部 12 项去广告与 5 项工具） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
+| [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **48 项**默认关闭插件（29 项上游精选 + 下表全部 12 项去广告与 7 项工具） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
 | [QX 基线配置](qx/baseline.conf) | Quantumult X 精简基线配置与基础分流模板 | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/baseline.conf) |
 
 - **Loon 用法**：导入主配置后，在 App「插件」页按需开启对应开关即可，**无需重复点下方去广告与工具的单独导入**；关闭状态的插件不会加载规则，也不会触发 MitM 解密。下方「定时签到」未挂入主配置，按需单装。
@@ -36,7 +36,7 @@
 
 ---
 
-## 网络诊断与工具（5）
+## 网络诊断与工具（7）
 
 > 以下插件均已预置在 `loon/loon.conf`（默认关闭）。
 
@@ -47,13 +47,15 @@
 | [节点速度测试](loon/plugins/tools/loon-speedtest.lpx) | 指定节点上传/下载速度测试，支持单路、并发与对比（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Floon-speedtest.lpx) |
 | [Siri 大模型 (SiriLLM)](loon/plugins/tools/siri-llm.lpx) | 接管国行 Apple Intelligence（千问扩展）并路由至自定义 OpenAI/Anthropic 兼容端点 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fsiri-llm.lpx) · [QX](qx/rewrites/tools/siri-llm.snippet) |
 | [Safari 谷歌搜索重定向](loon/plugins/tools/google-rewrite.lpx) | 将 `google.cn` / `g.cn` 重定向至 `www.google.com` 并保留路径参数（纯重写，零 JS） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fgoogle-rewrite.lpx) · [QX](qx/rewrites/tools/google-rewrite.snippet) |
+| [智能网络环境联动](loon/plugins/tools/network-auto-switch.lpx) | 按 Wi-Fi SSID / 蜂窝自动切换运行模式与策略组，支持切网节点探活与 Failover（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fnetwork-auto-switch.lpx) |
+| [DNS 全景体检 (DNS Doctor)](loon/plugins/tools/dns-doctor.lpx) | 调用 Loon 原生 `$dns.query` 与本地 GeoIP/ASN 库并发对比 Default/System/DoH/DoH3/DoQ 延迟与污染（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fdns-doctor.lpx) |
 
 ---
 
-## 定时签到（18）
+## 定时签到（19）
 
 <details>
-<summary>展开全部 18 项（未内置于主配置，按需单装）</summary>
+<summary>展开全部 19 项（未内置于主配置，按需单装）</summary>
 
 <br>
 
@@ -66,6 +68,7 @@
 | [锅圈食汇](loon/plugins/checkin/gqsh-checkin.lpx) | 定时签到与积分任务 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fgqsh-checkin.lpx) · [QX](qx/rewrites/checkin/gqsh-checkin.snippet) |
 | [洪泽论坛](loon/plugins/checkin/hongze-checkin.lpx) | 定时签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fhongze-checkin.lpx) · [QX](qx/rewrites/checkin/hongze-checkin.snippet) |
 | [莱充](loon/plugins/checkin/laichong-checkin.lpx) | 定时签到、视频与分享任务 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Flaichong-checkin.lpx) · [QX](qx/rewrites/checkin/laichong-checkin.snippet) |
+| [林夕公益站 (k40)](loon/plugins/checkin/linxi-checkin.lpx) | 双号错峰定时签到、灵台免费砍树分解与免费抽奖券消耗（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Flinxi-checkin.lpx) · [QX](qx/rewrites/checkin/linxi-checkin.snippet) |
 | [老百姓大药房](loon/plugins/checkin/lkxdyf-checkin.lpx) | 小程序定时签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Flkxdyf-checkin.lpx) · [QX](qx/rewrites/checkin/lkxdyf-checkin.snippet) |
 | [一点万象](loon/plugins/checkin/mixc-checkin.lpx) | 定时自动签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fmixc-checkin.lpx) · [QX](qx/rewrites/checkin/mixc-checkin.snippet) |
 | [蔚来](loon/plugins/checkin/nio-checkin.lpx) | 定时签到与惊喜商城浏览任务 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fnio-checkin.lpx) · [QX](qx/rewrites/checkin/nio-checkin.snippet) |

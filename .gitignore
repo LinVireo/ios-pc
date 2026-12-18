@@ -17,9 +17,10 @@
 CLAUDE.local.md
 *.local.md
 
-# 仅保留在本地的辅助工具与共享源（仅锚定仓库根，不误伤插件分类 tools/）
+# 仅保留在本地的辅助工具、共享源与青龙重脚本（仅锚定仓库根，不误伤插件分类 tools/）
 /tools/
 /shared/
+/ql/
 # 本地研究文档（换机 clone 后同样排除，防止 git add . 误提交）
 /docs/
 

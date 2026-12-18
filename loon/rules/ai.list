@@ -12,6 +12,9 @@ DOMAIN-SUFFIX,auth0.com
 # --- Anthropic / Claude ---
 DOMAIN-SUFFIX,anthropic.com
 DOMAIN-SUFFIX,claude.ai
+DOMAIN-SUFFIX,claude.app
+DOMAIN-SUFFIX,claudemcpclient.com
+DOMAIN-SUFFIX,claudemcpcontent.com
 DOMAIN-SUFFIX,claudeusercontent.com
 
 # --- Google Gemini / AI Studio ---
@@ -21,8 +24,13 @@ DOMAIN-SUFFIX,generativelanguage.googleapis.com
 DOMAIN-SUFFIX,alkalimakersuite-pa.clients6.google.com
 DOMAIN-SUFFIX,makersuite.google.com
 
-# --- Perplexity / Cursor / Copilot ---
+# --- Perplexity / Cursor / Copilot / AI Coding ---
 DOMAIN-SUFFIX,perplexity.ai
 DOMAIN-SUFFIX,cursor.sh
 DOMAIN-SUFFIX,cursor.com
+DOMAIN-SUFFIX,cursorapi.com
 DOMAIN-SUFFIX,githubcopilot.com
+DOMAIN-SUFFIX,v0.dev
+DOMAIN-SUFFIX,lovable.dev
+DOMAIN-SUFFIX,windsurf.com
+DOMAIN-SUFFIX,augmentcode.com

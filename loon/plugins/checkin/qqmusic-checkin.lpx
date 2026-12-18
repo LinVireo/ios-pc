@@ -9,7 +9,7 @@
 #!date = 2026-12-16
 
 [Argument]
-capture = switch, true, type=boolean, tag = 捕获签到参数开关, desc = 首次手动签到捕获参数时开启，抓完后可关闭
+capture = switch, false, type=boolean, tag = 捕获签到参数开关, desc = 默认关闭以节省日常内存；首次手动签到抓参或参数失效时手动开启一次，抓完即关
 refresh = switch, true, type=boolean, tag = 静默刷新Cookie开关, desc = 打开 QQ 音乐时自动续期短效 Cookie，建议保持开启
 cron = input, "11 11 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 11:11 执行
 

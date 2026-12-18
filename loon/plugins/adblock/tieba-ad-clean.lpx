@@ -2,6 +2,7 @@
 #!desc = 只留帖子查看，去视频贴、直播、商城、个人页推广与信息流广告（源自 Surge yisaings/tieba.sgmodule；7 脚本精简合并为 2 脚本，4 个广告 SDK 域名升格为免 MITM Rule 拒连）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ad/fd/5f/adfd5fd0-3762-2b33-8af8-473684f8886a/AppIcon-0-0-1x_U007emarketing-0-8-0-sRGB-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告

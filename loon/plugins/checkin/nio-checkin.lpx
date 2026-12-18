@@ -9,7 +9,7 @@
 #!date = 2026-12-16
 
 [Argument]
-capture = switch, true, type=boolean, tag = 抓包开关, desc = 首次捕获凭据时开启；抓号成功后可关闭以减少日常触发
+capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭以节省日常内存；首次捕获凭据或凭据失效时手动开启一次，抓完即关
 cron = input, "40 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 40 8 * * *
 
 [Script]

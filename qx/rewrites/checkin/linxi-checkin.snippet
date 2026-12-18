@@ -1,0 +1,10 @@
+# 林夕公益站 (k40.shengqainbang.cn) 自动签到+灵台砍树 - Quantumult X 任务片段（免 MITM）
+# 凭据配置方式（任选其一，通过 BoxJs 写入 $prefs，无需修改脚本）：
+# 1. JSON 数组键 linxi_accounts:
+#    [{"email":"a@example.com","password":"***","node":"🇭🇰 香港节点"},{"email":"b@example.com","password":"***","node":"🇯🇵 日本节点"}]
+# 2. 或分项键: linxi_email1 / linxi_password1 / linxi_node1（1~5）
+# 可选功能开关（默认全开，写入 "false" 关闭）:
+#    linxi_auto_chop / linxi_auto_salvage / linxi_auto_lottery_bonus
+# 建议将定时表达式设为非整点（如 19 8 * * *）。
+
+19 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/linxi-checkin.js, tag=林夕公益站自动签到, enabled=true

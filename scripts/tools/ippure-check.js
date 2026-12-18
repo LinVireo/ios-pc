@@ -189,6 +189,54 @@ function riskLabel(score) {
   return `高危 (${score})`;
 }
 
+function localMeta(ip) {
+  const u = globalThis.$utils;
+  if (!ip || !u) return { cc: "", asn: "", aso: "" };
+  let cc = "", asn = "", aso = "";
+  try {
+    if (typeof u.geoip === "function") cc = String(u.geoip(ip) || "");
+    if (typeof u.ipasn === "function") asn = String(u.ipasn(ip) || "").replace(/^AS/i, "");
+    if (typeof u.ipaso === "function") aso = String(u.ipaso(ip) || "");
+  } catch (_e) {}
+  return { cc, asn, aso };
+}
+
+function queryDnsHint(domain) {
+  const dns = globalThis.$dns;
+  if (!dns || typeof dns.query !== "function") return Promise.resolve("");
+  return new Promise((resolve) => {
+    try {
+      dns.query({ domain, timeout: 2500 }, (err, res) => {
+        if (err || !res) return resolve(`DNS异常(${err?.code || "ERR"})`);
+        const ans = Array.isArray(res.answers) ? res.answers : [];
+        const ip = (ans.find((a) => a && a.type === "A") || ans.find((a) => a && a.type === "AAAA") || {}).value || "";
+        if (!ip) return resolve("DNS无记录");
+        const m = localMeta(ip);
+        return resolve(`DNS=${ip}${m.asn ? ` (AS${m.asn})` : ""}`);
+      });
+    } catch (_e) {
+      resolve("");
+    }
+  });
+}
+
+async function fallbackTraceIp(policy) {
+  const req = { url: "https://1.1.1.1/cdn-cgi/trace", method: "GET", timeout: 4000 };
+  if (env.isQX && policy) req.opts = { policy };
+  if (env.isLoon && policy) req.node = policy;
+  try {
+    const r = await env.http(req);
+    const out = {};
+    for (const line of String(r.body || "").split("\n")) {
+      const i = line.indexOf("=");
+      if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    }
+    return out;
+  } catch (_e) {
+    return null;
+  }
+}
+
 async function run() {
   const g = globalThis;
   const policy = g.$environment?.params || (typeof g.$argument === "string" ? g.$argument : "") || "";
@@ -199,13 +247,16 @@ async function run() {
   try {
     const resp = await env.http(req);
     const d = JSON.parse(resp.body || "{}");
-    const loc = [d.countryCode || d.country, d.region, d.city].filter(Boolean).join(" · ") || "未知地区";
+    const offline = localMeta(d.ip);
+    const loc = [d.countryCode || d.country || offline.cc, d.region, d.city].filter(Boolean).join(" · ") || "未知地区";
+    const asnVal = d.asn || offline.asn || "-";
+    const orgVal = d.asOrganization || offline.aso || "";
     const ipType = d.isResidential ? "住宅宽带 (Residential)" : "机房/数据中心 (DataCenter)";
     const origin = d.isBroadcast ? "广播 IP (Broadcast)" : "原生 IP (Native)";
     const lines = [
       `IP: ${d.ip || "N/A"}`,
       `地区: ${loc}`,
-      `ASN: AS${d.asn || "-"} ${d.asOrganization || ""}`.trim(),
+      `ASN: AS${asnVal} ${orgVal}`.trim(),
       `属性: ${ipType} | ${origin}`,
       `风险: ${riskLabel(d.fraudScore)}`,
     ];
@@ -216,7 +267,23 @@ async function run() {
     return env.done({ title, content: lines.join("\n"), icon: "checkmark.shield.fill", "icon-color": d.fraudScore <= 50 ? "#34C759" : "#FF9500" });
   } catch (err) {
     const msg = err?.error || err?.message || String(err);
-    return env.done({ title: "IPPure 检测失败", content: msg });
+    const trace = await fallbackTraceIp(policy);
+    if (trace && trace.ip) {
+      const m = localMeta(trace.ip);
+      const lines = [
+        `IPPure 接口暂不可用，已降级离线 ASN`,
+        `IP: ${trace.ip}`,
+        `地区: ${m.cc || trace.loc || "未知"} · CF-${trace.colo || "-"}`,
+        `ASN: ${m.asn ? `AS${m.asn} ${m.aso}`.trim() : "本地库无记录"}`,
+        `原因: ${msg}`,
+      ];
+      const title = policy ? `IPPure(降级) · ${policy}` : "IPPure 离线降级归属";
+      if (env.isQX) return env.done({ title, content: lines.join("\n") });
+      return env.done({ title, content: lines.join("\n"), icon: "info.circle.fill", "icon-color": "#FF9500" });
+    }
+    const dnsHint = env.isLoon ? await queryDnsHint("my.ippure.com") : "";
+    const content = dnsHint ? `${msg}\n${dnsHint}` : msg;
+    return env.done({ title: "IPPure 检测失败", content });
   }
 }
 

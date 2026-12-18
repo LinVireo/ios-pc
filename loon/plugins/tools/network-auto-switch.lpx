@@ -1,0 +1,27 @@
+#!name = 智能网络环境联动
+#!desc = 免 MITM：监听 Wi-Fi / 蜂窝网络切换，按 SSID 自动切全局直连或恢复分流、联动调整策略组，并支持切网后主力策略组探活与自动 Failover（三态防误切 + 切网就绪延迟 + 回调竞态保护 + 手动状态自检）。
+#!author = LinVireo
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/WiFi.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 功能增强
+#!date = 2026-12-17
+
+[Argument]
+EnableAuto = switch, true, tag = 启用切网自动联动, desc = 关闭后仅保留下方手动状态自检入口
+DirectSSIDs = input, "", type=string, tag = 全局直连 Wi-Fi 名单, desc = 逗号分隔（如 Home-5G,Office），连上自动切换全局运行模式为「全局直连(0)」（旁路由/软路由场景）
+DefaultModel = select, "1", "0", "2", "keep", type=string, tag = 非直连网络运行模式, desc = 离开直连 Wi-Fi 后切换：1=自动分流 / 0=全局直连 / 2=全局代理 / keep=保持当前不变
+TreatEmptySsidAsCellular = switch, false, tag = 空 SSID 视为蜂窝网络, desc = 默认关闭（安全模式：SSID 为空视为未知网络不误切）；请先运行「网络与策略状态自检」确认 Wi-Fi 下能正常读出 SSID 后再开启
+PolicyRules = input, "", type=string, tag = 策略组联动规则（仅改单个组）, desc = 格式 SSID:策略组=目标（分号隔开，支持 CELLULAR 与 * 通配；例如 Home-5G:🚀 节点选择=DIRECT; CELLULAR:🚀 节点选择=♻️ 自动选择）
+SettleDelayMs = input, 1500, type=number, tag = 切网就绪延迟 (ms), desc = 切网后等待网卡与 SSID 稳定的延迟（0~5000 毫秒，默认 1500）
+EnableFailover = switch, false, tag = 切网节点自动探活, desc = 非直连模式下经目标策略组发 204 探活，异常时自动切至已校验备选策略
+FailoverGroup = input, "🚀 节点选择", type=string, tag = 探活目标策略组, desc = 需要探活并在异常时切换的策略组名（需与主配置一致）
+FailoverTarget = input, "♻️ 自动选择", type=string, tag = 异常切换备选策略, desc = 探活失败后切入的子策略名（须为上方策略组的有效成员，默认对齐主配置 ♻️ 自动选择）
+CheckURL = input, "http://cp.cloudflare.com/generate_204", type=string, tag = 探活 URL, desc = 建议使用轻量 204 测速地址
+CheckTimeoutMs = input, 4000, type=number, tag = 探活超时 (ms), desc = 毫秒，范围 1500~12000，默认 4000
+NotifyMode = select, "change", "always", "silent", type=string, tag = 通知方式, desc = change=仅变更或故障时通知 / always=每次切网通知 / silent=仅写日志
+
+[Script]
+network-changed then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/network-auto-switch.js", {${DirectSSIDs}, ${DefaultModel}, ${TreatEmptySsidAsCellular}, ${PolicyRules}, ${SettleDelayMs}, ${EnableFailover}, ${FailoverGroup}, ${FailoverTarget}, ${CheckURL}, ${CheckTimeoutMs}, ${NotifyMode}}) with enable=${EnableAuto}, timeout=25, tag="切网自动联动"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/network-auto-switch.js", "Mode=inspect") with timeout=10, img_url="wifi.circle.system", tag="网络与策略状态自检"

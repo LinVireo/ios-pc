@@ -1,12 +1,16 @@
 #!name = Keep 净化
-#!desc = 移除 Keep 广告、未读红点与搜索热词，并精简个人页与底栏。
+#!desc = 零 JS 纯重写（Rewrite v2）：移除 Keep 广告、未读红点与搜索热词，并可独立开关精简个人页与底栏。
 #!author = 怎么肥事 (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/aa/e7/77/aae77737-6a63-3835-a577-e4389f81ae76/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告
-#!date = 2026-12-16
+#!date = 2026-12-18
+
+[Argument]
+CleanProfile = switch, true, type=boolean, tag = 精简个人页, desc = 移除会员卡片及订单与钱包/我的团队/帮助中心入口
+CleanTabs = switch, true, type=boolean, tag = 精简底栏与课程Tab, desc = 移除直播/会员课程Tab及商城/课程/今日底栏
 
 [Rule]
 DOMAIN, hc-ssp.sm.cn, REJECT
@@ -20,10 +24,8 @@ request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotHashtag\/li
 request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotCourse\/list/ then reject_dict(200)
 request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotword\/list/ then reject_dict(200)
 request if ${url} ~= /^https:\/\/api\.gotokeep\.com\/search\/v\d\/default\/keyword\/list/ then reject_dict(200)
-
-[Script]
-response if ${url} ~= /^https:\/\/api\.gotokeep\.com\/athena\/v\d\/people\/my/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/keep-ad-clean.js") with requires_body=true, tag="Keep个人页精简"
-response if ${url} ~= /^https:\/\/api\.gotokeep\.com\/config\/v\d\/basic/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/keep-ad-clean.js") with requires_body=true, tag="Keep底栏与课程Tab精简"
+response if ${CleanProfile} == true && ${url} ~= /^https:\/\/api\.gotokeep\.com\/athena\/v\d\/people\/my/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then del(.data.memberInfo) | if (.data.groupTags? | type) == "array" then .data.groupTags |= map(select((.tags? | type) != "array" or (.tags | all((.name? // "") as $n | $n != "订单与钱包" and $n != "我的团队" and $n != "帮助中心")))) else . end else . end`)
+response if ${CleanTabs} == true && ${url} ~= /^https:\/\/api\.gotokeep\.com\/config\/v\d\/basic/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then (if (.data.coursePageConfigs.courseTabs? | type) == "array" then .data.coursePageConfigs.courseTabs |= map(select((.name? // "") != "直播" and (.name? // "") != "会员")) else . end) | (if (.data.bottomBarControl.tabs? | type) == "array" then .data.bottomBarControl.tabs |= map(select((.name? // "") != "商城" and (.name? // "") != "课程" and (.name? // "") != "今日")) else . end) else . end`)
 
 [Mitm]
 hostname = kad.gotokeep.com, 42.187.199.248, api.gotokeep.com

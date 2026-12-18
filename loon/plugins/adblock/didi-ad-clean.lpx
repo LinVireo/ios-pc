@@ -1,21 +1,24 @@
 #!name = 滴滴出行精简
-#!desc = 首页仅保留叫车服务，我的页去除营销卡与会员推广，移除开屏弹窗并拦截广告埋点（源自 Surge didi.sgmodule）。
+#!desc = 零 JS 纯重写（Rewrite v2）：首页仅保留叫车服务，我的页去除营销卡与会员推广，移除开屏弹窗并拦截广告埋点（源自 Surge didi.sgmodule）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/bf/48/11/bf481140-f21a-9e90-a7fb-ad91708c6626/AppIcon_default-0-0-1x_U007emarketing-0-6-0-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告
-#!date = 2026-12-17
+#!date = 2026-12-18
+
+[Argument]
+CleanHome = switch, true, type=boolean, tag = 精简首页与开屏, desc = 首页仅保留叫车服务并移除营销卡片与开屏弹窗
+CleanProfile = switch, true, type=boolean, tag = 精简我的页, desc = 移除我的页营销卡、会员推广与多余工具入口
 
 [Rewrite]
 request if ${url} ~= /^https:\/\/adtrack\.xiaojukeji\.com\/trackx/ then reject_dict(200)
-
-[Script]
-response if ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/core/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴首页核心精简"
-response if ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/other\/fast/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴首页快速卡片精简"
-response if ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/other\/slow/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴首页慢速卡片精简"
-response if ${url} ~= /^https:\/\/common\.diditaxi\.com\.cn\/common\/v5\/usercenter\/layout/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴我的页精简"
-response if ${url} ~= /^https:\/\/res\.xiaojukeji\.com\/resapi\/activity\/mget/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/didi-ad-clean.js") with requires_body=true, tag="滴滴开屏弹窗净化"
+response if ${CleanHome} == true && ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/core/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then (if (.data.disorder_cards.top_nav_list.data.top_nav_info? | type) == "array" then .data.disorder_cards.top_nav_list.data.top_nav_info |= map(select((type == "object") and (.nav_id == "chu_xing"))) else . end) | (if (.data.order_cards.nav_list_card.data? | type) == "array" then .data.order_cards.nav_list_card.data |= map(select((type == "object") and ((.nav_id == "dache_anycar") or (.nav_id == "carmate") or (.nav_id == "driverservice") or (.nav_id == "yuancheng") or (.nav_id == "pincheche")))) else . end) else . end`)
+response if ${CleanHome} == true && ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/other\/fast/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then (if (.data.disorder_cards? | type) == "object" then .data.disorder_cards |= del(.communicate_card, .riding_code_card, .scan_card, .marketing_card, .super_banner_card, .car_owner_widget_card, .guess_card) else . end) | (if (.data.order_cards? | type) == "object" then .data.order_cards |= del(.marketing_card, .super_banner_card, .car_owner_widget_card, .guess_card) else . end) else . end`)
+response if ${CleanHome} == true && ${url} ~= /^https:\/\/conf\.diditaxi\.com\.cn\/homepage\/v1\/other\/slow/ && ${response.status} == 200 then response.json.jq(`if (.data.order_cards? | type) == "object" then del(.data.order_cards.new_loss_banner_card) else . end`)
+response if ${CleanProfile} == true && ${url} ~= /^https:\/\/common\.diditaxi\.com\.cn\/common\/v5\/usercenter\/layout/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then (if (.data.instances? | type) == "object" then del(.data.instances.center_marketing_card, .data.instances.center_member_card) | (if (.data.instances.center_tool_card.data? | type) == "array" then .data.instances.center_tool_card.data |= map(if (.data? | type) == "array" then .data |= map(select((.content_data.nav_id? // "") as $id | $id == "shoucangjia" or $id == "didizhifu" or $id == "ditufankui")) else . end) else . end) | (if (.data.instances.center_wallet_finance_card.data.view_info? | type) == "array" then .data.instances.center_wallet_finance_card.data.view_info |= map(select((type == "object") and (.title == "优惠卡券" or .title == "账单月结"))) else . end) | (if (.data.instances.center_widget_list.data? | type) == "array" then .data.instances.center_widget_list.data |= map(if (.data? | type) == "array" then .data |= map(select(((.content_data.link? // "") | tostring) | contains("safety_shield"))) else . end) else . end) else . end) | (if (.data.layout.order? | type) == "array" then .data.layout.order |= map(select(. != "center_member_card" and . != "center_marketing_card" and . != "enterprise-service-card_center")) else . end) else . end`)
+response if ${CleanHome} == true && ${url} ~= /^https:\/\/res\.xiaojukeji\.com\/resapi\/activity\/mget/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then (if .data.pas_start_page then .data.pas_start_page = [] else . end) | (if .data.pas_notice_webview then .data.pas_notice_webview = [] else . end) else . end`)
 
 [Mitm]
 hostname = conf.diditaxi.com.cn, common.diditaxi.com.cn, res.xiaojukeji.com, adtrack.xiaojukeji.com

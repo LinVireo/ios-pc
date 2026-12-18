@@ -227,17 +227,47 @@ async function probe(url, policy) {
   }
 }
 
+function probeDnsLoon(domain) {
+  const g = globalThis;
+  if (!env.isLoon || !g.$dns || typeof g.$dns.query !== "function") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    try {
+      g.$dns.query({ domain, timeout: 3000 }, (err, res) => {
+        const ms = Date.now() - t0;
+        if (err || !res) return resolve({ ok: false, ms, text: `❌ ${err?.code || "ERR"} (${ms}ms)` });
+        const answers = Array.isArray(res.answers) ? res.answers : [];
+        const ip = (answers.find((a) => a && a.type === "A") || answers.find((a) => a && a.type === "AAAA") || {}).value || "";
+        if (!ip) return resolve({ ok: false, ms, text: `⚠️ 无 A/AAAA (${ms}ms)` });
+        const isFake = /^198\.(18|19)\./.test(ip);
+        let asnStr = "";
+        if (!isFake && g.$utils && typeof g.$utils.ipasn === "function") {
+          try {
+            const asn = g.$utils.ipasn(ip);
+            if (asn) asnStr = ` · AS${String(asn).replace(/^AS/i, "")}`;
+          } catch (_e) {}
+        }
+        const tag = res.fromCache ? "缓存" : `${ms}ms`;
+        resolve({ ok: true, ms, text: `${isFake ? "Fake-IP " : ""}${ip}${asnStr} (${tag})` });
+      });
+    } catch (_e) {
+      resolve(null);
+    }
+  });
+}
+
 async function run() {
   const g = globalThis;
   const rawParam = g.$environment?.params;
   const policy = (typeof rawParam === "string" ? rawParam : rawParam?.node)
     || (typeof g.$argument === "string" ? g.$argument : "") || "";
 
-  const [traceR, webR, sessR, apiR] = await Promise.all([
+  const [traceR, webR, sessR, apiR, dnsR] = await Promise.all([
     probe("https://chatgpt.com/cdn-cgi/trace", policy),
     probe("https://chatgpt.com/", policy),
     probe("https://chatgpt.com/api/auth/session", policy),
     probe("https://api.openai.com/v1/models", policy),
+    probeDnsLoon("chatgpt.com"),
   ]);
 
   const trace = traceR.ok ? parseTrace(traceR.body) : {};
@@ -273,10 +303,15 @@ async function run() {
     tip = "网页或 API 仅部分连通，登录可能触发挑战";
   }
 
+  if (!webOk && !sessOk && !apiOk && dnsR && !dnsR.ok) {
+    tip = "本机 DNS 解析异常，优先排查 DNS/HostMap 配置而非仅换节点";
+  }
+
   const fmt = (r, ok) => (r.ok ? `${ok ? "✅" : "⚠️"} HTTP ${r.status} (${r.ms}ms)` : `❌ 超时/失败 (${r.ms}ms)`);
   const lines = [
     `状态: ${state}`,
     `出口: ${locName} · CF-${colo} · ${ip}`,
+    ...(dnsR ? [`DNS : ${dnsR.text}`] : []),
     `网页: ${fmt(webR, webOk)}`,
     `会话: ${fmt(sessR, sessOk)}`,
     `接口: ${fmt(apiR, apiOk)}`,

@@ -2,6 +2,7 @@
 #!desc = 移除 WPS 营销活动与稻壳推广，并在前端开启无广状态显示（源自 Surge yisaings/wps.sgmodule，双脚本合并为单 JS）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e6/b0/c7/e6b0c74b-847f-4a03-b92d-2cc68ca9f1fb/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-0-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告

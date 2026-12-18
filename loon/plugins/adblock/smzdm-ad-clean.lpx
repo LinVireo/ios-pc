@@ -1,22 +1,26 @@
 #!name = 什么值得买去红包
-#!desc = 移除红包卡、异形横幅、开屏广告、搜索页红包与首页悬浮挂件，仅留正常内容（源自 Surge yisaings/smzdm.sgmodule）。
+#!desc = 零 JS 纯重写（Rewrite v2）：移除红包卡、异形横幅、开屏广告、搜索页红包与首页悬浮挂件，仅留正常内容（源自 Surge yisaings/smzdm.sgmodule）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/84/b5/6b/84b56b01-4307-0403-bc65-26c500e63c77/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告
-#!date = 2026-12-17
+#!date = 2026-12-18
 
-[Script]
-response if ${url} ~= /^https:\/\/homepage-api\.smzdm\.com\/v3\/home/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买首页净化"
-response if ${url} ~= /^https:\/\/haojia-api\.smzdm\.com\/home\/list/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买好价列表净化"
-response if ${url} ~= /^https:\/\/haojia-cdn\.smzdm\.com\/preload\// then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买预加载净化"
-response if ${url} ~= /^https:\/\/haojia-api\.smzdm\.com\/detail\// then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买详情红包净化"
-response if ${url} ~= /^https:\/\/haojia\.m\.smzdm\.com\/detail_modul\/user_related_modul/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买超级券净化"
-response if ${url} ~= /^https:\/\/user-api\.smzdm\.com\/vip/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买VIP推广净化"
-response if ${url} ~= /^https:\/\/app-api\.smzdm\.com\/util\/loading/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买开屏净化"
-response if ${url} ~= /^https:\/\/s-api\.smzdm\.com\/sou\/filter\/tags\/hot_tags/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买搜索页红包净化"
-response if ${url} ~= /^https:\/\/app-api\.smzdm\.com\/util\/update/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js") with requires_body=true, tag="值买首页挂件净化"
+[Argument]
+EnableClean = switch, true, type=boolean, tag = 启用去红包与挂件, desc = 总开关，关闭后停止所有接口净化
+
+[Rewrite]
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/homepage-api\.smzdm\.com\/v3\/home/ && ${response.status} == 200 then response.json.jq(`if (.data.component? | type) == "array" then .data.component |= map(select((type == "object") and (.zz_type != "hongbao") and (.zz_type != "banner") and (.zz_type != "yixing_banner"))) else . end`)
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/haojia-api\.smzdm\.com\/home\/list/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then (if (.data.banner_v2? | type) == "array" then .data.banner_v2 |= map(select((type == "object") and (has("hongbao") | not) and ((.cell_type | tostring) != "23003")) | if (.rows? | type) == "array" then .rows |= map(select((type == "object") and (.title != "天天领券") and (.title != "外卖红包"))) else . end) else . end) | (if (.data.rows? | type) == "array" then .data.rows |= map(select((type == "object") and (.promotion_name != "今日好券") and (.promotion_name != "占位样式"))) else . end) else . end`)
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/haojia-cdn\.smzdm\.com\/preload\// && ${response.status} == 200 then response.json.jq(`if (.data.article_link_list? | type) == "array" then .data.article_link_list |= map(select((((.direct_link_type? // "") | tostring) | startswith("hongbao")) | not)) else . end`)
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/haojia-api\.smzdm\.com\/detail\// && ${response.status} == 200 then response.json.jq(`if (.data.article_link_list? | type) == "array" then .data.article_link_list |= map(select((((.direct_link_type? // "") | tostring) | startswith("hongbao")) | not)) else . end`)
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/haojia\.m\.smzdm\.com\/detail_modul\/user_related_modul/ && ${response.status} == 200 then response.json.delete("data.super_coupon")
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/user-api\.smzdm\.com\/vip/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then .data.featured_activitys = [] | .data.big_banner = [] else . end`)
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/app-api\.smzdm\.com\/util\/loading/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "array" then .data |= map(select((type == "object") and (.is_show_ad != "1"))) else . end`)
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/s-api\.smzdm\.com\/sou\/filter\/tags\/hot_tags/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then .data.hongbao = null else . end`)
+response if ${EnableClean} == true && ${url} ~= /^https:\/\/app-api\.smzdm\.com\/util\/update/ && ${response.status} == 200 then response.json.jq(`if (.data | type) == "object" then .data.widget = [] else . end`)
 
 [Mitm]
 hostname = homepage-api.smzdm.com, haojia-api.smzdm.com, haojia-cdn.smzdm.com, haojia.m.smzdm.com, user-api.smzdm.com, app-api.smzdm.com, s-api.smzdm.com
