@@ -1,5 +1,5 @@
 #!name = 林夕公益站 (k40) 双号错峰签到+砍树
-#!desc = 免 MITM、零验证码：支持双账号独立出口策略隔离与固定 device_id、Token 自动续期、每日签到、灵台 800 免费体力砍树（自动分解白/绿/蓝装保紫橙）及免费抽奖券自动消耗。
+#!desc = 免 MITM、零验证码：支持双账号独立出口策略隔离与固定 device_id、Token 自动续期、灵台 800 免费体力砍树（自动分解白/绿/蓝装保紫橙）、近 3 天智能接桥补签（仅花免费额度保连签，绝不扣活跃度）、每日签到与免费抽奖券自动消耗。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/AI.png
@@ -19,6 +19,7 @@ cron2 = input, "47 9 * * *", type=string, tag = 账号2定时(错峰非整点), 
 email2 = input, "", type=string, tag = 账号2邮箱, desc = 第二个账号邮箱
 password2 = input, "", type=string, tag = 账号2密码, desc = 第二个账号密码
 node2 = select, "默认规则", "DIRECT", "🇯🇵 日本节点", "🇸🇬 新加坡节点", "🇭🇰 香港节点", "🇹🇼 台湾节点", "🇺🇸 美国节点", "🇰🇷 韩国节点", "🇪🇺 欧洲节点", "🚀 节点选择", type=string, tag = 账号2出口策略, desc = 选与账号1不同的出口策略实现 IP 隔离
+auto_makeup = switch, true, type=boolean, tag = 近3天智能补签, desc = 断签1~3天且仅花免费额度可接回旧连签时自动补签（内置$5安全垫与2倍收益校验，绝不扣活跃度）
 auto_chop = switch, true, type=boolean, tag = 自动灵台砍树, desc = 每日自动消耗全部免费体力砍树（零额度消耗）
 auto_salvage = switch, true, type=boolean, tag = 自动分解白绿蓝, desc = 砍树过程中自动分解未锁定的白/绿/蓝装备，防止 80 格满包并保留紫/橙装
 auto_lottery_bonus = switch, true, type=boolean, tag = 自动抽免费券, desc = 仅消耗签到满 4 天赠送的免费抽奖券，绝不消耗账户余额或活跃度
@@ -26,5 +27,5 @@ jitter_max = input, 25, type=number, tag = 随机延迟上限(秒), desc = 触�
 notify = switch, true, type=boolean, tag = 每次推送通知, desc = 关闭后仅在异常或失败时推送提醒
 
 [Script]
-cron ${cron1} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/linxi-checkin.js", {${email1}, ${password1}, ${node1}, ${auto_chop}, ${auto_salvage}, ${auto_lottery_bonus}, ${jitter_max}, ${notify}}) with enable=${enable1}, timeout=120, tag="林夕签到-账号1"
-cron ${cron2} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/linxi-checkin.js", {${email2}, ${password2}, ${node2}, ${auto_chop}, ${auto_salvage}, ${auto_lottery_bonus}, ${jitter_max}, ${notify}}) with enable=${enable2}, timeout=120, tag="林夕签到-账号2"
+cron ${cron1} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/linxi-checkin.js", {${email1}, ${password1}, ${node1}, ${auto_makeup}, ${auto_chop}, ${auto_salvage}, ${auto_lottery_bonus}, ${jitter_max}, ${notify}}) with enable=${enable1}, timeout=120, tag="林夕签到-账号1"
+cron ${cron2} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/linxi-checkin.js", {${email2}, ${password2}, ${node2}, ${auto_makeup}, ${auto_chop}, ${auto_salvage}, ${auto_lottery_bonus}, ${jitter_max}, ${notify}}) with enable=${enable2}, timeout=120, tag="林夕签到-账号2"
