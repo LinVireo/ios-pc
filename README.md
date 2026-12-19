@@ -52,10 +52,10 @@
 
 ---
 
-## 定时签到（19）
+## 定时签到（20）
 
 <details>
-<summary>展开全部 19 项（未内置于主配置，按需单装）</summary>
+<summary>展开全部 20 项（未内置于主配置，按需单装）</summary>
 
 <br>
 
@@ -74,6 +74,7 @@
 | [蔚来](loon/plugins/checkin/nio-checkin.lpx) | 定时签到与惊喜商城浏览任务 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fnio-checkin.lpx) · [QX](qx/rewrites/checkin/nio-checkin.snippet) |
 | [NodeSeek](loon/plugins/checkin/nodeseek-checkin.lpx) | 论坛定时签到，支持随机/保底模式 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fnodeseek-checkin.lpx) · [QX](qx/rewrites/checkin/nodeseek-checkin.snippet) |
 | [PingMe](loon/plugins/checkin/pingme-checkin.lpx) | 定时签到与视频奖励 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fpingme-checkin.lpx) · [QX](qx/rewrites/checkin/pingme-checkin.snippet) |
+| [轻享AI (gogogo)](loon/plugins/checkin/qingxiang-checkin.lpx) | 多号每3小时锦鲤窗口卡点签到、21/23点双兜底与智能余额防断签补签（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fqingxiang-checkin.lpx) · [QX](qx/rewrites/checkin/qingxiang-checkin.snippet) |
 | [QQ 音乐](loon/plugins/checkin/qqmusic-checkin.lpx) | 绿钻成长值定时签到与凭据刷新 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fqqmusic-checkin.lpx) · [QX](qx/rewrites/checkin/qqmusic-checkin.snippet) |
 | [随乐游](loon/plugins/checkin/sly-checkin.lpx) | 公众号定时签到领取时长 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fsly-checkin.lpx) · [QX](qx/rewrites/checkin/sly-checkin.snippet) |
 | [企迈系奶茶合集](loon/plugins/checkin/tea-milk-checkin.lpx) | 霸王茶姬、沪上阿姨、益禾堂、丘大叔、老娘舅等小程序定时签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Ftea-milk-checkin.lpx) · [QX](qx/rewrites/checkin/tea-milk-checkin.snippet) |
