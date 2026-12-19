@@ -1151,11 +1151,13 @@ async function run() {
 
   // 决定本次窗口目标数量：末窗口(默认 >=21:00)自动兜底签完当日剩余未签号，绝不断签
   const isFlushWindow = cfg.perRun > 0 && bj.hour >= cfg.flushHour;
+  // 23点最终抢救窗口：解除白天“连续失败>=2次”的熔断限制，对未签号做睡前最后一次免费抢救
+  const isFinalRescueWindow = cfg.perRun > 0 && bj.hour >= 23;
   const targetQuota = (cfg.perRun <= 0 || isFlushWindow || cfg.makeupDate) ? ordered.length : cfg.perRun;
 
   const useLocalSkip = !cfg.force && !cfg.dryRun && !cfg.makeupDate && cfg.perRun > 0;
   const candidates = useLocalSkip
-    ? ordered.filter((a) => getLocalCheckinDate(a.email) !== bj.date && getDailyFailCount(a.email, bj.date) < 2)
+    ? ordered.filter((a) => getLocalCheckinDate(a.email) !== bj.date && (isFinalRescueWindow || getDailyFailCount(a.email, bj.date) < 2))
     : ordered.slice();
 
   if (!candidates.length) {
