@@ -80,11 +80,44 @@ function createEnv(name) {
       }
     }
     if (isQX) {
+      // 官方 sample.conf L362 / sample-task.js：QX 默认 HTTP 超时 10s 且无公开单次 timeout 字段，
+      // 此处保留 timeout 字段透传并以 JS 侧 setTimeout 兜底防止无限挂起；
+      // 注意：iOS JSC 下可能无 clearTimeout（见 bili-checkin.js 实锤），必须做 typeof 守卫，
+      // 且用 settled 锁避免超时后底层晚到 reject 引发 UnhandledPromiseRejection。
       const qxReq = { url: base.url, method, headers, timeout: timeoutMs };
       if (body !== undefined && body !== null && method !== "GET" && method !== "HEAD") qxReq.body = body;
       if (base.opts) qxReq.opts = base.opts;
-      return $task.fetch(qxReq)
-        .then((r) => ({ status: r.statusCode ?? r.status ?? 0, headers: r.headers || {}, body: r.body || "" }));
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        let timerId = null;
+        const clear = () => {
+          if (timerId !== null && typeof clearTimeout === "function") {
+            try { clearTimeout(timerId); } catch {}
+            timerId = null;
+          }
+        };
+        if (typeof setTimeout === "function") {
+          timerId = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            reject(new Error(`QX fetch timeout after ${timeoutMs}ms`));
+          }, timeoutMs);
+        }
+        $task.fetch(qxReq).then(
+          (r) => {
+            if (settled) return;
+            settled = true;
+            clear();
+            resolve({ status: r.statusCode ?? r.status ?? 0, headers: r.headers || {}, body: r.body || "" });
+          },
+          (e) => {
+            if (settled) return;
+            settled = true;
+            clear();
+            reject(e);
+          }
+        );
+      });
     }
     if (isLoon || isSurge) {
       const fn = $httpClient[method.toLowerCase()];
@@ -131,8 +164,21 @@ function createEnv(name) {
 
   const notify = (title, subtitle = "", body = "", attach) => {
     if (isQX) {
-      if (attach) $notify(title, subtitle, body, attach);
-      else $notify(title, subtitle, body);
+      if (attach && typeof attach === "object") {
+        const opt = {};
+        for (const [k, v] of Object.entries(attach)) {
+          if (v === undefined || v === null || v === "") continue;
+          if (k === "openUrl") opt["open-url"] = v;
+          else if (k === "mediaUrl") opt["media-url"] = v;
+          else if (k === "clipboard") opt["update-pasteboard"] = v;
+          else opt[k] = v;
+        }
+        $notify(title, subtitle, body, Object.keys(opt).length ? opt : undefined);
+      } else if (attach) {
+        $notify(title, subtitle, body, attach);
+      } else {
+        $notify(title, subtitle, body);
+      }
     } else if (isLoon || isSurge) {
       if (attach && typeof attach === "object") {
         const media = attach["media-url"] || attach.mediaUrl;

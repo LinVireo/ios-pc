@@ -429,7 +429,7 @@ async function getTitle(o) {
 //获取Cookie
 async function getCookie() {
     try {
-        if ($request && $request.method === 'OPTIONS') return;
+        if (typeof $request !== "undefined" && $request.method === 'OPTIONS') return;
         //捕获活动id
         if ($request.url.match(/sign/)) {
             const { appid, activityId } = $.toObj($request.body);

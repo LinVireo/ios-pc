@@ -232,7 +232,7 @@
   const settleDelayMs = numArg(args, "SettleDelayMs", 1500, 0, 5000);
   const enableFailover = boolArg(args, "EnableFailover", false);
   const failoverGroup = strArg(args, "FailoverGroup", "🚀 节点选择");
-  const failoverTarget = strArg(args, "FailoverTarget", "♻️ 自动选择");
+  const failoverTarget = strArg(args, "FailoverTarget", "🛟 故障转移");
   const checkUrl = strArg(args, "CheckURL", "http://cp.cloudflare.com/generate_204");
   const checkTimeoutMs = numArg(args, "CheckTimeoutMs", 4000, 1500, 12000);
   const notifyMode = strArg(args, "NotifyMode", "change");
