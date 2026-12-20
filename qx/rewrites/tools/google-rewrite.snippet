@@ -2,6 +2,7 @@
 #!desc = 零 JS 纯重写：将 google.cn / g.cn 重定向至 www.google.com 并保留路径参数（源自 Surge GoogleRewrite.sgmodule）
 #!author = Rabbit-Spec (QX port by LinVireo)
 
-^https?:\/\/(?:www\.)?(?:google|g)\.cn(\/.*)?$ url 302 https://www.google.com$1
+^https?:\/\/(?:www\.)?(?:google|g)\.cn\/?$ url 302 https://www.google.com
+^https?:\/\/(?:www\.)?(?:google|g)\.cn(\/.+)$ url 302 https://www.google.com$1
 
 hostname = www.google.cn, google.cn, www.g.cn, g.cn

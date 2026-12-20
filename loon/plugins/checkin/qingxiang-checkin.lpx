@@ -1,23 +1,23 @@
 #!name = 轻享AI 多号锦鲤窗口签到
-#!desc = 免 MITM、零验证码、免隔离多账号：适配轻享AI (gogogo.aiqingxiang.xyz) 每3小时重置3个锦鲤名额机制，支持服务端Date校时防打进旧窗口、按日轮转多账号、21/23点双兜底防漏签、智能余额防断签补签（严禁自动动用付费补签卡，默认仅救昨日单日且余额封顶 $10）及🐟锦鲤中奖强制喜报。
+#!desc = 免 MITM、零验证码、免隔离多账号：适配轻享AI (gogogo.aiqingxiang.xyz) 每3小时重置3个锦鲤名额机制（全天8窗口/24个），支持服务端Date校时防打进旧窗口、按日轮转多账号、auto 按剩余锦鲤窗口动态均摊防撞每段3个名额上限、21/23点双兜底（网络瞬时失败不计熔断、兜底窗口无视熔断）、智能余额防断签补签（严禁自动动用付费补签卡，默认仅救昨日单日且余额封顶 $10）及🐟锦鲤中奖强制喜报（日常默认静默，中奖/异常必推）。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/qingxiang.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 签到
-#!date = 2026-12-19
+#!date = 2026-12-20
 
 [Argument]
 enable = switch, true, type=boolean, tag = 启用定时签到, desc = 控制轻享AI多账号定时签到启停
-cron = input, "1 3,6,9,12,15,18,21,23 * * *", type=string, tag = 锦鲤窗口定时, desc = 默认在 03:01/06:01/09:01/12:01/15:01/18:01/21:01 + 23:01 触发（错开整点1分钟防时钟差打进旧窗口，全签完后零请求静默跳过）；如需含00点可改为 1 0,3,6,9,12,15,18,21,23 * * *
+cron = input, "1 0,3,6,9,12,15,18,21,23 * * *", type=string, tag = 锦鲤窗口定时, desc = 默认在 00:01/03:01/06:01/09:01/12:01/15:01/18:01/21:01 覆盖全天 8 个锦鲤窗口 + 23:01 睡前抢救（错开整点 1 分钟防时钟差错打进旧窗口，全部签完后零请求静默跳过）
 accounts = input, "", type=string, tag = 多账号列表, desc = 填写 email:password，多号用分号或换行分隔（兼容密码含逗号与冒号），亦支持 JSON 数组；仅存本机 Loon 不外传
-per_run = input, 1, type=number, tag = 每窗口签几个号, desc = 填 1 表示每个3小时窗口按日轮转精准签 1 个今日未签账号抢锦鲤；填 0 表示每次触发全部签完
+per_run = input, "auto", type=string, tag = 每窗口签几个号, desc = auto = 按“剩余未签号 / 剩余锦鲤窗口数（00-21共8段，不含23点抢救）”动态均摊；填 0 表示每次全部签完；填 N 表示每次固定签 N 个
 flush_hour = input, 21, type=number, tag = 末窗口兜底小时, desc = 北京时间达到该小时（默认 21 点）自动签完当日全部剩余未签号，23 点为免费二次兜底防漏签断签
 auto_makeup = switch, true, type=boolean, tag = 智能余额防断签, desc = 检测到昨日单日断签且 3 日连签增量高于补签费用时，仅用虚拟余额自动补签再签今日（绝不自动消耗付费补签卡）
 auto_makeup_max_cost = input, 10, type=number, tag = 补签余额封顶($), desc = 单号单日自动余额补签实扣上限（默认 $10，含实扣对账与 Fail-Closed 防涨价熔断；超出立即跳过）
 jitter_max = input, 3, type=number, tag = 开闸随机延迟(秒), desc = 窗口触发后随机微延迟 0~N 秒（默认 3 秒抢锦鲤开闸，自动用服务端 Date 校时防提前打进旧窗口）
-notify = switch, true, type=boolean, tag = 每次推送通知, desc = 关闭后仅在异常、补签熔断或 🐟 锦鲤中奖时推送提醒
+notify = switch, false, type=boolean, tag = 常规成功也推送, desc = 默认关闭（防8窗口刷屏）：平时静默，仅在 🐟 锦鲤中奖、补签熔断或执行异常时推送；开启则每次签到成功都推
 
 [Script]
 cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qingxiang-checkin.js", {${accounts}, ${per_run}, ${flush_hour}, ${auto_makeup}, ${auto_makeup_max_cost}, ${jitter_max}, ${notify}}) with enable=${enable}, timeout=180, tag="轻享AI-锦鲤窗口签到"

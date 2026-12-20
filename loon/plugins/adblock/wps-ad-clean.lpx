@@ -1,20 +1,16 @@
 #!name = WPS 去推广
-#!desc = 移除 WPS 营销活动与稻壳推广，并在前端开启无广状态显示（源自 Surge yisaings/wps.sgmodule，双脚本合并为单 JS）。
+#!desc = 移除 WPS 营销活动与稻壳推广（仅解密 tiance/docer-api 推广域，严守最小解密面，不触碰账号/VIP/购买接口）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e6/b0/c7/e6b0c74b-847f-4a03-b92d-2cc68ca9f1fb/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-0-0-85-220.png/256x256bb.jpg
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 去广告
-#!date = 2026-12-17
+#!date = 2026-12-19
 
 [Script]
 response if ${url} ~= /^https:\/\/tiance\.wps\.cn\/dce\/exec\/api\/(market\/activity|resource\/display|precise\/activity)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS活动推广净化"
 response if ${url} ~= /^https:\/\/docer-api\.wps\.cn\/deliver\/(topic\/v1\/rec|meta\/v1\/rec|meta\/v2\/rec)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS稻壳推广净化"
-response if ${url} ~= /^https:\/\/account\.wps\.cn\/api\/v3\/mine\/vips/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS前端无广状态1"
-response if ${url} ~= /^https:\/\/drive\.wps\.cn\/api\/v3\/userinfo/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS前端无广状态2"
-response if ${url} ~= /^https:\/\/vip\.wps\.cn\/v2\/vip_center\/my\/privilege/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS前端特权状态"
-response if ${url} ~= /^https:\/\/vas\.wps\.cn\/query\/api\/v1\/list_purchase_info/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS前端购买信息"
 
 [Mitm]
-hostname = tiance.wps.cn, account.wps.cn, drive.wps.cn, vip.wps.cn, docer-api.wps.cn, vas.wps.cn
+hostname = tiance.wps.cn, docer-api.wps.cn

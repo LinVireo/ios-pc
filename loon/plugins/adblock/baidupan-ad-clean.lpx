@@ -22,7 +22,7 @@ DOMAIN, api-nxs-v4.mentamob.com, REJECT
 
 [Rewrite]
 request if ${url} ~= /^https:\/\/update\.pan\.baidu\.com\/statistics/ then reject_dict(200)
-request if ${url} ~= /^https:\/\/diskapi\.baidu\.com\/rest\/2\.0\/netdisk\/log/ then reject_dict(200)
+request if ${url} ~= /^https:\/\/diskapi\.baidu\.com\/rest\/2\.0\/netdisk\/log(?:\?|$|\/)/ then reject_dict(200)
 request if ${url} ~= /^https:\/\/pan\.baidu\.com\/api\/operate\/trace\/set/ then reject_dict(200)
 request if ${url} ~= /^https:\/\/mssdk\.volces\.com\/ri\/report_otob/ then reject_dict(200)
 request if ${url} ~= /^https:\/\/tdid\.m\.qq\.com\/event\/report/ then reject_dict(200)

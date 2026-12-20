@@ -1,0 +1,37 @@
+#!name = Apple 智能与中文 Siri 分流
+#!desc = 零 MitM 零 JS 纯分流：保障中文 Siri 与普通话来电筛选真实 IP 直连，将 Apple Intelligence PCC 隐私云计算与区域准入独立分流至所选美区/AI 策略组（已刻意剔除 OpenAI/Claude/Gemini 通用 AI 域，绝不与主配置「🤖 AI 服务」物理隔离抢规则）。
+#!author = LinVireo (inspired by Kianuni/AppleFlow)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Apple.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 苹果生态
+#!date = 2026-12-21
+
+[General]
+skip-proxy = guzzoni.apple.com
+real-ip = guzzoni.apple.com, *.guzzoni.apple.com, *.siri.apple.com, dejavu.apple.com, sequoia.apple.com, *.smoot.apple.com, *.push.apple.com
+
+[Rule]
+# 1. 中文 Siri 与普通话来电筛选直连（真实 IP 防转写/语音失灵）
+DOMAIN-SUFFIX,guzzoni.apple.com,DIRECT
+DOMAIN-SUFFIX,siri.apple.com,DIRECT
+DOMAIN,dejavu.apple.com,DIRECT
+DOMAIN,sequoia.apple.com,DIRECT
+DOMAIN-SUFFIX,smoot.apple.com,DIRECT
+
+# 2. Apple Intelligence PCC 隐私云计算与区域准入（由 Loon 插件策略选择器绑定美区/AI 组）
+DOMAIN,gspe1-ssl.ls.apple.com,PROXY
+DOMAIN,api-siri-prod.apple.com,PROXY
+DOMAIN-SUFFIX,issuer.apple.com,PROXY
+DOMAIN-SUFFIX,ropes.apple.com,PROXY
+DOMAIN,mask-api.icloud.com,PROXY
+DOMAIN,mask.icloud.com,PROXY
+DOMAIN,mask-h2.icloud.com,PROXY
+DOMAIN,ss-cleanup-proxy-prod.us-east-1m.app.apple.com,PROXY
+DOMAIN-SUFFIX,app.apple.com,PROXY
+DOMAIN-SUFFIX,apple-relay.apple.com,PROXY
+DOMAIN-SUFFIX,apple-relay.cloudflare.com,PROXY
+DOMAIN-SUFFIX,apple-relay.fastly-edge.com,PROXY
+DOMAIN-SUFFIX,apple-relay.akamaized.net,PROXY
+DOMAIN-SUFFIX,cp4.cloudflare.com,PROXY

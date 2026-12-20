@@ -1,15 +1,15 @@
 #!name = 什么值得买去红包
-#!desc = 移除红包卡、异形横幅、开屏广告、搜索页红包与首页悬浮挂件，仅留正常内容（源自 Surge yisaings/smzdm.sgmodule）
-#!author = yisaings (QX port by LinVireo)
+#!desc = 零 JS 纯重写（原生 QX jsonjq）：移除红包卡、异形横幅、开屏广告、搜索页红包与首页悬浮挂件，仅留正常内容（源自 Surge yisaings/smzdm.sgmodule）
+#!author = yisaings (QX zero-JS port by LinVireo)
 
-^https:\/\/homepage-api\.smzdm\.com\/v3\/home url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
-^https:\/\/haojia-api\.smzdm\.com\/home\/list url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
-^https:\/\/haojia-cdn\.smzdm\.com\/preload\/ url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
-^https:\/\/haojia-api\.smzdm\.com\/detail\/ url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
-^https:\/\/haojia\.m\.smzdm\.com\/detail_modul\/user_related_modul url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
-^https:\/\/user-api\.smzdm\.com\/vip url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
-^https:\/\/app-api\.smzdm\.com\/util\/loading url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
-^https:\/\/s-api\.smzdm\.com\/sou\/filter\/tags\/hot_tags url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
-^https:\/\/app-api\.smzdm\.com\/util\/update url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/smzdm-ad-clean.js
+^https:\/\/homepage-api\.smzdm\.com\/v3\/home url jsonjq-response-body 'if (.data.component? | type) == "array" then .data.component |= map(select((type == "object") and (.zz_type != "hongbao") and (.zz_type != "banner") and (.zz_type != "yixing_banner"))) else . end'
+^https:\/\/haojia-api\.smzdm\.com\/home\/list url jsonjq-response-body 'if (.data | type) == "object" then (if (.data.banner_v2? | type) == "array" then .data.banner_v2 |= map(select((type == "object") and (has("hongbao") | not) and ((.cell_type | tostring) != "23003")) | if (.rows? | type) == "array" then .rows |= map(select((type == "object") and (.title != "天天领券") and (.title != "外卖红包"))) else . end) else . end) | (if (.data.rows? | type) == "array" then .data.rows |= map(select((type == "object") and (.promotion_name != "今日好券") and (.promotion_name != "占位样式"))) else . end) else . end'
+^https:\/\/haojia-cdn\.smzdm\.com\/preload\/ url jsonjq-response-body 'if (.data.article_link_list? | type) == "array" then .data.article_link_list |= map(select((((.direct_link_type? // "") | tostring) | startswith("hongbao")) | not)) else . end'
+^https:\/\/haojia-api\.smzdm\.com\/detail\/ url jsonjq-response-body 'if (.data.article_link_list? | type) == "array" then .data.article_link_list |= map(select((((.direct_link_type? // "") | tostring) | startswith("hongbao")) | not)) else . end'
+^https:\/\/haojia\.m\.smzdm\.com\/detail_modul\/user_related_modul url jsonjq-response-body 'if (.data | type) == "object" then del(.data.super_coupon) else . end'
+^https:\/\/user-api\.smzdm\.com\/vip url jsonjq-response-body 'if (.data | type) == "object" then .data.featured_activitys = [] | .data.big_banner = [] else . end'
+^https:\/\/app-api\.smzdm\.com\/util\/loading url jsonjq-response-body 'if (.data | type) == "array" then .data |= map(select((type == "object") and (.is_show_ad != "1"))) else . end'
+^https:\/\/s-api\.smzdm\.com\/sou\/filter\/tags\/hot_tags url jsonjq-response-body 'if (.data | type) == "object" then .data.hongbao = null else . end'
+^https:\/\/app-api\.smzdm\.com\/util\/update url jsonjq-response-body 'if (.data | type) == "object" then .data.widget = [] else . end'
 
 hostname = homepage-api.smzdm.com, haojia-api.smzdm.com, haojia-cdn.smzdm.com, haojia.m.smzdm.com, user-api.smzdm.com, app-api.smzdm.com, s-api.smzdm.com

@@ -53,7 +53,6 @@ host, ala-rmb-gift.bj.bcebos.com, reject
 ^https:\/\/gsp0\.baidu\.com\/.*\/tb\/img\/track\.gif url reject-img
 ^https:\/\/tiebac\.baidu\.com\/livefeed\/feed url reject-dict
 ^http:\/\/tiebac\.baidu\.com\/c\/s\/interactMsgAlter url reject-dict
-^http:\/\/[0-9.]+\/album\/ url reject-200
 
 ^https:\/\/tiebac\.baidu\.com\/c\/f\/(excellent\/personalized|frs\/page|frs\/threadlist) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-feed-pb.js
 ^https:\/\/tieba[c]?\.baidu\.com\/c\/f\/frs\/frsBottom url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-ad-clean.js

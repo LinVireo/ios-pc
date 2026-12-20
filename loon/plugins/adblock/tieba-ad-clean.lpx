@@ -61,7 +61,6 @@ request if ${url} ~= /^https:\/\/tieba\.baidu\.com\/mo\/q\/hybrid-main-forumtab\
 request if ${url} ~= /^https:\/\/gsp0\.baidu\.com\/.*\/tb\/img\/track\.gif/ then reject_img(200)
 request if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/livefeed\/feed/ then reject_dict(200)
 request if ${url} ~= /^http:\/\/tiebac\.baidu\.com\/c\/s\/interactMsgAlter/ then reject_dict(200)
-request if ${url} ~= /^http:\/\/[0-9.]+\/album\// then reject(200)
 
 [Script]
 response if ${url} ~= /^https:\/\/tiebac\.baidu\.com\/c\/f\/(excellent\/personalized|frs\/page|frs\/threadlist)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/tieba-feed-pb.js") with requires_body=true, binary_body_mode=true, tag="贴吧信息流Protobuf净化"

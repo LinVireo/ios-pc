@@ -1,5 +1,5 @@
 #!name = Keep 净化
-#!desc = 移除 Keep 广告、未读红点、搜索热词，并精简个人页与底栏（原生 QX jsonjq）
+#!desc = 零 JS 纯重写（原生 QX jsonjq）：移除 Keep 广告、未读红点、搜索热词，并精简个人页与底栏
 #!author = 怎么肥事 (synced by LinVireo)
 
 host, hc-ssp.sm.cn, reject
@@ -12,7 +12,7 @@ host, httpdns.calorietech.com, reject
 ^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotCourse\/list url reject-dict
 ^https:\/\/api\.gotokeep\.com\/search\/v\d\/hotword\/list url reject-dict
 ^https:\/\/api\.gotokeep\.com\/search\/v\d\/default\/keyword\/list url reject-dict
-^https:\/\/api\.gotokeep\.com\/athena\/v\d\/people\/my url jsonjq-response-body 'del(.data.memberInfo) | .data.groupTags |= map(select(.tags | all(.name != "订单与钱包" and .name != "我的团队" and .name != "帮助中心")))'
-^https:\/\/api\.gotokeep\.com\/config\/v\d\/basic url jsonjq-response-body '.data.coursePageConfigs.courseTabs |= map(select(.name != "直播" and .name != "会员")) | .data.bottomBarControl.tabs |= map(select(.name != "商城" and .name != "课程" and .name != "今日"))'
+^https:\/\/api\.gotokeep\.com\/athena\/v\d\/people\/my url jsonjq-response-body 'if (.data | type) == "object" then del(.data.memberInfo) | if (.data.groupTags? | type) == "array" then .data.groupTags |= map(select((.tags? | type) != "array" or (.tags | all((.name? // "") as $n | $n != "订单与钱包" and $n != "我的团队" and $n != "帮助中心")))) else . end else . end'
+^https:\/\/api\.gotokeep\.com\/config\/v\d\/basic url jsonjq-response-body 'if (.data | type) == "object" then (if (.data.coursePageConfigs.courseTabs? | type) == "array" then .data.coursePageConfigs.courseTabs |= map(select((.name? // "") != "直播" and (.name? // "") != "会员")) else . end) | (if (.data.bottomBarControl.tabs? | type) == "array" then .data.bottomBarControl.tabs |= map(select((.name? // "") != "商城" and (.name? // "") != "课程" and (.name? // "") != "今日")) else . end) else . end'
 
 hostname = kad.gotokeep.com, 42.187.199.248, api.gotokeep.com

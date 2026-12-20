@@ -9,7 +9,8 @@
 #!date = 2026-12-17
 
 [Rewrite]
-request if ${url} ~= /^https?:\/\/(?:www\.)?(?:google|g)\.cn(\/.*)?$/ as m then redirect(302, "https://www.google.com${m.1}")
+request if ${url} ~= /^https?:\/\/(?:www\.)?(?:google|g)\.cn\/?$/ then redirect(302, "https://www.google.com")
+request if ${url} ~= /^https?:\/\/(?:www\.)?(?:google|g)\.cn(\/.+)$/ as m then redirect(302, "https://www.google.com${m.1}")
 
 [Mitm]
 hostname = www.google.cn, google.cn, www.g.cn, g.cn
