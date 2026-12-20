@@ -8,6 +8,7 @@ host-suffix, ls.apple.com, direct
 host, time.apple.com, direct
 
 # --- 本地与局域网 ---
+# 提示：若在 Loon 中启用了原生 Tailscale 客户端，请勿直接启用本列表，或手动移除下行 100.64.0.0/10 以免抢跑 Tailscale 路由
 host-suffix, local, direct
 ip-cidr, 10.0.0.0/8, direct, no-resolve
 ip-cidr, 172.16.0.0/12, direct, no-resolve

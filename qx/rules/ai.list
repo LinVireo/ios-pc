@@ -5,32 +5,40 @@
 # --- OpenAI / ChatGPT ---
 host-suffix, openai.com, AI
 host-suffix, chatgpt.com, AI
+host-suffix, chat.com, AI
+host-suffix, sora.com, AI
 host-suffix, oaistatic.com, AI
 host-suffix, oaiusercontent.com, AI
-host-suffix, auth0.com, AI
+host-suffix, oaistatsig.com, AI
 
 # --- Anthropic / Claude ---
 host-suffix, anthropic.com, AI
 host-suffix, claude.ai, AI
+host-suffix, claude.com, AI
 host-suffix, claude.app, AI
 host-suffix, claudemcpclient.com, AI
 host-suffix, claudemcpcontent.com, AI
 host-suffix, claudeusercontent.com, AI
 
-# --- Google Gemini / AI Studio ---
+# --- Google Gemini / AI Studio / Antigravity ---
 host-suffix, gemini.google.com, AI
 host-suffix, aistudio.google.com, AI
 host-suffix, generativelanguage.googleapis.com, AI
 host-suffix, alkalimakersuite-pa.clients6.google.com, AI
 host-suffix, makersuite.google.com, AI
+host-suffix, antigravity.google, AI
 
-# --- Perplexity / Cursor / Copilot / AI Coding ---
+# --- xAI / Grok / Perplexity / Cursor / Copilot / AI Coding ---
+host-suffix, x.ai, AI
+host-suffix, grok.com, AI
 host-suffix, perplexity.ai, AI
 host-suffix, cursor.sh, AI
 host-suffix, cursor.com, AI
 host-suffix, cursorapi.com, AI
 host-suffix, githubcopilot.com, AI
+host-suffix, copilot.microsoft.com, AI
 host-suffix, v0.dev, AI
 host-suffix, lovable.dev, AI
 host-suffix, windsurf.com, AI
 host-suffix, augmentcode.com, AI
+host-suffix, muse.ai, AI
