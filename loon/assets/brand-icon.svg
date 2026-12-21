@@ -1,17 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
-    <radialGradient id="g" cx="25%" cy="15%" r="85%">
-      <stop offset="0%" stop-color="#1E2F47"/>
-      <stop offset="55%" stop-color="#0D121D"/>
-      <stop offset="100%" stop-color="#080B12"/>
-    </radialGradient>
-    <linearGradient id="c" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#7DD3FC"/>
-      <stop offset="100%" stop-color="#0EA5E9"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#262629"/>
+      <stop offset="100%" stop-color="#0E0E10"/>
+    </linearGradient>
+    <linearGradient id="knob" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E8BFF"/>
+      <stop offset="100%" stop-color="#0071E3"/>
     </linearGradient>
   </defs>
-  <rect width="128" height="128" rx="30" fill="url(#g)"/>
-  <line x1="37" y1="88" x2="58" y2="38" stroke="#F1F5F9" stroke-width="14" stroke-linecap="round"/>
-  <line x1="58" y1="94" x2="78" y2="34" stroke="url(#c)" stroke-width="14" stroke-linecap="round"/>
-  <line x1="78" y1="90" x2="95" y2="49" stroke="#94A3B8" stroke-width="14" stroke-linecap="round"/>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <rect x="20" y="39" width="88" height="50" rx="25" fill="#F6F6F8"/>
+  <rect x="39" y="55" width="3.5" height="18" rx="1.75" fill="#1D1D1F" opacity="0.28"/>
+  <circle cx="83" cy="64" r="20.5" fill="url(#knob)"/>
 </svg>
