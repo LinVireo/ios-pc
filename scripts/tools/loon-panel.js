@@ -730,17 +730,18 @@ async function recordNetworkSnapshot(cfg) {
 }
 
 // ============================================================================
-// HTML 全能网管界面（零外链依赖、深浅色自适应）
+// HTML 全能网管界面（玄水冷银设计系统 · 零外链依赖 · 明暗切换 · 高对比精密仪表）
 // ============================================================================
 
 function buildHtml(snap, customLinks, historySummary) {
+  const activeMode = snap.available ? (snap.mode === 0 ? "direct" : snap.mode === 1 ? "filter" : snap.mode === 2 ? "proxy" : "") : "";
   const netLabel = snap.available
-    ? `${snap.modeName}${snap.ssid ? ` · Wi-Fi: ${snap.ssid}` : " · 蜂窝/无SSID"}`
+    ? `${snap.modeName}${snap.ssid ? ` · Wi-Fi ${snap.ssid}` : " · 蜂窝 / 无 SSID"}`
     : `${env.platform.toUpperCase()} 本地控制面`;
 
   const customHtml = customLinks.length
-    ? `<div class="sec">自定义快捷入口</div><div class="grid">${customLinks
-        .map((it) => `<a class="btn" href="${escapeHtml(it.url)}"><span>${escapeHtml(it.label)}</span></a>`)
+    ? `<div class="sec"><span>自定义快捷入口</span></div><div class="grid">${customLinks
+        .map((it) => `<a class="tile" href="${escapeHtml(it.url)}"><div class="tile-top"><span class="tile-title">${escapeHtml(it.label)}</span></div><small>自定义链接</small></a>`)
         .join("")}</div>`
     : "";
 
@@ -748,115 +749,323 @@ function buildHtml(snap, customLinks, historySummary) {
     ? historySummary.items
         .map(
           (it) =>
-            `<div class="hrow"><span class="dot ${it.ok ? "ok" : "bad"}"></span><span class="ht">${escapeHtml(it.time)}</span><span class="hn">${escapeHtml(it.net)} · ${escapeHtml(it.mode)}</span><span class="hm">${it.ok ? `${escapeHtml(it.ms)}ms` : "异常"}</span></div>`
+            `<div class="hrow"><span class="dot ${it.ok ? "ok" : "bad"}"></span><span class="ht mono">${escapeHtml(it.time)}</span><span class="hn">${escapeHtml(it.net)} · ${escapeHtml(it.mode)}</span><span class="hm mono ${it.ok ? "" : "bad-txt"}">${it.ok ? `${escapeHtml(it.ms)} ms` : "异常"}</span></div>`
         )
         .join("")
-    : `<div class="empty">暂无切网记录（切换 Wi-Fi / 5G 时会自动静默记录最近 10 次）</div>`;
+    : `<div class="empty">暂无切网记录（切换 Wi-Fi / 5G 时自动静默采集最近 10 条延迟基线）</div>`;
 
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Loon 控制台">
-<title>随身代理控制台</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="玄水网管台">
+<meta name="theme-color" content="#070C14">
+<title>随身全能网管台 · 玄水冷银</title>
 <style>
-:root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--fg:#1d1d1f;--muted:#6e6e73;--accent:#007aff;--ok:#34c759;--warn:#ff9500;--bad:#ff3b30;--bd:rgba(60,60,67,.14)}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f5f5f7;--muted:#98989d;--bd:rgba(255,255,255,.14)}}
+:root{
+  color-scheme:dark;
+  --bg:#070C14;
+  --glow-a:rgba(56,189,248,.12);
+  --glow-b:rgba(52,211,153,.07);
+  --card:#0E1624;
+  --card-2:#142033;
+  --ink:#E6EEF8;
+  --ink-2:#9FB1C8;
+  --muted:#6D8099;
+  --line:rgba(203,213,225,.12);
+  --line-hi:rgba(203,213,225,.24);
+  --water:#38BDF8;
+  --water-ink:#04111E;
+  --water-bg:rgba(56,189,248,.14);
+  --wood:#34D399;
+  --wood-bg:rgba(52,211,153,.14);
+  --amber:#D97706;
+  --amber-bg:rgba(217,119,6,.15);
+  --bad:#F87171;
+  --bad-bg:rgba(248,113,113,.14);
+  --shadow:0 12px 30px rgba(2,6,14,.55);
+}
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg:#F1F5F9;
+  --glow-a:rgba(2,132,199,.09);
+  --glow-b:rgba(5,150,105,.06);
+  --card:#FFFFFF;
+  --card-2:#F8FAFC;
+  --ink:#0F172A;
+  --ink-2:#334155;
+  --muted:#64748B;
+  --line:rgba(15,23,42,.10);
+  --line-hi:rgba(15,23,42,.20);
+  --water:#0284C7;
+  --water-ink:#FFFFFF;
+  --water-bg:rgba(2,132,199,.10);
+  --wood:#059669;
+  --wood-bg:rgba(5,150,105,.10);
+  --amber:#B45309;
+  --amber-bg:rgba(180,83,9,.11);
+  --bad:#DC2626;
+  --bad-bg:rgba(220,38,38,.10);
+  --shadow:0 8px 22px rgba(15,23,42,.08);
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;padding:18px 14px 40px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--fg)}
-.wrap{max-width:540px;margin:0 auto}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:15px 16px;margin-bottom:12px}
-.head h1{margin:0 0 6px;font-size:20px;letter-spacing:-.2px}
-.meta{font-size:13px;color:var(--muted)}
-.sec{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--muted);margin:14px 4px 8px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.btn{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;min-height:62px;padding:11px 13px;border-radius:14px;border:1px solid var(--bd);background:var(--card);color:var(--fg);text-decoration:none;font-size:15px;font-weight:600;cursor:pointer;text-align:left;width:100%}
-.btn small{font-size:11px;font-weight:400;color:var(--muted)}
-.btn:active{transform:scale(.98);opacity:.85}
-.btn.ok{border-color:rgba(52,199,89,.45)}
-.btn.warn{border-color:rgba(255,149,0,.45)}
-.btn.bad{border-color:rgba(255,59,48,.45)}
-.btn.primary{background:var(--accent);color:#fff;border-color:transparent;align-items:center;min-height:46px}
-.mini{border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
-.pf-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px}
+html,body{margin:0;padding:0;min-height:100%;overscroll-behavior-y:contain}
+body{
+  padding:max(16px,env(safe-area-inset-top)) 14px max(42px,env(safe-area-inset-bottom));
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
+  background:
+    radial-gradient(560px 260px at 12% -5%,var(--glow-a),transparent 70%),
+    radial-gradient(460px 240px at 95% 2%,var(--glow-b),transparent 70%),
+    var(--bg);
+  color:var(--ink);line-height:1.45;-webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:560px;margin:0 auto}
+.card{
+  background:var(--card);border:1px solid var(--line);
+  border-radius:18px;padding:15px 16px;margin-bottom:12px;
+  box-shadow:var(--shadow);
+}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.crest{
+  width:42px;height:42px;border-radius:12px;flex:0 0 42px;
+  display:grid;place-items:center;
+  background:linear-gradient(145deg,var(--water-bg),var(--wood-bg));
+  border:1px solid var(--line-hi);color:var(--water);
+}
+.hero h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.25px}
+.status-pill{
+  display:inline-flex;align-items:center;gap:7px;margin-top:5px;
+  padding:3px 10px;border-radius:999px;font-size:12px;color:var(--ink-2);
+  background:var(--card-2);border:1px solid var(--line);max-width:100%;
+}
+.status-pill span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--wood);box-shadow:0 0 8px var(--wood);flex:none}
+.icon-btn{
+  min-width:44px;min-height:44px;border-radius:12px;
+  border:1px solid var(--line);background:var(--card-2);color:var(--ink);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;
+  transition:border-color .16s,transform .14s;
+}
+.icon-btn:active{transform:scale(.95)}
+
+.sec{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:11.5px;font-weight:600;letter-spacing:.35px;color:var(--muted);
+  text-transform:uppercase;margin:16px 4px 8px;
+}
+.mode-seg{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;
+}
+.seg-btn{
+  min-height:68px;padding:10px 10px;border-radius:14px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
+  cursor:pointer;transition:all .16s ease;
+}
+.seg-btn svg{width:18px;height:18px;color:var(--ink-2)}
+.seg-btn b{font-size:13.5px;font-weight:650}
+.seg-btn small{font-size:10.5px;color:var(--muted)}
+.seg-btn:active{transform:scale(.97)}
+.seg-btn.active{background:var(--water-bg);border-color:var(--water);box-shadow:inset 0 0 0 1px var(--water)}
+.seg-btn.active svg,.seg-btn.active b{color:var(--water)}
+.seg-btn.active[data-mode="filter"]{background:var(--wood-bg);border-color:var(--wood);box-shadow:inset 0 0 0 1px var(--wood)}
+.seg-btn.active[data-mode="filter"] svg,.seg-btn.active[data-mode="filter"] b{color:var(--wood)}
+.seg-btn.active[data-mode="direct"]{background:var(--amber-bg);border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.seg-btn.active[data-mode="direct"] svg,.seg-btn.active[data-mode="direct"] b{color:var(--amber)}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tile{
+  display:flex;flex-direction:column;justify-content:center;gap:4px;
+  min-height:62px;padding:11px 13px;border-radius:14px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  text-decoration:none;cursor:pointer;text-align:left;width:100%;
+  transition:border-color .16s,transform .14s;
+}
+.tile:hover{border-color:var(--line-hi)}
+.tile:active{transform:scale(.97)}
+.tile-top{display:flex;align-items:center;gap:7px}
+.tile-top svg{width:16px;height:16px;flex:none;color:var(--water)}
+.tile-title{font-size:14px;font-weight:650}
+.tile small{font-size:11px;color:var(--muted)}
+.tile.wood .tile-top svg{color:var(--wood)}
+.tile.bad .tile-top svg{color:var(--bad)}
+.tile.bad{border-color:rgba(248,113,113,.28)}
+.tile.wood{border-color:rgba(52,211,153,.28)}
+
+.cta{
+  width:100%;min-height:46px;border-radius:12px;border:none;
+  background:var(--water);color:var(--water-ink);
+  font-size:14px;font-weight:700;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  transition:opacity .16s,transform .14s;
+}
+.cta:disabled{opacity:.65;cursor:wait}
+.cta:active{transform:scale(.98)}
+.cta svg{width:16px;height:16px}
+
+.mini{
+  min-height:30px;padding:0 11px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card-2);color:var(--ink-2);
+  font-size:11.5px;font-weight:500;cursor:pointer;
+}
+.mini:hover{border-color:var(--line-hi);color:var(--ink)}
+
+.pf-row{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px;
+}
 .pf-row:last-child{border-bottom:none}
-.hrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:12px}
+.pf-k{display:inline-flex;align-items:center;gap:7px;color:var(--ink-2);flex:none}
+.pf-v{text-align:right;color:var(--ink);word-break:break-all}
+
+.cmp{
+  font-size:12px;color:var(--ink-2);background:var(--card-2);
+  border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;
+}
+.hrow{
+  display:flex;align-items:center;gap:8px;padding:7px 0;
+  border-bottom:1px solid var(--line);font-size:12px;
+}
 .hrow:last-child{border-bottom:none}
 .dot{width:8px;height:8px;border-radius:50%;flex:none}
-.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
-.ht{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
-.hn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hm{font-weight:600;font-variant-numeric:tabular-nums;flex:none}
-.empty{font-size:12px;color:var(--muted);padding:4px 0}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c1c1e;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
-.toast.show{opacity:.95}
-.foot{margin-top:14px;font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+.dot.ok{background:var(--wood)}.dot.warn{background:var(--amber)}.dot.bad{background:var(--bad)}
+.ht{color:var(--muted);flex:none;font-size:11.5px}
+.hn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.hm{font-weight:650;color:var(--water);flex:none}
+.hm.bad-txt{color:var(--bad)}
+.empty{font-size:12px;color:var(--muted);padding:6px 0}
+
+.toast{
+  position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
+  background:var(--card-2);color:var(--ink);border:1px solid var(--water);
+  padding:9px 16px;border-radius:999px;font-size:13px;font-weight:500;
+  opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;max-width:90%;text-align:center;
+  box-shadow:var(--shadow);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.foot{margin-top:16px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.6}
+:focus-visible{outline:2px solid var(--water);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="card head">
-    <h1>🎛️ 随身全能网管台</h1>
-    <div class="meta" id="status">${escapeHtml(netLabel)}</div>
+  <div class="card hero">
+    <div class="brand">
+      <div class="crest" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="2.5"/></svg>
+      </div>
+      <div style="min-width:0">
+        <h1>随身全能网管台</h1>
+        <div class="status-pill"><span class="pulse"></span><span id="status">${escapeHtml(netLabel)}</span></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button class="icon-btn" onclick="refreshStatus()" aria-label="刷新状态" title="刷新状态">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+      <button class="icon-btn" id="themeBtn" aria-label="切换明暗主题" title="切换明暗主题"></button>
+    </div>
   </div>
 
-  <div class="sec"><span>后台静默切换（不弹 App 前台）</span></div>
-  <div class="grid">
-    <button class="btn ok" onclick="setMode('filter')"><span>🚀 自动分流</span><small>日常默认规则</small></button>
-    <button class="btn warn" onclick="setMode('direct')"><span>💳 全局直连</span><small>银行 / 券商 / 刷卡</small></button>
-    <button class="btn" onclick="setMode('proxy')"><span>🌐 全局代理</span><small>全流量走主力节点</small></button>
-    <button class="btn" onclick="refreshStatus()"><span>🔍 刷新状态</span><small>读取当前运行模式</small></button>
+  <div class="sec"><span>后台静默模式切换 · 不弹 App</span></div>
+  <div class="mode-seg" role="group" aria-label="运行模式">
+    <button class="seg-btn ${activeMode === "filter" ? "active" : ""}" data-mode="filter" onclick="setMode('filter')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>
+      <b>自动分流</b>
+      <small>日常规则</small>
+    </button>
+    <button class="seg-btn ${activeMode === "direct" ? "active" : ""}" data-mode="direct" onclick="setMode('direct')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      <b>全局直连</b>
+      <small>银行 / 支付</small>
+    </button>
+    <button class="seg-btn ${activeMode === "proxy" ? "active" : ""}" data-mode="proxy" onclick="setMode('proxy')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+      <b>全局代理</b>
+      <small>主力出口</small>
+    </button>
   </div>
 
-  <div class="sec"><span>三合一实时预检（出口 · 基线 · 内网 · AI网关）</span></div>
+  <div class="sec"><span>三合一并发预检 · 出口 / 基线 / 内网 / AI 网关</span></div>
   <div class="card">
-    <button class="btn primary" id="pfBtn" onclick="runPreflight()">🩺 一键并发体检（3.5s 截止）</button>
-    <div id="pfBox" style="margin-top:10px;"><div class="empty">点击上方按钮并发探测代理出口纯净度、公网延迟、Tailscale 与自有 AI 网关</div></div>
+    <button class="cta" id="pfBtn" onclick="runPreflight()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      <span>一键并发体检（3.5s 截止）</span>
+    </button>
+    <div id="pfBox" style="margin-top:10px"><div class="empty">并发核验代理出口纯净度、公网 204 延迟、Tailscale 内网与自有 AI 网关</div></div>
   </div>
 
   <div class="sec">
-    <span>⏱️ 网络时光机（最近 10 次切网）</span>
-    <span><button class="mini" onclick="loadHistory()">刷新</button> <button class="mini" onclick="clearHistory()">清空</button></span>
+    <span>网络时光机 · 最近 10 次切网</span>
+    <span style="display:flex;gap:6px"><button class="mini" onclick="loadHistory()">刷新</button><button class="mini" onclick="clearHistory()">清空</button></span>
   </div>
   <div class="card">
-    <div class="meta" id="hCmp" style="margin-bottom:8px;">${escapeHtml(historySummary.comparison)}</div>
+    <div class="cmp mono" id="hCmp">${escapeHtml(historySummary.comparison)}</div>
     <div id="hList">${historyRowsHtml}</div>
   </div>
 
-  <div class="sec"><span>Loon 原生操作（URL Scheme）</span></div>
+  <div class="sec"><span>Loon 原生操作</span></div>
   <div class="grid">
-    <a class="btn bad" href="loon://off"><span>🛡️ 临时断 VPN</span><small>过活体 / VPN 检测</small></a>
-    <a class="btn ok" href="loon://on"><span>⚡ 恢复开启 VPN</span><small>重新拉起隧道</small></a>
-    <a class="btn" href="loon://update?sub=all"><span>🔄 更新全部资源</span><small>同步订阅 / 规则 / 插件</small></a>
-    <a class="btn" href="loon://editconfig"><span>⚙️ 编辑配置文件</span><small>快速进入 Loon 配置</small></a>
+    <a class="tile bad" href="loon://off"><div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg><span class="tile-title">临时断 VPN</span></div><small>过活体 / VPN 检测</small></a>
+    <a class="tile wood" href="loon://on"><div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg><span class="tile-title">恢复开启 VPN</span></div><small>重新拉起隧道</small></a>
+    <a class="tile" href="loon://update?sub=all"><div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg><span class="tile-title">更新全部资源</span></div><small>订阅 / 规则 / 插件</small></a>
+    <a class="tile" href="loon://editconfig"><div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="tile-title">编辑配置文件</span></div><small>进入 Loon 配置</small></a>
   </div>
   ${customHtml}
-  <div class="foot">本地内存响应 · 零外网流量 · 免 MITM<br>Safari 可「分享 → 添加到主屏幕」当原生 App 使用</div>
+  <div class="foot">玄水冷银 · 本地内存响应 · 零外网流量 · 免 MITM<br>Safari「分享 → 添加到主屏幕」即可当作原生控制 App</div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
+var ICONS={
+  sun:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>',
+  moon:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>',
+  pulse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>'
+};
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function showToast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(function(){t.classList.remove('show')},2400);}
-async function setMode(m){try{var r=await fetch('/api/mode/'+m);var d=await r.json();showToast(d.message||('结果: '+d.ok));if(d.ok)refreshStatus();}catch(e){showToast('切换失败: '+e);}}
-async function refreshStatus(){try{var r=await fetch('/api/status');var d=await r.json();document.getElementById('status').textContent=(d.modeName||d.platform)+(d.ssid?' · Wi-Fi: '+d.ssid:' · 蜂窝/无SSID');}catch(e){}}
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  try{localStorage.setItem('lp_theme',t);}catch(e){}
+  document.getElementById('themeBtn').innerHTML=t==='dark'?ICONS.sun:ICONS.moon;
+  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#070C14':'#F1F5F9');
+}
+applyTheme((function(){try{return localStorage.getItem('lp_theme')||'dark';}catch(e){return 'dark';}})());
+document.getElementById('themeBtn').onclick=function(){applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');};
+
+function showToast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(function(){t.classList.remove('show')},2200);}
+function markMode(mode){document.querySelectorAll('.seg-btn').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-mode')===mode);});}
+async function setMode(m){
+  try{var r=await fetch('/api/mode/'+m);var d=await r.json();showToast(d.message||('结果: '+d.ok));if(d.ok){markMode(m);refreshStatus();}}
+  catch(e){showToast('切换失败: '+e);}
+}
+async function refreshStatus(){
+  try{
+    var r=await fetch('/api/status');var d=await r.json();
+    document.getElementById('status').textContent=(d.modeName||d.platform)+(d.ssid?' · Wi-Fi '+d.ssid:' · 蜂窝 / 无 SSID');
+    if(d.mode===0)markMode('direct');else if(d.mode===1)markMode('filter');else if(d.mode===2)markMode('proxy');
+  }catch(e){}
+}
 function dotCls(s){return s==='ok'?'ok':s==='warn'?'warn':'bad';}
 async function runPreflight(){
   var btn=document.getElementById('pfBtn'),box=document.getElementById('pfBox');
-  btn.disabled=true;btn.textContent='⏳ 并发体检中...';
+  btn.disabled=true;btn.innerHTML=ICONS.pulse+'<span>并发体检中...</span>';
   try{
     var r=await fetch('/api/preflight');var d=await r.json();
     var rows=[];
-    rows.push('<div class="pf-row"><b>总体状态</b><span>'+esc(d.verdict.badge)+'</span></div>');
-    rows.push('<div class="pf-row"><span><span class="dot '+dotCls(d.exit.state)+'" style="display:inline-block;margin-right:6px"></span>代理出口</span><span>'+esc(d.exit.ip)+' · '+esc(d.exit.loc)+' ('+esc(d.exit.ms)+'ms)</span></div>');
-    if(d.exit.state!=='fail')rows.push('<div class="pf-row"><span>属性与风险</span><span>'+esc(d.exit.attr)+' · '+esc(d.exit.risk)+' · '+esc(d.exit.asn)+'</span></div>');
-    rows.push('<div class="pf-row"><span><span class="dot '+dotCls(d.direct.state)+'" style="display:inline-block;margin-right:6px"></span>公网基线</span><span>'+esc(d.direct.detail)+' ('+esc(d.direct.ms)+'ms)</span></div>');
-    (d.intranet||[]).forEach(function(it){rows.push('<div class="pf-row"><span><span class="dot '+dotCls(it.state)+'" style="display:inline-block;margin-right:6px"></span>内网 '+esc(it.label)+'</span><span>'+esc(it.detail)+' ('+esc(it.ms)+'ms)</span></div>');});
-    (d.gateways||[]).forEach(function(it){rows.push('<div class="pf-row"><span><span class="dot '+dotCls(it.state)+'" style="display:inline-block;margin-right:6px"></span>网关 '+esc(it.label)+'</span><span>'+esc(it.detail)+' ('+esc(it.ms)+'ms)</span></div>');});
+    rows.push('<div class="pf-row"><b style="color:var(--ink)">总体判定</b><span class="pf-v" style="font-weight:650">'+esc(d.verdict.badge)+'</span></div>');
+    rows.push('<div class="pf-row"><span class="pf-k"><span class="dot '+dotCls(d.exit.state)+'"></span>代理出口</span><span class="pf-v mono">'+esc(d.exit.ip)+' · '+esc(d.exit.loc)+' ('+esc(d.exit.ms)+'ms)</span></div>');
+    if(d.exit.state!=='fail')rows.push('<div class="pf-row"><span class="pf-k">属性与风险</span><span class="pf-v">'+esc(d.exit.attr)+' · '+esc(d.exit.risk)+' · '+esc(d.exit.asn)+'</span></div>');
+    rows.push('<div class="pf-row"><span class="pf-k"><span class="dot '+dotCls(d.direct.state)+'"></span>公网基线</span><span class="pf-v mono">'+esc(d.direct.detail)+' ('+esc(d.direct.ms)+'ms)</span></div>');
+    (d.intranet||[]).forEach(function(it){rows.push('<div class="pf-row"><span class="pf-k"><span class="dot '+dotCls(it.state)+'"></span>内网 '+esc(it.label)+'</span><span class="pf-v mono">'+esc(it.detail)+' ('+esc(it.ms)+'ms)</span></div>');});
+    (d.gateways||[]).forEach(function(it){rows.push('<div class="pf-row"><span class="pf-k"><span class="dot '+dotCls(it.state)+'"></span>网关 '+esc(it.label)+'</span><span class="pf-v mono">'+esc(it.detail)+' ('+esc(it.ms)+'ms)</span></div>');});
     box.innerHTML=rows.join('');
   }catch(e){box.innerHTML='<div class="empty">体检失败: '+esc(e)+'</div>';}
-  finally{btn.disabled=false;btn.textContent='🩺 重新并发体检';}
+  finally{btn.disabled=false;btn.innerHTML=ICONS.pulse+'<span>重新并发体检</span>';}
 }
 async function loadHistory(){
   try{
@@ -864,7 +1073,7 @@ async function loadHistory(){
     document.getElementById('hCmp').textContent=d.comparison||'';
     var h=document.getElementById('hList');
     if(!d.items||!d.items.length){h.innerHTML='<div class="empty">暂无切网记录</div>';return;}
-    h.innerHTML=d.items.map(function(it){return '<div class="hrow"><span class="dot '+(it.ok?'ok':'bad')+'"></span><span class="ht">'+esc(it.time)+'</span><span class="hn">'+esc(it.net)+' · '+esc(it.mode)+'</span><span class="hm">'+(it.ok?esc(it.ms)+'ms':'异常')+'</span></div>';}).join('');
+    h.innerHTML=d.items.map(function(it){return '<div class="hrow"><span class="dot '+(it.ok?'ok':'bad')+'"></span><span class="ht mono">'+esc(it.time)+'</span><span class="hn">'+esc(it.net)+' · '+esc(it.mode)+'</span><span class="hm mono '+(it.ok?'':'bad-txt')+'">'+(it.ok?esc(it.ms)+' ms':'异常')+'</span></div>';}).join('');
   }catch(e){}
 }
 async function clearHistory(){try{await fetch('/api/history/clear');showToast('已清空时光机记录');loadHistory();}catch(e){}}
