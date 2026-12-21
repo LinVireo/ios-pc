@@ -28,6 +28,11 @@ on:
         required: false
         default: "30 8 * * *"
         type: string
+      icon_url:
+        description: "可选：插件图标 PNG/JPG URL（留空自动使用本仓专属图标）"
+        required: false
+        default: ""
+        type: string
       body_match_key:
         description: "可选：抓包 JSON 体精确过滤字段名（如 product）"
         required: false
@@ -62,6 +67,7 @@ jobs:
           INPUT_URL: ${{ inputs.url }}
           INPUT_METHOD: ${{ inputs.method }}
           INPUT_CRON: ${{ inputs.cron }}
+          INPUT_ICON_URL: ${{ inputs.icon_url }}
           INPUT_MATCH_KEY: ${{ inputs.body_match_key }}
           INPUT_MATCH_VAL: ${{ inputs.body_match_val }}
         run: |
@@ -71,8 +77,10 @@ jobs:
             --url "$INPUT_URL" \
             --method "$INPUT_METHOD" \
             --cron "$INPUT_CRON" \
+            --icon "$INPUT_ICON_URL" \
             --body-match-key "$INPUT_MATCH_KEY" \
             --body-match-val "$INPUT_MATCH_VAL"
+          python3 .github/scripts/sync_qx_gallery.py
 
       - name: Validate public CI guardrails
         run: python3 .github/scripts/public_ci.py check
@@ -89,7 +97,8 @@ jobs:
           git checkout -B "$BRANCH"
           git add "scripts/checkin/${INPUT_SLUG}-checkin.js" \
                   "loon/plugins/checkin/${INPUT_SLUG}-checkin.lpx" \
-                  "qx/rewrites/checkin/${INPUT_SLUG}-checkin.snippet"
+                  "qx/rewrites/checkin/${INPUT_SLUG}-checkin.snippet" \
+                  "qx/gallery.json"
           git commit -m "feat(checkin): add ${INPUT_TITLE} (${INPUT_SLUG}) via Mobile Forge"
           git push -f origin "$BRANCH"
           gh pr create \

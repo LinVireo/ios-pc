@@ -36,6 +36,9 @@ def _escape_regex(s: str) -> str:
     return re.sub(r"([.^$*+?()[\]{}\\|/])", r"\\\1", s)
 
 
+DEFAULT_ICON_URL = "https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/brand-icon-512.png"
+
+
 def generate_public_checkin(
     *,
     slug: str,
@@ -46,7 +49,7 @@ def generate_public_checkin(
     default_body: str = "",
     body_match_key: str = "",
     body_match_val: str = "",
-    icon: str = "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Checkmark.png",
+    icon: str = "",
     root: Path = ROOT,
 ) -> dict[str, str]:
     slug = slug.strip().lower()
@@ -61,6 +64,9 @@ def generate_public_checkin(
     parsed = urllib.parse.urlsplit(url.strip())
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"非法目标 URL: {url!r}")
+    icon = (icon or "").strip() or DEFAULT_ICON_URL
+    if not re.match(r"^https?://\S+$", icon):
+        raise ValueError(f"非法图标 URL（须为 http(s):// 图片地址）: {icon!r}")
     host = parsed.hostname
     path_prefix = parsed.path or "/"
     regex_pattern = f"^https:\\/\\/{_escape_regex(host)}{_escape_regex(path_prefix)}"
@@ -300,7 +306,7 @@ def main() -> int:
     ap.add_argument("--body", default="")
     ap.add_argument("--body-match-key", default="")
     ap.add_argument("--body-match-val", default="")
-    ap.add_argument("--icon", default="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Checkmark.png")
+    ap.add_argument("--icon", default="")
     ap.add_argument("--out-dir", type=Path, default=ROOT)
     args = ap.parse_args()
 

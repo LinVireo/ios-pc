@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - "loon/plugins/**"
+      - "loon/assets/**"
       - "qx/rewrites/**"
       - "loon/loon.conf"
       - "qx/baseline.conf"
       - "boxjs/**"
       - ".github/scripts/build_pages.py"
+      - ".github/scripts/sync_qx_gallery.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

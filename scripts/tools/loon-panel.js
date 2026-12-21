@@ -761,55 +761,57 @@ function buildHtml(snap, customLinks, historySummary) {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="玄水网管台">
-<meta name="theme-color" content="#070C14">
-<title>随身全能网管台 · 玄水冷银</title>
+<meta name="apple-mobile-web-app-title" content="Loon Panel">
+<meta name="theme-color" content="#090B10">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='30' fill='%230B101A'/%3E%3Cline x1='37' y1='88' x2='58' y2='38' stroke='%23F1F5F9' stroke-width='14' stroke-linecap='round'/%3E%3Cline x1='58' y1='94' x2='78' y2='34' stroke='%2338BDF8' stroke-width='14' stroke-linecap='round'/%3E%3Cline x1='78' y1='90' x2='95' y2='49' stroke='%2394A3B8' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/apple-touch-icon.png">
+<title>随身代理控制台</title>
 <style>
 :root{
   color-scheme:dark;
-  --bg:#070C14;
-  --glow-a:rgba(56,189,248,.12);
-  --glow-b:rgba(52,211,153,.07);
-  --card:#0E1624;
-  --card-2:#142033;
-  --ink:#E6EEF8;
-  --ink-2:#9FB1C8;
-  --muted:#6D8099;
-  --line:rgba(203,213,225,.12);
-  --line-hi:rgba(203,213,225,.24);
+  --bg:#090B10;
+  --glow-a:rgba(56,189,248,.11);
+  --glow-b:rgba(52,211,153,.05);
+  --card:rgba(19,24,35,.78);
+  --card-2:#151C2B;
+  --ink:#F3F6FA;
+  --ink-2:#9AA6B8;
+  --muted:#67748A;
+  --line:rgba(255,255,255,.08);
+  --line-hi:rgba(255,255,255,.16);
   --water:#38BDF8;
-  --water-ink:#04111E;
-  --water-bg:rgba(56,189,248,.14);
+  --water-ink:#03121E;
+  --water-bg:rgba(56,189,248,.13);
   --wood:#34D399;
-  --wood-bg:rgba(52,211,153,.14);
-  --amber:#D97706;
-  --amber-bg:rgba(217,119,6,.15);
+  --wood-bg:rgba(52,211,153,.12);
+  --amber:#EAB308;
+  --amber-bg:rgba(234,179,8,.13);
   --bad:#F87171;
-  --bad-bg:rgba(248,113,113,.14);
-  --shadow:0 12px 30px rgba(2,6,14,.55);
+  --bad-bg:rgba(248,113,113,.13);
+  --shadow:0 18px 44px -18px rgba(0,0,0,.72);
 }
 html[data-theme="light"]{
   color-scheme:light;
-  --bg:#F1F5F9;
-  --glow-a:rgba(2,132,199,.09);
-  --glow-b:rgba(5,150,105,.06);
+  --bg:#F5F7FA;
+  --glow-a:rgba(2,132,199,.08);
+  --glow-b:rgba(5,150,105,.05);
   --card:#FFFFFF;
-  --card-2:#F8FAFC;
-  --ink:#0F172A;
-  --ink-2:#334155;
-  --muted:#64748B;
-  --line:rgba(15,23,42,.10);
-  --line-hi:rgba(15,23,42,.20);
+  --card-2:#F1F5F9;
+  --ink:#0B1220;
+  --ink-2:#475569;
+  --muted:#7B879B;
+  --line:rgba(15,23,42,.08);
+  --line-hi:rgba(15,23,42,.16);
   --water:#0284C7;
   --water-ink:#FFFFFF;
   --water-bg:rgba(2,132,199,.10);
   --wood:#059669;
   --wood-bg:rgba(5,150,105,.10);
   --amber:#B45309;
-  --amber-bg:rgba(180,83,9,.11);
+  --amber-bg:rgba(180,83,9,.10);
   --bad:#DC2626;
   --bad-bg:rgba(220,38,38,.10);
-  --shadow:0 8px 22px rgba(15,23,42,.08);
+  --shadow:0 14px 36px -18px rgba(15,23,42,.14);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;min-height:100%;overscroll-behavior-y:contain}
@@ -958,7 +960,7 @@ body{
   <div class="card hero">
     <div class="brand">
       <div class="crest" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="2.5"/></svg>
+        <svg width="24" height="24" viewBox="0 0 128 128" fill="none"><line x1="37" y1="88" x2="58" y2="38" stroke="currentColor" stroke-width="14" stroke-linecap="round"/><line x1="58" y1="94" x2="78" y2="34" stroke="var(--water)" stroke-width="14" stroke-linecap="round"/><line x1="78" y1="90" x2="95" y2="49" stroke="var(--muted)" stroke-width="14" stroke-linecap="round"/></svg>
       </div>
       <div style="min-width:0">
         <h1>随身全能网管台</h1>
@@ -1018,7 +1020,7 @@ body{
     <a class="tile" href="loon://editconfig"><div class="tile-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="tile-title">编辑配置文件</span></div><small>进入 Loon 配置</small></a>
   </div>
   ${customHtml}
-  <div class="foot">玄水冷银 · 本地内存响应 · 零外网流量 · 免 MITM<br>Safari「分享 → 添加到主屏幕」即可当作原生控制 App</div>
+  <div class="foot">本地内存响应 · 零外网流量 · 免 MITM<br>Safari「分享 → 添加到主屏幕」即可当作原生控制 App</div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -1032,7 +1034,7 @@ function applyTheme(t){
   document.documentElement.setAttribute('data-theme',t);
   try{localStorage.setItem('lp_theme',t);}catch(e){}
   document.getElementById('themeBtn').innerHTML=t==='dark'?ICONS.sun:ICONS.moon;
-  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#070C14':'#F1F5F9');
+  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#090B10':'#F5F7FA');
 }
 applyTheme((function(){try{return localStorage.getItem('lp_theme')||'dark';}catch(e){return 'dark';}})());
 document.getElementById('themeBtn').onclick=function(){applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');};
