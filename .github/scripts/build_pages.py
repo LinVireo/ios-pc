@@ -177,17 +177,17 @@ PAGES_HTML = r"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="iOS-PC">
+<meta name="apple-mobile-web-app-title" content="iOS">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F5F7">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
-<meta property="og:title" content="iOS-PC · Loon & QX 插件库">
+<meta property="og:title" content="iOS · Loon & QX 插件中心">
 <meta property="og:description" content="明文可审计 · 一键装机 · 随身离线工坊">
 <meta property="og:image" content="https://linvireo.github.io/ios-pc/icon-512.png">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<title>iOS-PC 随身装机商店</title>
+<title>iOS</title>
 <style>
 /* Apple Human Interface × Things 3 Design Tokens */
 :root{
@@ -236,13 +236,14 @@ html[data-theme="dark"]{
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--ink)}
+html,body{margin:0;padding:0;min-height:100%;max-width:100%;overflow-x:clip;background:var(--bg);color:var(--ink)}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Helvetica Neue",sans-serif;
   font-size:15px;line-height:1.47;letter-spacing:-.011em;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
 }
 .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
 
 /* Top Translucent Bar — Pure iOS Navigation Bar */
 .nav{
@@ -304,16 +305,17 @@ body{
 
 /* Featured Quick Actions — Tactile Grouped Surface */
 .quick-strip{
-  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
   margin-bottom:26px;
 }
 .qcard{
-  display:flex;align-items:center;gap:11px;
+  display:flex;align-items:center;gap:11px;min-width:0;
   padding:13px 14px;border-radius:14px;border:none;text-align:left;
   background:var(--surface);color:var(--ink);text-decoration:none;cursor:pointer;
   box-shadow:var(--shadow-card);
   transition:transform .16s cubic-bezier(.22,1,.36,1),background .15s;
 }
+.qcard>div:last-child{min-width:0;flex:1}
 .qcard:hover{background:var(--surface-hover)}
 .qcard:active{transform:scale(.975)}
 .qico{
@@ -321,20 +323,21 @@ body{
   display:grid;place-items:center;background:var(--surface-2);color:var(--ink);
 }
 .qcard.accent .qico{background:var(--blue);color:#FFFFFF}
-.qtitle{font-size:13.5px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
-.qsub{font-size:11.5px;color:var(--muted);margin-top:1px}
+.qtitle{font-size:13.5px;font-weight:600;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qsub{font-size:11.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Search + Category Row */
 .toolbar{
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;
-  margin-bottom:16px;
+  margin-bottom:16px;min-width:0;
 }
-.search{position:relative;flex:1;min-width:220px}
+.search{position:relative;flex:1 1 240px;min-width:0;max-width:100%}
 .search input{
   width:100%;height:38px;padding:0 34px 0 36px;border-radius:11px;border:none;
-  background:var(--pill-bg);color:var(--ink);font-size:14.5px;outline:none;
+  background:var(--pill-bg);color:var(--ink);font-size:16px;outline:none;
   transition:box-shadow .16s,background .16s;
 }
+@media(min-width:761px){.search input{font-size:14.5px}}
 .search input::placeholder{color:var(--muted)}
 .search input:focus{background:var(--surface);box-shadow:0 0 0 3px var(--blue-tint),var(--shadow-card)}
 .search .s-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
@@ -347,7 +350,8 @@ body{
 .search .s-clr.show{display:grid}
 
 .tabs{
-  display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0;
+  display:flex;gap:6px;max-width:100%;min-width:0;
+  overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0;
 }
 .tabs::-webkit-scrollbar{display:none}
 .tab{
@@ -359,7 +363,7 @@ body{
 .tab.active{background:var(--ink);color:var(--bg);font-weight:600}
 
 .section-bar{
-  display:flex;align-items:center;justify-content:space-between;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
   margin:14px 2px 10px;font-size:12.5px;color:var(--muted);
 }
 
@@ -368,9 +372,9 @@ body{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
 }
 .row-card{
-  background:var(--surface);border-radius:16px;padding:15px 16px;
+  background:var(--surface);border-radius:16px;padding:15px 16px;min-width:0;max-width:100%;
   box-shadow:var(--shadow-card);
-  display:flex;align-items:flex-start;gap:14px;
+  display:flex;align-items:flex-start;gap:13px;
   transition:transform .16s cubic-bezier(.22,1,.36,1),background .15s;
 }
 .row-card:hover{background:var(--surface-hover)}
@@ -519,11 +523,19 @@ body{
   .handle{display:none}
 }
 @media(max-width:760px){
+  .wrap{padding:22px 16px max(72px,env(safe-area-inset-bottom))}
+  .nav-in{padding:max(10px,env(safe-area-inset-top)) 16px 10px}
   .header{flex-direction:column;align-items:flex-start;gap:12px}
   .header-meta{gap:20px}
   .metric{text-align:left}
-  .quick-strip{grid-template-columns:1fr 1fr}
-  .grid{grid-template-columns:1fr}
+  .quick-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .toolbar{flex-direction:column;align-items:stretch;gap:10px}
+  .search{flex:none;width:100%}
+  .tabs{width:100%}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .row-card{padding:13px 14px;gap:11px}
+  .app-ico{width:44px;height:44px;border-radius:11px}
+  .get-btn{min-width:60px;padding:0 12px;font-size:12.5px}
   .btn-grid,.field-2{grid-template-columns:1fr}
 }
 </style>
@@ -533,8 +545,8 @@ body{
 <nav class="nav">
   <div class="nav-in">
     <a class="brand" href="./">
-      <img src="./apple-touch-icon.png" alt="iOS-PC">
-      <span class="brand-name">iOS-PC</span>
+      <img src="./apple-touch-icon.png" alt="iOS">
+      <span class="brand-name">iOS</span>
     </a>
     <div class="nav-r">
       <div class="seg" role="group" aria-label="目标客户端">
@@ -570,7 +582,7 @@ body{
 
   <div class="section-bar">
     <span id="countLabel"></span>
-    <span>点卡片看源码 · 右侧按钮直接导入</span>
+    <span class="hint-r">点卡片看源码</span>
   </div>
 
   <section class="grid" id="grid"></section>
@@ -774,9 +786,9 @@ function metaLineHtml(p){
 function renderMetrics(){
   const c = CATALOG.counts;
   document.getElementById('metrics').innerHTML = `
-    <div class="metric"><b class="mono">${c.total}</b><span>插件</span></div>
-    <div class="metric"><b class="mono">${c.zeroJs}</b><span>零 JS</span></div>
-    <div class="metric"><b class="mono">${c.noMitm}</b><span>免 MITM</span></div>
+    <div class="metric"><b class="num">${c.total}</b><span>插件</span></div>
+    <div class="metric"><b class="num">${c.zeroJs}</b><span>零 JS</span></div>
+    <div class="metric"><b class="num">${c.noMitm}</b><span>免 MITM</span></div>
   `;
 }
 
@@ -1137,8 +1149,8 @@ def render_site(out_dir: Path, root: Path = ROOT) -> dict[str, object]:
             shutil.copyfile(src, out_dir / dst_name)
 
     manifest = {
-        "name": "iOS-PC 随身装机商店",
-        "short_name": "iOS-PC",
+        "name": "iOS",
+        "short_name": "iOS",
         "start_url": "./",
         "display": "standalone",
         "background_color": "#F5F5F7",
