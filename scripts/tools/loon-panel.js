@@ -1,16 +1,20 @@
 /**
- * 随身本地控制面 & 动态快捷指令菜单（http://loon.panel/）
- * Loon request-script（免 MITM）+ Quantumult X script-echo-response / [http_backend] 双端共用
+ * 随身全能本地控制面 v2（http://loon.panel/）
+ * 一脚本三合一：本地控制面 + 三合一网络/网关预检 + 网络时光机（最近 10 次切网延迟基线）
+ * 兼容：Loon（request / generic / network-changed）+ Quantumult X（script-echo-response / [http_backend] / event-interaction / event-network）
  *
- * 路由（全本地内存响应，零外网流量、零密钥）：
- *   - GET /                 -> 自适应浅/深色大按钮 HTML 控制台（Safari 可「添加到主屏幕」）
- *   - GET /menu.json        -> 动态 JSON 菜单字典（供 iOS 18 控制中心 5 行万能快捷指令实时拉取）
- *   - GET /api/status       -> 当前平台、运行模式与 Wi-Fi SSID 状态 JSON
- *   - GET /api/mode/<mode>  -> 后台静默切换运行模式（direct | filter | proxy，不切 App 前台）
+ * HTTP 路由（全本地内存响应，免 MITM、零密钥、CSRF 同源拦截）：
+ *   - GET /                  -> 自适应浅/深色全能网管 Web App（Safari 可「添加到主屏幕」）
+ *   - GET /menu.json         -> 动态 JSON 菜单字典（供 iOS 18 控制中心 5 行万能快捷指令拉取）
+ *   - GET /api/status        -> 当前平台、运行模式与 Wi-Fi SSID
+ *   - GET /api/mode/<mode>   -> 后台静默切换运行模式（direct | filter | proxy，不弹 App 前台）
+ *   - GET /api/preflight     -> 并发执行三合一预检（出口纯净度 + 公网 204 基线 + 内网/Tailscale + 自有 AI 网关）
+ *   - GET /api/history       -> 读取网络时光机最近 10 次切网匿名指标与基线对比
+ *   - GET /api/history/clear -> 清空时光机历史记录
  *
- * 安全边界：
- *   - 仅开放白名单模式切换，无任意执行入口；
- *   - 显式拦截第三方网页 Origin 跨域请求（403），防止恶意网页 CSRF 篡改运行模式。
+ * 非 HTTP 触发：
+ *   - Loon generic / QX event-interaction（Action=preflight 或节点长按）-> 输出三合一预检卡片
+ *   - Loon network-changed / QX event-network -> 静默记录最近 10 次匿名切网延迟（10 秒防抖，不弹通知、不存正文）
  */
 // === SHIM:BEGIN (single source: shared/shim.js — do not hand-edit inlined copies) ===
 function createEnv(name) {
@@ -237,6 +241,12 @@ function installQXBridge(name) {
 
 const env = createEnv("LoonPanel");
 
+const DEFAULT_DIRECT_URL = "https://cp.cloudflare.com/generate_204";
+const DEFAULT_TIMEOUT_MS = 3500;
+const HISTORY_KEY = "loon_panel_net_history";
+const HISTORY_MAX = 10;
+const HISTORY_DEBOUNCE_MS = 10000;
+
 const MODE_MAP = {
   direct: { loon: 0, qx: "all_direct", name: "全局直连" },
   filter: { loon: 1, qx: "filter", name: "自动分流" },
@@ -257,6 +267,21 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
+function clampTimeout(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return DEFAULT_TIMEOUT_MS;
+  return Math.max(1500, Math.min(8000, Math.round(n)));
+}
+
+function parseBool(v, fallback = false) {
+  if (v === undefined || v === null || v === "") return fallback;
+  if (typeof v === "boolean") return v;
+  const s = String(v).trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(s)) return true;
+  if (["0", "false", "no", "off"].includes(s)) return false;
+  return fallback;
+}
+
 function getHeader(headers, name) {
   if (!headers || typeof headers !== "object") return "";
   const target = name.toLowerCase();
@@ -272,6 +297,18 @@ function parsePath(rawUrl, rawPath) {
   }
   const m = String(rawUrl || "").match(/^https?:\/\/[^/?#]+(\/[^?#]*)?/i);
   return (m && m[1]) ? m[1] : "/";
+}
+
+function parseUrlList(raw, maxItems = 3) {
+  if (!raw) return [];
+  const items = [];
+  for (const part of String(raw).split(/[\n,;]+/)) {
+    const s = part.trim();
+    if (!s) continue;
+    if (/^https?:\/\/\S+$/i.test(s)) items.push(s);
+    if (items.length >= maxItems) break;
+  }
+  return items;
 }
 
 function parseCustomLinks(raw) {
@@ -291,6 +328,86 @@ function parseCustomLinks(raw) {
   return out;
 }
 
+function shortTargetLabel(url) {
+  const m = String(url || "").match(/^https?:\/\/([^/?#]+)(\/[^?#]*)?/i);
+  if (!m) return String(url || "").slice(0, 32);
+  const full = m[1] + (m[2] && m[2] !== "/" ? m[2] : "");
+  return full.length > 34 ? `${full.slice(0, 31)}...` : full;
+}
+
+function maskIp(ip, shouldMask) {
+  const s = String(ip || "").trim();
+  if (!s) return "N/A";
+  if (!shouldMask) return s;
+  if (s.includes(":")) {
+    const segs = s.split(":").filter(Boolean);
+    return segs.length >= 3 ? `${segs.slice(0, 3).join(":")}:*` : s;
+  }
+  const segs = s.split(".");
+  return segs.length === 4 ? `${segs[0]}.${segs[1]}.${segs[2]}.*` : s;
+}
+
+function riskBadge(score) {
+  if (typeof score !== "number" || !Number.isFinite(score)) return { level: "warn", label: "未知" };
+  if (score <= 20) return { level: "ok", label: `极佳 (${score})` };
+  if (score <= 50) return { level: "ok", label: `良好 (${score})` };
+  if (score <= 75) return { level: "warn", label: `偏高 (${score})` };
+  return { level: "bad", label: `高危 (${score})` };
+}
+
+function classifyHttpStatus(status, kind) {
+  const code = Number(status || 0);
+  if (code <= 0) return { state: "fail", label: "无响应" };
+  if (code >= 200 && code < 400) return { state: "ok", label: `HTTP ${code}` };
+  if ((kind === "gateway" || kind === "intranet") && [401, 403, 404, 405].includes(code)) {
+    return { state: "ok", label: code === 401 || code === 403 ? "在线·需鉴权" : `可达(${code})` };
+  }
+  if (code >= 500) return { state: "fail", label: `服务异常 ${code}` };
+  return { state: "warn", label: `HTTP ${code}` };
+}
+
+function localMeta(ip) {
+  const u = globalThis.$utils;
+  if (!ip || !u) return { cc: "", asn: "", aso: "" };
+  let cc = "", asn = "", aso = "";
+  try {
+    if (typeof u.geoip === "function") cc = String(u.geoip(ip) || "");
+    if (typeof u.ipasn === "function") asn = String(u.ipasn(ip) || "").replace(/^AS/i, "");
+    if (typeof u.ipaso === "function") aso = String(u.ipaso(ip) || "");
+  } catch (_e) {}
+  return { cc, asn, aso };
+}
+
+function extractPolicy(g) {
+  const rawParam = g.$environment && g.$environment.params;
+  if (typeof rawParam === "string" && rawParam.trim()) return rawParam.trim();
+  if (rawParam && typeof rawParam === "object") {
+    const cand = rawParam.node || rawParam.policy || (rawParam.nodeInfo && rawParam.nodeInfo.name) || "";
+    if (cand) return String(cand).trim();
+  }
+  return "";
+}
+
+function readSettings() {
+  const pick = (argKey, storeKey, fallback) => {
+    const v1 = env.arg(argKey, "");
+    if (v1 !== undefined && v1 !== null && String(v1).trim() !== "") return v1;
+    const v2 = env.get(storeKey);
+    if (v2 !== undefined && v2 !== null && String(v2).trim() !== "") return v2;
+    return fallback;
+  };
+  return {
+    action: String(env.arg("Action", "") || "").trim().toLowerCase(),
+    timeoutMs: clampTimeout(pick("TimeoutMs", "loon_panel_timeout", DEFAULT_TIMEOUT_MS)),
+    directUrl: String(pick("DirectURL", "loon_panel_direct", DEFAULT_DIRECT_URL) || DEFAULT_DIRECT_URL).trim(),
+    intranetUrls: parseUrlList(pick("IntranetURL", "edge_preflight_intranet", ""), 2),
+    gatewayUrls: parseUrlList(pick("GatewayURLs", "edge_preflight_gateways", ""), 3),
+    maskIp: parseBool(pick("MaskIP", "edge_preflight_mask_ip", false), false),
+    recordHistory: parseBool(pick("RecordHistory", "loon_panel_record_history", true), true),
+    customLinks: parseCustomLinks(pick("CustomLinks", "loon_panel_custom_links", "")),
+  };
+}
+
 function buildMenuDict(customLinks) {
   const menu = {
     "🚀 自动分流 (默认)": "loon://flowmodel=filter",
@@ -298,7 +415,7 @@ function buildMenuDict(customLinks) {
     "🛡️ 临时断 VPN (过活体检测)": "loon://off",
     "🌐 全局代理": "loon://flowmodel=proxy",
     "🔄 更新全部订阅与插件": "loon://update?sub=all",
-    "🎛️ 打开本地大按钮控制台": "http://loon.panel/",
+    "🎛️ 打开全能网管控制台": "http://loon.panel/",
   };
   for (const item of customLinks) {
     if (!Object.prototype.hasOwnProperty.call(menu, item.label)) {
@@ -329,9 +446,7 @@ function readLoonSnapshot() {
 
 async function switchMode(modeKey) {
   const spec = MODE_MAP[modeKey];
-  if (!spec) {
-    return { status: 400, payload: { ok: false, message: `未知模式: ${modeKey}` } };
-  }
+  if (!spec) return { status: 400, payload: { ok: false, message: `未知模式: ${modeKey}` } };
 
   if (env.isLoon) {
     const cfg = globalThis.$config;
@@ -342,7 +457,7 @@ async function switchMode(modeKey) {
           ok: false,
           platform: "loon",
           mode: modeKey,
-          message: "未开启 Loon 配置权限，请到插件权限开启「访问 Loon 配置」或改用 loon:// 按钮",
+          message: "未开启 Loon 配置权限，请到插件权限开启「访问 Loon 配置」",
         },
       };
     }
@@ -364,10 +479,7 @@ async function switchMode(modeKey) {
         },
       };
     } catch (e) {
-      return {
-        status: 200,
-        payload: { ok: false, platform: "loon", mode: modeKey, message: String(e?.message || e) },
-      };
+      return { status: 200, payload: { ok: false, platform: "loon", mode: modeKey, message: String(e?.message || e) } };
     }
   }
 
@@ -391,10 +503,7 @@ async function switchMode(modeKey) {
           },
         };
       } catch (e) {
-        return {
-          status: 200,
-          payload: { ok: false, platform: "qx", mode: modeKey, message: String(e?.message || e) },
-        };
+        return { status: 200, payload: { ok: false, platform: "qx", mode: modeKey, message: String(e?.message || e) } };
       }
     }
     return {
@@ -414,19 +523,235 @@ async function switchMode(modeKey) {
   };
 }
 
-function buildHtml(snap, customLinks) {
+// ============================================================================
+// 三合一预检引擎（复用与 edge-preflight 相同的无密钥并发探活标准）
+// ============================================================================
+
+async function timedHttp(url, timeoutMs, policy, usePolicy) {
+  const t0 = Date.now();
+  const req = {
+    url,
+    method: "GET",
+    timeout: timeoutMs,
+    headers: {
+      "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15",
+      Accept: "application/json, text/plain, */*",
+    },
+  };
+  if (usePolicy && policy) {
+    if (env.isQX) req.opts = { policy };
+    if (env.isLoon) req.node = policy;
+  }
+  try {
+    const res = await env.http(req);
+    return { ok: true, status: Number(res.status || 0), body: res.body || "", ms: Date.now() - t0 };
+  } catch (err) {
+    const msg = (err && (err.error || err.message)) ? String(err.error || err.message) : String(err);
+    return { ok: false, status: 0, body: "", ms: Date.now() - t0, err: msg.slice(0, 72) };
+  }
+}
+
+async function probeExit(timeoutMs, policy, shouldMask) {
+  const main = await timedHttp("https://my.ippure.com/v1/info", timeoutMs, policy, true);
+  if (main.ok && main.status >= 200 && main.status < 300) {
+    try {
+      const d = JSON.parse(main.body || "{}");
+      if (d && d.ip) {
+        const offline = localMeta(d.ip);
+        const loc = [d.countryCode || d.country || offline.cc, d.region, d.city].filter(Boolean).join("·") || "未知地区";
+        const asn = d.asn || offline.asn || "-";
+        const org = d.asOrganization || offline.aso || "";
+        const netType = d.isResidential ? "住宅" : "机房";
+        const origin = d.isBroadcast ? "广播" : "原生";
+        const risk = riskBadge(d.fraudScore);
+        return {
+          state: risk.level === "bad" ? "warn" : "ok",
+          ms: main.ms,
+          ip: maskIp(d.ip, shouldMask),
+          loc,
+          asn: `AS${asn}${org ? ` ${org}` : ""}`,
+          attr: `${netType}·${origin}`,
+          risk: risk.label,
+        };
+      }
+    } catch (_e) {}
+  }
+
+  const fb = await timedHttp("https://1.1.1.1/cdn-cgi/trace", Math.min(timeoutMs, 2500), policy, true);
+  if (fb.ok && fb.body) {
+    const kv = {};
+    for (const line of String(fb.body).split("\n")) {
+      const i = line.indexOf("=");
+      if (i > 0) kv[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    }
+    if (kv.ip) {
+      const m = localMeta(kv.ip);
+      return {
+        state: "warn",
+        ms: fb.ms,
+        ip: maskIp(kv.ip, shouldMask),
+        loc: `${m.cc || kv.loc || "未知"}·CF-${kv.colo || "-"}`,
+        asn: m.asn ? `AS${m.asn}${m.aso ? ` ${m.aso}` : ""}` : "离线降级",
+        attr: "Trace降级",
+        risk: "未评分",
+      };
+    }
+  }
+
+  return { state: "fail", ms: main.ms, ip: "不可达", loc: "-", asn: "-", attr: "-", risk: "-", err: main.err || `HTTP ${main.status}` };
+}
+
+async function probeEndpoint(url, kind, timeoutMs) {
+  const r = await timedHttp(url, timeoutMs, "", false);
+  const label = shortTargetLabel(url);
+  if (!r.ok) return { kind, label, state: "fail", detail: r.err || "超时", ms: r.ms };
+  const cls = classifyHttpStatus(r.status, kind);
+  return { kind, label, state: cls.state, detail: cls.label, ms: r.ms };
+}
+
+async function runPreflight(cfg, policy = "") {
+  const [exitRes, directRes, intranetList, gatewayList] = await Promise.all([
+    probeExit(cfg.timeoutMs, policy, cfg.maskIp),
+    probeEndpoint(cfg.directUrl, "direct", cfg.timeoutMs),
+    Promise.all(cfg.intranetUrls.map((u) => probeEndpoint(u, "intranet", cfg.timeoutMs))),
+    Promise.all(cfg.gatewayUrls.map((u) => probeEndpoint(u, "gateway", cfg.timeoutMs))),
+  ]);
+
+  let level = "ok", icon = "checkmark.shield.fill", color = "#34C759", badge = "🟢 全部就绪";
+  if (exitRes.state === "fail") {
+    level = "bad"; icon = "xmark.octagon.fill"; color = "#FF3B30"; badge = "🔴 出口不可达";
+  } else {
+    const checks = [directRes, ...intranetList, ...gatewayList];
+    if (checks.some((c) => c.state === "fail")) {
+      level = "warn"; icon = "exclamationmark.triangle.fill"; color = "#FF9500"; badge = "🟡 部分异常";
+    } else if (exitRes.state === "warn" || checks.some((c) => c.state === "warn")) {
+      level = "warn"; icon = "info.circle.fill"; color = "#FF9500"; badge = "🟡 可用但降级";
+    }
+  }
+  return {
+    checkedAt: Date.now(),
+    policy,
+    verdict: { level, icon, color, badge },
+    exit: exitRes,
+    direct: directRes,
+    intranet: intranetList,
+    gateways: gatewayList,
+  };
+}
+
+function formatPreflightText(pf) {
+  const dot = (s) => (s === "ok" ? "🟢" : s === "warn" ? "🟡" : "🔴");
+  const lines = [
+    `状态: ${pf.verdict.badge}`,
+    `出口: ${dot(pf.exit.state)} ${pf.exit.ip} (${pf.exit.ms}ms)`,
+  ];
+  if (pf.exit.state !== "fail") {
+    lines.push(`归属: ${pf.exit.loc} | ${pf.exit.attr} | 风险 ${pf.exit.risk}`);
+    lines.push(`ASN: ${pf.exit.asn}`);
+  } else if (pf.exit.err) {
+    lines.push(`原因: ${pf.exit.err}`);
+  }
+  lines.push(`基线: ${dot(pf.direct.state)} ${pf.direct.detail} (${pf.direct.ms}ms)`);
+  if (pf.intranet.length) {
+    for (const it of pf.intranet) lines.push(`内网: ${dot(it.state)} ${it.label} · ${it.detail} (${it.ms}ms)`);
+  }
+  if (pf.gateways.length) {
+    for (const it of pf.gateways) lines.push(`网关: ${dot(it.state)} ${it.label} · ${it.detail} (${it.ms}ms)`);
+  }
+  return lines.join("\n");
+}
+
+// ============================================================================
+// 网络时光机（最近 10 次切网匿名指标环形缓存，不存正文/敏感值）
+// ============================================================================
+
+function readHistory() {
+  const raw = env.get(HISTORY_KEY);
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.slice(0, HISTORY_MAX) : [];
+  } catch (_e) {
+    return [];
+  }
+}
+
+function saveHistory(items) {
+  const trimmed = Array.isArray(items) ? items.slice(0, HISTORY_MAX) : [];
+  env.set(HISTORY_KEY, JSON.stringify(trimmed));
+  return trimmed;
+}
+
+function formatClock(ts) {
+  const d = new Date(Number(ts || Date.now()));
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function buildHistorySummary(items) {
+  const latest = items[0] || null;
+  const prevOk = items.slice(1).find((x) => x && x.ok) || null;
+  let comparison = "暂无足够对比基线（切网后将自动记录最近 10 条）";
+  if (latest && !latest.ok) {
+    comparison = prevOk
+      ? `最近切网(${latest.net})连通异常，上一次正常基线为 ${prevOk.net} (${prevOk.ms}ms)`
+      : `最近切网(${latest.net})连通异常，请先点上方「立即体检」排查出口`;
+  } else if (latest && prevOk) {
+    const diff = latest.ms - prevOk.ms;
+    const sign = diff >= 0 ? `+${diff}` : `${diff}`;
+    comparison = `最近 ${latest.net} (${latest.ms}ms) vs 上次正常 ${prevOk.net} (${prevOk.ms}ms)：${sign}ms`;
+  } else if (latest) {
+    comparison = `最近切网 ${latest.net} 正常 (${latest.ms}ms)`;
+  }
+  return { count: items.length, comparison, items };
+}
+
+async function recordNetworkSnapshot(cfg) {
+  if (!cfg.recordHistory) return { recorded: false, reason: "disabled" };
+  const now = Date.now();
+  const list = readHistory();
+  if (list[0] && now - Number(list[0].ts || 0) < HISTORY_DEBOUNCE_MS) {
+    return { recorded: false, reason: "debounced" };
+  }
+  const snap = readLoonSnapshot();
+  const net = snap.ssid ? `Wi-Fi:${snap.ssid}` : (env.isLoon ? "蜂窝/无SSID" : env.platform.toUpperCase());
+  const probe = await timedHttp(cfg.directUrl, Math.min(cfg.timeoutMs, 3000), "", false);
+  const entry = {
+    ts: now,
+    time: formatClock(now),
+    net: net.slice(0, 32),
+    mode: snap.available ? snap.modeName : env.platform.toUpperCase(),
+    ok: Boolean(probe.ok && probe.status >= 200 && probe.status < 400),
+    status: probe.status || 0,
+    ms: probe.ms,
+  };
+  saveHistory([entry, ...list]);
+  return { recorded: true, entry };
+}
+
+// ============================================================================
+// HTML 全能网管界面（零外链依赖、深浅色自适应）
+// ============================================================================
+
+function buildHtml(snap, customLinks, historySummary) {
   const netLabel = snap.available
     ? `${snap.modeName}${snap.ssid ? ` · Wi-Fi: ${snap.ssid}` : " · 蜂窝/无SSID"}`
     : `${env.platform.toUpperCase()} 本地控制面`;
 
   const customHtml = customLinks.length
     ? `<div class="sec">自定义快捷入口</div><div class="grid">${customLinks
-        .map(
-          (it) =>
-            `<a class="btn ghost" href="${escapeHtml(it.url)}"><span>${escapeHtml(it.label)}</span></a>`
-        )
+        .map((it) => `<a class="btn" href="${escapeHtml(it.url)}"><span>${escapeHtml(it.label)}</span></a>`)
         .join("")}</div>`
     : "";
+
+  const historyRowsHtml = historySummary.items.length
+    ? historySummary.items
+        .map(
+          (it) =>
+            `<div class="hrow"><span class="dot ${it.ok ? "ok" : "bad"}"></span><span class="ht">${escapeHtml(it.time)}</span><span class="hn">${escapeHtml(it.net)} · ${escapeHtml(it.mode)}</span><span class="hm">${it.ok ? `${escapeHtml(it.ms)}ms` : "异常"}</span></div>`
+        )
+        .join("")
+    : `<div class="empty">暂无切网记录（切换 Wi-Fi / 5G 时会自动静默记录最近 10 次）</div>`;
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -440,38 +765,67 @@ function buildHtml(snap, customLinks) {
 :root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--fg:#1d1d1f;--muted:#6e6e73;--accent:#007aff;--ok:#34c759;--warn:#ff9500;--bad:#ff3b30;--bd:rgba(60,60,67,.14)}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f5f5f7;--muted:#98989d;--bd:rgba(255,255,255,.14)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;padding:20px 16px 36px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--fg)}
-.wrap{max-width:520px;margin:0 auto}
-.head{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px 18px;margin-bottom:14px}
+body{margin:0;padding:18px 14px 40px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--fg)}
+.wrap{max-width:540px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:15px 16px;margin-bottom:12px}
 .head h1{margin:0 0 6px;font-size:20px;letter-spacing:-.2px}
 .meta{font-size:13px;color:var(--muted)}
-.sec{font-size:12px;font-weight:600;color:var(--muted);margin:14px 4px 8px;text-transform:uppercase}
+.sec{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--muted);margin:14px 4px 8px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.btn{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;min-height:66px;padding:12px 14px;border-radius:15px;border:1px solid var(--bd);background:var(--card);color:var(--fg);text-decoration:none;font-size:15px;font-weight:600;cursor:pointer;text-align:left;width:100%}
+.btn{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;min-height:62px;padding:11px 13px;border-radius:14px;border:1px solid var(--bd);background:var(--card);color:var(--fg);text-decoration:none;font-size:15px;font-weight:600;cursor:pointer;text-align:left;width:100%}
 .btn small{font-size:11px;font-weight:400;color:var(--muted)}
 .btn:active{transform:scale(.98);opacity:.85}
 .btn.ok{border-color:rgba(52,199,89,.45)}
 .btn.warn{border-color:rgba(255,149,0,.45)}
 .btn.bad{border-color:rgba(255,59,48,.45)}
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent;align-items:center;min-height:46px}
+.mini{border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.pf-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--bd);font-size:13px}
+.pf-row:last-child{border-bottom:none}
+.hrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:12px}
+.hrow:last-child{border-bottom:none}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.ht{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+.hn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm{font-weight:600;font-variant-numeric:tabular-nums;flex:none}
+.empty{font-size:12px;color:var(--muted);padding:4px 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c1c1e;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
 .toast.show{opacity:.95}
-.foot{margin-top:18px;font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+.foot{margin-top:14px;font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="head">
-    <h1>🎛️ 随身代理控制台</h1>
+  <div class="card head">
+    <h1>🎛️ 随身全能网管台</h1>
     <div class="meta" id="status">${escapeHtml(netLabel)}</div>
   </div>
-  <div class="sec">后台静默切换（不弹 App 前台）</div>
+
+  <div class="sec"><span>后台静默切换（不弹 App 前台）</span></div>
   <div class="grid">
     <button class="btn ok" onclick="setMode('filter')"><span>🚀 自动分流</span><small>日常默认规则</small></button>
     <button class="btn warn" onclick="setMode('direct')"><span>💳 全局直连</span><small>银行 / 券商 / 刷卡</small></button>
     <button class="btn" onclick="setMode('proxy')"><span>🌐 全局代理</span><small>全流量走主力节点</small></button>
     <button class="btn" onclick="refreshStatus()"><span>🔍 刷新状态</span><small>读取当前运行模式</small></button>
   </div>
-  <div class="sec">Loon 原生操作（URL Scheme）</div>
+
+  <div class="sec"><span>三合一实时预检（出口 · 基线 · 内网 · AI网关）</span></div>
+  <div class="card">
+    <button class="btn primary" id="pfBtn" onclick="runPreflight()">🩺 一键并发体检（3.5s 截止）</button>
+    <div id="pfBox" style="margin-top:10px;"><div class="empty">点击上方按钮并发探测代理出口纯净度、公网延迟、Tailscale 与自有 AI 网关</div></div>
+  </div>
+
+  <div class="sec">
+    <span>⏱️ 网络时光机（最近 10 次切网）</span>
+    <span><button class="mini" onclick="loadHistory()">刷新</button> <button class="mini" onclick="clearHistory()">清空</button></span>
+  </div>
+  <div class="card">
+    <div class="meta" id="hCmp" style="margin-bottom:8px;">${escapeHtml(historySummary.comparison)}</div>
+    <div id="hList">${historyRowsHtml}</div>
+  </div>
+
+  <div class="sec"><span>Loon 原生操作（URL Scheme）</span></div>
   <div class="grid">
     <a class="btn bad" href="loon://off"><span>🛡️ 临时断 VPN</span><small>过活体 / VPN 检测</small></a>
     <a class="btn ok" href="loon://on"><span>⚡ 恢复开启 VPN</span><small>重新拉起隧道</small></a>
@@ -479,13 +833,41 @@ body{margin:0;padding:20px 16px 36px;font-family:-apple-system,BlinkMacSystemFon
     <a class="btn" href="loon://editconfig"><span>⚙️ 编辑配置文件</span><small>快速进入 Loon 配置</small></a>
   </div>
   ${customHtml}
-  <div class="foot">本地内存响应 · 零外网流量 · 免 MITM<br>Safari 可点底部「分享 → 添加到主屏幕」当原生 App 使用</div>
+  <div class="foot">本地内存响应 · 零外网流量 · 免 MITM<br>Safari 可「分享 → 添加到主屏幕」当原生 App 使用</div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function showToast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(function(){t.classList.remove('show')},2400);}
 async function setMode(m){try{var r=await fetch('/api/mode/'+m);var d=await r.json();showToast(d.message||('结果: '+d.ok));if(d.ok)refreshStatus();}catch(e){showToast('切换失败: '+e);}}
-async function refreshStatus(){try{var r=await fetch('/api/status');var d=await r.json();document.getElementById('status').textContent=(d.modeName||d.platform)+(d.ssid?' · Wi-Fi: '+d.ssid:'');}catch(e){}}
+async function refreshStatus(){try{var r=await fetch('/api/status');var d=await r.json();document.getElementById('status').textContent=(d.modeName||d.platform)+(d.ssid?' · Wi-Fi: '+d.ssid:' · 蜂窝/无SSID');}catch(e){}}
+function dotCls(s){return s==='ok'?'ok':s==='warn'?'warn':'bad';}
+async function runPreflight(){
+  var btn=document.getElementById('pfBtn'),box=document.getElementById('pfBox');
+  btn.disabled=true;btn.textContent='⏳ 并发体检中...';
+  try{
+    var r=await fetch('/api/preflight');var d=await r.json();
+    var rows=[];
+    rows.push('<div class="pf-row"><b>总体状态</b><span>'+esc(d.verdict.badge)+'</span></div>');
+    rows.push('<div class="pf-row"><span><span class="dot '+dotCls(d.exit.state)+'" style="display:inline-block;margin-right:6px"></span>代理出口</span><span>'+esc(d.exit.ip)+' · '+esc(d.exit.loc)+' ('+esc(d.exit.ms)+'ms)</span></div>');
+    if(d.exit.state!=='fail')rows.push('<div class="pf-row"><span>属性与风险</span><span>'+esc(d.exit.attr)+' · '+esc(d.exit.risk)+' · '+esc(d.exit.asn)+'</span></div>');
+    rows.push('<div class="pf-row"><span><span class="dot '+dotCls(d.direct.state)+'" style="display:inline-block;margin-right:6px"></span>公网基线</span><span>'+esc(d.direct.detail)+' ('+esc(d.direct.ms)+'ms)</span></div>');
+    (d.intranet||[]).forEach(function(it){rows.push('<div class="pf-row"><span><span class="dot '+dotCls(it.state)+'" style="display:inline-block;margin-right:6px"></span>内网 '+esc(it.label)+'</span><span>'+esc(it.detail)+' ('+esc(it.ms)+'ms)</span></div>');});
+    (d.gateways||[]).forEach(function(it){rows.push('<div class="pf-row"><span><span class="dot '+dotCls(it.state)+'" style="display:inline-block;margin-right:6px"></span>网关 '+esc(it.label)+'</span><span>'+esc(it.detail)+' ('+esc(it.ms)+'ms)</span></div>');});
+    box.innerHTML=rows.join('');
+  }catch(e){box.innerHTML='<div class="empty">体检失败: '+esc(e)+'</div>';}
+  finally{btn.disabled=false;btn.textContent='🩺 重新并发体检';}
+}
+async function loadHistory(){
+  try{
+    var r=await fetch('/api/history');var d=await r.json();
+    document.getElementById('hCmp').textContent=d.comparison||'';
+    var h=document.getElementById('hList');
+    if(!d.items||!d.items.length){h.innerHTML='<div class="empty">暂无切网记录</div>';return;}
+    h.innerHTML=d.items.map(function(it){return '<div class="hrow"><span class="dot '+(it.ok?'ok':'bad')+'"></span><span class="ht">'+esc(it.time)+'</span><span class="hn">'+esc(it.net)+' · '+esc(it.mode)+'</span><span class="hm">'+(it.ok?esc(it.ms)+'ms':'异常')+'</span></div>';}).join('');
+  }catch(e){}
+}
+async function clearHistory(){try{await fetch('/api/history/clear');showToast('已清空时光机记录');loadHistory();}catch(e){}}
 </script>
 </body>
 </html>`;
@@ -497,59 +879,85 @@ function respond(statusCode, contentType, body) {
     "Content-Type": contentType,
     "Cache-Control": "no-store, max-age=0",
   };
-  if (env.isQX) {
-    return env.done({
-      status: `HTTP/1.1 ${statusCode} ${statusText}`,
-      headers,
-      body,
-    });
-  }
-  if (env.isLoon) {
-    return env.done({
-      response: {
-        status: statusCode,
-        headers,
-        body,
-      },
-    });
-  }
+  if (env.isQX) return env.done({ status: `HTTP/1.1 ${statusCode} ${statusText}`, headers, body });
+  if (env.isLoon) return env.done({ response: { status: statusCode, headers, body } });
   return env.done({ status: statusCode, headers, body });
 }
 
 async function main() {
-  const req = typeof $request !== "undefined" && $request ? $request : { url: "http://loon.panel/", headers: {} };
+  const g = globalThis;
+  const cfg = readSettings();
+  const isHttpReq = typeof $request !== "undefined" && $request && Boolean($request.url || $request.path);
+
+  // 非 HTTP 请求：区分「长按/手动预检」与「network-changed / event-network 时光机」
+  // 注：Loon Script v2 对象参数只允许引用 [Argument] 变量，不能写字面量字段；
+  // 因此通过 $script.type / $script.name / 参数集合(是否传了 GatewayURLs) / policy 自动区分入口。
+  if (!isHttpReq) {
+    const scriptType = String((g.$script && g.$script.type) || "").toLowerCase();
+    const scriptName = String((g.$script && g.$script.name) || "");
+    const policy = extractPolicy(g);
+    const hasPreflightArg = typeof g.$argument === "object" && g.$argument !== null
+      && Object.prototype.hasOwnProperty.call(g.$argument, "GatewayURLs");
+    const isNetworkEvent = cfg.action === "history"
+      || scriptType === "network-changed"
+      || /时光机/.test(scriptName);
+    const isPreflightEvent = !isNetworkEvent && (
+      cfg.action === "preflight"
+      || scriptType === "generic"
+      || /预检/.test(scriptName)
+      || Boolean(policy)
+      || hasPreflightArg
+    );
+    if (isPreflightEvent) {
+      const pf = await runPreflight(cfg, policy);
+      const title = policy ? `全能预检 · ${policy}` : "随身全能预检";
+      const content = formatPreflightText(pf);
+      if (env.isQX) return env.done({ title, content });
+      if (env.isLoon) return env.done({ title, content, icon: pf.verdict.icon, "icon-color": pf.verdict.color });
+      return env.done({ title, content, verdict: pf.verdict.level });
+    }
+    const rec = await recordNetworkSnapshot(cfg);
+    return env.done(rec);
+  }
+
+  const req = $request;
   const route = parsePath(req.url, req.path);
   const origin = getHeader(req.headers, "Origin");
-  const customLinks = parseCustomLinks(env.arg("CustomLinks", "") || env.get("loon_panel_custom_links") || "");
 
   if (route === "/menu.json") {
-    return respond(200, "application/json; charset=utf-8", JSON.stringify(buildMenuDict(customLinks), null, 2));
+    return respond(200, "application/json; charset=utf-8", JSON.stringify(buildMenuDict(cfg.customLinks), null, 2));
   }
 
-  if (route === "/api/status") {
+  if (route.startsWith("/api/")) {
     if (!isAllowedOrigin(origin)) {
       return respond(403, "application/json; charset=utf-8", JSON.stringify({ ok: false, message: "Forbidden Origin" }));
     }
-    const snap = readLoonSnapshot();
-    return respond(
-      200,
-      "application/json; charset=utf-8",
-      JSON.stringify({ ok: true, platform: env.platform, ...snap })
-    );
-  }
-
-  const modeMatch = route.match(/^\/api\/mode\/([a-z]+)\/?$/i);
-  if (modeMatch) {
-    if (!isAllowedOrigin(origin)) {
-      return respond(403, "application/json; charset=utf-8", JSON.stringify({ ok: false, message: "Forbidden Origin" }));
+    if (route === "/api/status") {
+      const snap = readLoonSnapshot();
+      return respond(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, platform: env.platform, ...snap }));
     }
-    const out = await switchMode(modeMatch[1].toLowerCase());
-    return respond(out.status, "application/json; charset=utf-8", JSON.stringify(out.payload));
+    if (route === "/api/preflight") {
+      const pf = await runPreflight(cfg, "");
+      return respond(200, "application/json; charset=utf-8", JSON.stringify(pf));
+    }
+    if (route === "/api/history") {
+      return respond(200, "application/json; charset=utf-8", JSON.stringify(buildHistorySummary(readHistory())));
+    }
+    if (route === "/api/history/clear") {
+      saveHistory([]);
+      return respond(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, count: 0 }));
+    }
+    const modeMatch = route.match(/^\/api\/mode\/([a-z]+)\/?$/i);
+    if (modeMatch) {
+      const out = await switchMode(modeMatch[1].toLowerCase());
+      return respond(out.status, "application/json; charset=utf-8", JSON.stringify(out.payload));
+    }
   }
 
   if (route === "/" || route === "/index.html" || route === "/panel" || route === "/panel/") {
     const snap = readLoonSnapshot();
-    return respond(200, "text/html; charset=utf-8", buildHtml(snap, customLinks));
+    const historySummary = buildHistorySummary(readHistory());
+    return respond(200, "text/html; charset=utf-8", buildHtml(snap, cfg.customLinks, historySummary));
   }
 
   return respond(404, "application/json; charset=utf-8", JSON.stringify({ ok: false, message: "Not Found", route }));

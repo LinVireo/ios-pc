@@ -1,22 +1,30 @@
-#!name = 随身本地控制面 (http://loon.panel)
-#!desc = 免 MITM、零外网流量：在手机本地拦截 http://loon.panel/ 提供大按钮网页控制台（Safari 可添加到主屏幕）、/menu.json 动态快捷指令菜单，以及 /api/mode/{filter|direct|proxy} 后台静默切换运行模式接口（不弹 Loon 前台，配合 iOS 18 快捷指令与控制中心零打断切换）。
+#!name = 随身全能本地控制面 (http://loon.panel)
+#!desc = 免 MITM、零密钥、三合一随身网管台：在手机本地拦截 http://loon.panel/ 提供自适应大按钮控制台（后台静默切模式、网页内一键三合一预检、网络时光机最近 10 次切网基线对比）、/menu.json 动态快捷指令菜单，并支持长按节点直接跑三合一预检（可单独替代 edge-preflight / ippure-check）。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Control_Center.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 工具
-#!date = 2026-12-20
+#!date = 2026-12-21
 
 [Argument]
-CustomLinks = input, "", type=string, tag = 自定义快捷入口, desc = 可选，格式「名称|URL」多条用分号隔开（如 青龙|http://100.x.y.z:5700; 笔记|https://notion.so），仅存本机不入公开仓
+TimeoutMs = input, 3500, type=number, tag = 单项探活超时 (ms), desc = 毫秒，范围 1500~8000，默认 3500
+DirectURL = input, "https://cp.cloudflare.com/generate_204", type=string, tag = 公网基线探活 URL, desc = 用于三合一预检与切网时光机延迟基准
+IntranetURL = input, "", type=string, tag = 内网 / Tailscale 探活地址, desc = 可选，支持逗号分隔最多 2 个 URL（留空跳过，按真实分流规则直连）
+GatewayURLs = input, "", type=string, tag = 自有 AI 网关健康探活地址, desc = 可选，逗号分隔最多 3 个 URL（如 https://your-gateway/v1/models；匿名 GET，2xx/401/403 视为在线）
+MaskIP = switch, false, tag = 脱敏显示出口 IP, desc = 开启后隐藏出口 IP 末段，方便截图分享
+RecordHistory = switch, true, tag = 开启网络时光机, desc = 切换 Wi-Fi / 蜂窝时静默记录最近 10 次匿名延迟与模式（10 秒防抖、不弹通知、不存正文）
+CustomLinks = input, "", type=string, tag = 自定义快捷入口, desc = 可选，格式「名称|URL」多条用分号隔开（仅存本机不入公开仓）
 
 [Host]
 # RFC 5737 TEST-NET 静态解析：绕过上游 DNS 查询且不在 skip-proxy 范围，请求由下方 Script 直接在发往外网前内存返回
 loon.panel = 192.0.2.1
 
 [Script]
-request if ${url} ~= /^http:\/\/loon\.panel(?:\/.*)?$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${CustomLinks}}) with timeout=5, tag="本地控制面"
+request if ${url} ~= /^http:\/\/loon\.panel(?:\/.*)?$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${TimeoutMs}, ${DirectURL}, ${IntranetURL}, ${GatewayURLs}, ${MaskIP}, ${RecordHistory}, ${CustomLinks}}) with timeout=15, tag="本地全能控制面"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${TimeoutMs}, ${DirectURL}, ${IntranetURL}, ${GatewayURLs}, ${MaskIP}}) with timeout=15, img_url="checklist.checked.system", tag="全能面板-三合一预检"
+network-changed then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${TimeoutMs}, ${DirectURL}, ${RecordHistory}}) with enable=${RecordHistory}, timeout=10, tag="全能面板-网络时光机"
 
 [Mitm]
 hostname = loon.panel
