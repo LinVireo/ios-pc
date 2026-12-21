@@ -4,20 +4,20 @@
 # 收录经大陆直连实测阻断/污染/超时或高延迟 Cloudflare 社区论坛；建议绑定非 HK 稳态 fallback 地区组（如 🇸🇬 新加坡节点）防跳 IP 弹 CF 盾
 
 # --- 直连实测污染 / 阻断 / 超时 ---
-host-suffix, linux.do, Forum
-host-suffix, nodeseek.com, Forum
-host-suffix, v2ex.com, Forum
-host-suffix, v2ex.co, Forum
-host-suffix, hostloc.com, Forum
-host-suffix, reddit.com, Forum
-host-suffix, redd.it, Forum
-host-suffix, redditstatic.com, Forum
-host-suffix, redditmedia.com, Forum
-host-suffix, reddituploads.com, Forum
-host-suffix, redditinc.com, Forum
-host-suffix, news.ycombinator.com, Forum
+host-suffix, linux.do, Proxy
+host-suffix, nodeseek.com, Proxy
+host-suffix, v2ex.com, Proxy
+host-suffix, v2ex.co, Proxy
+host-suffix, hostloc.com, Proxy
+host-suffix, reddit.com, Proxy
+host-suffix, redd.it, Proxy
+host-suffix, redditstatic.com, Proxy
+host-suffix, redditmedia.com, Proxy
+host-suffix, reddituploads.com, Proxy
+host-suffix, redditinc.com, Proxy
+host-suffix, news.ycombinator.com, Proxy
 
 # --- 直连实测套 CF 高延迟（750–1050ms）且重风控 ---
-host-suffix, deepflood.com, Forum
-host-suffix, lowendtalk.com, Forum
-host-suffix, lowendspirit.com, Forum
+host-suffix, deepflood.com, Proxy
+host-suffix, lowendtalk.com, Proxy
+host-suffix, lowendspirit.com, Proxy
