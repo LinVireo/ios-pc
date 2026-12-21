@@ -23,6 +23,38 @@ CATEGORY_LABELS = {
     "checkin": "定时签到",
 }
 
+# 已被 loon-panel v2 全能网管台完整覆盖的轻量独立单测插件（温和分级：保留文件兼容旧设备，商店标记提示避免误装重叠）
+SUPERSEDED_BY_PANEL: dict[str, str] = {
+    "tools/edge-preflight": "已被「随身全能网管台 (loon-panel)」完整整合；仅需极简独立节点长按预检时选用",
+    "tools/ippure-check": "出口纯净度探测已内置于「随身全能网管台 (loon-panel)」；仅需单测 IPPure 时选用",
+}
+
+
+def qx_add_resource_url(snippet_raw: str, tag: str, *, universal: bool = False) -> str:
+    payload = json.dumps({"rewrite_remote": [f"{snippet_raw}, tag={tag}"]}, ensure_ascii=False, separators=(",", ":"))
+    enc = urllib.parse.quote(payload, safe="")
+    if universal:
+        return f"https://quantumult.app/x/open-app/add-resource?remote-resource={enc}"
+    return f"quantumult-x:///add-resource?remote-resource={enc}"
+
+
+def qx_gallery_import_url(gallery_raw: str, *, universal: bool = False) -> str:
+    payload = json.dumps([gallery_raw], ensure_ascii=False, separators=(",", ":"))
+    enc = urllib.parse.quote(payload, safe="")
+    if universal:
+        return f"https://quantumult.app/x/open-app/ui?module=gallery&type=task&action=add&content={enc}"
+    return f"quantumult-x:///ui?module=gallery&type=task&action=add&content={enc}"
+
+
+def snippet_has_url_rewrite(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        s = line.strip()
+        if s and not s.startswith(("#", ";")) and re.match(r"^\S+\s+url\s+\S+", s, re.I):
+            return True
+    return False
+
 
 def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
     txt = path.read_text(encoding="utf-8", errors="ignore")
@@ -64,16 +96,20 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
     rel_sub = path.relative_to(root / "loon" / "plugins").with_suffix("").as_posix()
     cat = rel_sub.split("/", 1)[0] if "/" in rel_sub else "other"
     qx_rel = f"qx/rewrites/{rel_sub}.snippet"
-    has_qx = (root / qx_rel).is_file()
+    qx_path = root / qx_rel
+    has_qx = qx_path.is_file()
     loon_raw = f"{RAW_PREFIX}{rel}"
     qx_raw = f"{RAW_PREFIX}{qx_rel}" if has_qx else None
+    qx_is_rewrite = snippet_has_url_rewrite(qx_path) if has_qx else False
+    name = meta.get("name") or path.stem
+    qx_tag = re.sub(r"[,\s]+", "", name)[:24] or path.stem
     pos_hosts = [h for h in hosts if not h.startswith("-")]
 
     return {
         "id": rel_sub,
         "category": cat,
         "categoryLabel": CATEGORY_LABELS.get(cat, cat),
-        "name": meta.get("name") or path.stem,
+        "name": name,
         "desc": meta.get("desc") or "",
         "author": meta.get("author") or "",
         "icon": meta.get("icon") or "",
@@ -83,6 +119,10 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
         "loonWebImportUrl": f"https://www.nsloon.com/openloon/import?plugin={urllib.parse.quote(loon_raw, safe='')}",
         "loonSchemeUrl": f"loon://import?plugin={urllib.parse.quote(loon_raw, safe='')}",
         "qxUrl": qx_raw,
+        "qxImportUrl": qx_add_resource_url(qx_raw, qx_tag, universal=True) if (qx_raw and qx_is_rewrite) else None,
+        "qxSchemeUrl": qx_add_resource_url(qx_raw, qx_tag, universal=False) if (qx_raw and qx_is_rewrite) else None,
+        "qxTaskOnly": bool(qx_raw and not qx_is_rewrite),
+        "supersededNote": SUPERSEDED_BY_PANEL.get(rel_sub, ""),
         "zeroJs": not has_script,
         "noMitm": len(pos_hosts) == 0,
         "hasCaptureSwitch": "capture" in args,
@@ -97,10 +137,12 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
     if plugins_dir.is_dir():
         for p in sorted(plugins_dir.rglob("*.lpx")):
             items.append(parse_lpx(p, root))
-    items.sort(key=lambda x: (str(x["category"]), str(x["name"]).lower()))
+    items.sort(key=lambda x: (bool(x["supersededNote"]), str(x["category"]), str(x["name"]).lower()))
 
     boxjs_rel = "boxjs/ios-pc.boxjs.json"
     boxjs_url = f"{RAW_PREFIX}{boxjs_rel}" if (root / boxjs_rel).is_file() else None
+    gallery_rel = "qx/gallery.json"
+    gallery_url = f"{RAW_PREFIX}{gallery_rel}" if (root / gallery_rel).is_file() else None
     loon_conf_url = f"{RAW_PREFIX}loon/loon.conf"
     qx_conf_url = f"{RAW_PREFIX}qx/baseline.conf"
 
@@ -109,6 +151,9 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
         "loonConfUrl": loon_conf_url,
         "loonConfImportUrl": f"https://www.nsloon.com/openloon/import?sub={urllib.parse.quote(loon_conf_url, safe='')}",
         "qxConfUrl": qx_conf_url,
+        "qxGalleryUrl": gallery_url,
+        "qxGalleryImportUrl": qx_gallery_import_url(gallery_url, universal=True) if gallery_url else None,
+        "qxGallerySchemeUrl": qx_gallery_import_url(gallery_url, universal=False) if gallery_url else None,
         "boxjsUrl": boxjs_url,
         "counts": {
             "total": len(items),
@@ -510,10 +555,11 @@ function applyTheme(theme){
 
 function buildBadges(p){
   return [
+    p.supersededNote ? '<span class="badge amber">独立轻版 · 已被全能面板整合</span>' : '',
     p.zeroJs ? '<span class="badge wood">零 JS</span>' : '<span class="badge water">轻量 JS</span>',
     p.noMitm ? '<span class="badge wood">免 MITM</span>' : `<span class="badge amber">MITM ${p.mitmHosts.length} 域</span>`,
     p.hasCaptureSwitch ? '<span class="badge metal">抓包开关</span>' : '',
-    p.qxUrl ? '<span class="badge metal">QX 同源</span>' : '',
+    p.qxImportUrl ? '<span class="badge metal">QX 一键导入</span>' : (p.qxTaskOnly ? '<span class="badge metal">QX 任务库</span>' : ''),
   ].filter(Boolean).join('');
 }
 
@@ -546,13 +592,15 @@ async function openDetail(id){
   document.getElementById('sheetTitle').textContent = p.name;
   document.getElementById('sheetMeta').textContent = `${p.id}.lpx${p.date ? ' · ' + p.date : ''}`;
   document.getElementById('sheetBadges').innerHTML = buildBadges(p);
-  document.getElementById('sheetDesc').textContent = p.desc || '暂无说明';
+  document.getElementById('sheetDesc').textContent = (p.supersededNote ? `【防重叠提示】${p.supersededNote}\n\n` : '') + (p.desc || '暂无说明');
 
   const actHtml = [
     `<a class="btn primary" href="${esc(p.loonWebImportUrl)}">${ICONS.download} 一键导入 Loon</a>`,
+    p.qxImportUrl ? `<a class="btn" href="${esc(p.qxImportUrl)}">${ICONS.download} 一键导入 QX</a>` : (p.qxTaskOnly && CATALOG.qxGalleryImportUrl ? `<a class="btn" href="${esc(CATALOG.qxGalleryImportUrl)}">${ICONS.download} 导入 QX 任务库</a>` : ''),
     `<button class="btn" onclick='copyText(${JSON.stringify(p.loonUrl)}, "Loon 地址")'>${ICONS.copy} 复制 Loon Raw</button>`,
     p.qxUrl ? `<button class="btn" onclick='copyText(${JSON.stringify(p.qxUrl)}, "QX 片段")'>${ICONS.copy} 复制 QX 片段</button>` : '',
     `<a class="btn" href="${esc(p.loonSchemeUrl)}">${ICONS.bolt} 直拉 loon://</a>`,
+    p.qxSchemeUrl ? `<a class="btn" href="${esc(p.qxSchemeUrl)}">${ICONS.bolt} 直拉 quantumult-x://</a>` : '',
   ].filter(Boolean).join('');
   document.getElementById('sheetActions').innerHTML = actHtml;
 
@@ -622,8 +670,8 @@ function render(){
       <div class="badges">${buildBadges(p)}</div>
       <div class="desc" onclick='openDetail(${JSON.stringify(p.id)})'>${esc(p.desc)}</div>
       <div class="card-actions">
-        <a class="btn primary" href="${esc(p.loonWebImportUrl)}">${ICONS.download} 导入 Loon</a>
-        ${p.qxUrl ? `<button class="btn" onclick='copyText(${JSON.stringify(p.qxUrl)}, "QX 片段")'>${ICONS.copy} QX</button>` : `<button class="btn" onclick='copyText(${JSON.stringify(p.loonUrl)}, "Loon 地址")'>${ICONS.copy} 链接</button>`}
+        <a class="btn primary" href="${esc(p.loonWebImportUrl)}">${ICONS.download} Loon</a>
+        ${p.qxImportUrl ? `<a class="btn" href="${esc(p.qxImportUrl)}">${ICONS.download} QX</a>` : (p.qxTaskOnly && CATALOG.qxGalleryImportUrl ? `<a class="btn" href="${esc(CATALOG.qxGalleryImportUrl)}">${ICONS.download} QX任务</a>` : `<button class="btn" onclick='copyText(${JSON.stringify(p.loonUrl)}, "Loon 地址")'>${ICONS.copy} 链接</button>`)}
         <button class="btn compact" aria-label="查看详情与源码" title="详情与源码" onclick='openDetail(${JSON.stringify(p.id)})'>${ICONS.code}</button>
       </div>
     </article>
@@ -644,6 +692,7 @@ document.getElementById('kpis').innerHTML = [
 
 document.getElementById('quick').innerHTML = [
   `<a class="qbtn primary" href="${esc(CATALOG.loonConfImportUrl)}">${ICONS.download} 导入 Loon 主配置</a>`,
+  CATALOG.qxGalleryImportUrl ? `<a class="qbtn" href="${esc(CATALOG.qxGalleryImportUrl)}">${ICONS.download} 一键导入 QX 任务库</a>` : '',
   `<button class="qbtn" onclick='copyText(${JSON.stringify(CATALOG.qxConfUrl)}, "QX 基线")'>${ICONS.copy} 复制 QX 基线</button>`,
   CATALOG.boxjsUrl ? `<button class="qbtn" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'>${ICONS.key} BoxJs 凭据订阅</button>` : '',
   `<a class="qbtn" href="${esc(CATALOG.repo)}/actions" target="_blank" rel="noopener">${ICONS.bolt} 手机云端生成签到</a>`,

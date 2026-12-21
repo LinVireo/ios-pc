@@ -34,8 +34,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build static mobile plugin store
-        run: python3 .github/scripts/build_pages.py --out dist/site
+      - name: Sync QX Task Gallery & build static mobile plugin store
+        run: |
+          python3 .github/scripts/sync_qx_gallery.py
+          python3 .github/scripts/build_pages.py --out dist/site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

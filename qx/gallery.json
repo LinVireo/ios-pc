@@ -1,0 +1,114 @@
+{
+  "name": "iOS-PC 随身任务库",
+  "description": "LinVireo/ios-pc Quantumult X 定时签到与节点交互诊断 Gallery（自动同步自 qx/rewrites/*.snippet）",
+  "task": [
+    {
+      "config": "17 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js, tag=大肥鱼自动签到, img-url=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/apikey-casa.jpg, enabled=true"
+    },
+    {
+      "config": "0 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js, tag=B站每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg, enabled=true"
+    },
+    {
+      "config": "0 18 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-hot-rank.js, tag=B站星榜全网热播推送, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg, enabled=true"
+    },
+    {
+      "config": "1 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js, tag=CalShot 每日打卡, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4e/3b/db/4e3bdb8c-a3d4-590c-5408-b8030eec53fc/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/calshot-checkin.snippet"
+    },
+    {
+      "config": "20 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/gqsh-checkin.js, tag=锅圈食汇签到与积分任务, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e2/b7/0a/e2b70ae0-5e8d-b5ad-5eff-841355475e9d/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/gqsh-checkin.snippet"
+    },
+    {
+      "config": "8 1 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js, tag=洪泽论坛多账号签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/5c/60/77/5c607735-d993-7e1c-1b3f-bd95cd20ed86/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/hongze-checkin.snippet"
+    },
+    {
+      "config": "45 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js, tag=莱充签到与视频分享任务, img-url=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/EasyCharge.png, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/laichong-checkin.snippet"
+    },
+    {
+      "config": "19 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/linxi-checkin.js, tag=林夕公益站自动签到, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/AI.png, enabled=true"
+    },
+    {
+      "config": "1 0 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/lkxdyf-checkin.js, tag=老百姓大药房小程序签到, img-url=https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Category_Medical.png, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/lkxdyf-checkin.snippet"
+    },
+    {
+      "config": "30 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/meituan-coupon-checkin.js, tag=美团外卖每日领券, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8d/a7/7a/8da77abf-ab16-05f2-9968-4664e0376795/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/meituan-coupon-checkin.snippet"
+    },
+    {
+      "config": "1 0 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js, tag=一点万象自动签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/49/dd/3349dd46-b5e9-d465-f660-de290d874d39/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/mixc-checkin.snippet"
+    },
+    {
+      "config": "40 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js, tag=蔚来签到与惊喜商城, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/03/68/c8/0368c8e5-4147-d62c-cbf9-c724aab76faf/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/nio-checkin.snippet"
+    },
+    {
+      "config": "20 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pdd-checkin.js, tag=拼多多每日打卡签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/pdd-checkin.snippet"
+    },
+    {
+      "config": "30 8,20 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js, tag=PingMe 自动签到与视频奖励, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a2/c5/9f/a2c59f3e-be77-cd0f-1f5c-533f933ff404/AppIcon-0-0-1x_U007emarketing-0-8-0-0-sRGB-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/pingme-checkin.snippet"
+    },
+    {
+      "config": "1 0,3,6,9,12,15,18,21,23 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qingxiang-checkin.js, tag=轻享AI自动签到, img-url=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/qingxiang.png, enabled=true"
+    },
+    {
+      "config": "11 11 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js, tag=QQ音乐绿钻签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/9c/36/a3/9c36a3bf-36f8-beac-3ff4-eb0352093abd/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/qqmusic-checkin.snippet"
+    },
+    {
+      "config": "10 9 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-drive-checkin.js, tag=夸克网盘每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fd/ea/f9/fdeaf920-c88f-2d8e-5fe6-2b360c2fbcfc/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/quark-drive-checkin.snippet"
+    },
+    {
+      "config": "50 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js, tag=夸克扫描王每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0d/fe/52/0dfe524d-8496-b79b-fe38-f6506f581d03/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/quark-scan-checkin.snippet"
+    },
+    {
+      "config": "1 0 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/sly-checkin.js, tag=随乐游公众号签到, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Game.png, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/sly-checkin.snippet"
+    },
+    {
+      "config": "40 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js, tag=淘宝淘金币每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c3/c7/3a/c3c73a01-14c9-650a-1a47-98baecef9801/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/taobao-coin-checkin.snippet"
+    },
+    {
+      "config": "10 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js, tag=奶茶多合一签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/25/9f/4f/259f4fed-a107-5be4-111d-4422a839436c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/tea-milk-checkin.snippet"
+    },
+    {
+      "config": "35 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js, tag=同程旅行每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/d0/22/bad022ff-6ee5-d912-3d4f-74069c714936/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/tongcheng-checkin.snippet"
+    },
+    {
+      "config": "20 8,20 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js, tag=WeTalk 自动签到与视频奖励, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/45/e6/49/45e64994-7147-60c8-6e7a-9c35f15afd20/AppIcon-WeTalk-1x_U007emarketing-0-5-0-sRGB-85-220-0.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/wetalk-checkin.snippet"
+    },
+    {
+      "config": "35 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js, tag=皖小能与芜湖充换电签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/63/54/99/6354995d-b0a0-1560-de57-716ba7754153/AppIcon-1x_U007ephone-0-1-0-sRGB-85-220-0.jpeg/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/wxnwhchd-checkin.snippet"
+    },
+    {
+      "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/chatgpt-check.js, tag=ChatGPT可用性检测, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/ChatGPT.png, enabled=true"
+    },
+    {
+      "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/edge-preflight.js, tag=三合一网络预检, img-url=checklist.checked.system, enabled=true"
+    },
+    {
+      "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/ippure-check.js, tag=IPPure纯净度检测, img-url=checkmark.shield.fill.system, enabled=true"
+    },
+    {
+      "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js, tag=全能网管台-三合一预检, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Control_Center.png, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/tools/loon-panel.snippet"
+    },
+    {
+      "config": "event-network https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js, tag=全能网管台-网络时光机, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Control_Center.png, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/tools/loon-panel.snippet"
+    }
+  ]
+}
