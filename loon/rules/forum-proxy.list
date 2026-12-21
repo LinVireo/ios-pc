@@ -1,4 +1,4 @@
-# Generated from shared/rules/forum-proxy.txt — DO NOT EDIT DIRECTLY
+# Generated from rules/src/forum-proxy.txt — DO NOT EDIT DIRECTLY
 # 论坛稳态代理列表（纯类型与值，不含策略名）
 # 由 tools/sync_rules.py 编译生成 loon/rules/forum-proxy.list 与 qx/rules/forum-proxy.list
 # 收录经大陆直连实测阻断/污染/超时或高延迟 Cloudflare 社区论坛；建议绑定非 HK 稳态 fallback 地区组（如 🇸🇬 新加坡节点）防跳 IP 弹 CF 盾

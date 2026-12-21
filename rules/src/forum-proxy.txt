@@ -1,0 +1,22 @@
+# 论坛稳态代理列表（纯类型与值，不含策略名）
+# 由 tools/sync_rules.py 编译生成 loon/rules/forum-proxy.list 与 qx/rules/forum-proxy.list
+# 收录经大陆直连实测阻断/污染/超时或高延迟 Cloudflare 社区论坛；建议绑定非 HK 稳态 fallback 地区组（如 🇸🇬 新加坡节点）防跳 IP 弹 CF 盾
+
+# --- 直连实测污染 / 阻断 / 超时 ---
+DOMAIN-SUFFIX,linux.do
+DOMAIN-SUFFIX,nodeseek.com
+DOMAIN-SUFFIX,v2ex.com
+DOMAIN-SUFFIX,v2ex.co
+DOMAIN-SUFFIX,hostloc.com
+DOMAIN-SUFFIX,reddit.com
+DOMAIN-SUFFIX,redd.it
+DOMAIN-SUFFIX,redditstatic.com
+DOMAIN-SUFFIX,redditmedia.com
+DOMAIN-SUFFIX,reddituploads.com
+DOMAIN-SUFFIX,redditinc.com
+DOMAIN-SUFFIX,news.ycombinator.com
+
+# --- 直连实测套 CF 高延迟（750–1050ms）且重风控 ---
+DOMAIN-SUFFIX,deepflood.com
+DOMAIN-SUFFIX,lowendtalk.com
+DOMAIN-SUFFIX,lowendspirit.com

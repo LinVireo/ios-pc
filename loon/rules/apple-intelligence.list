@@ -1,4 +1,4 @@
-# Generated from shared/rules/apple-intelligence.txt — DO NOT EDIT DIRECTLY
+# Generated from rules/src/apple-intelligence.txt — DO NOT EDIT DIRECTLY
 # Apple Intelligence PCC 隐私云计算与区域准入（QX filter_remote 同源规则源）
 # 由 tools/sync_rules.py 编译生成 loon/rules/apple-intelligence.list 与 qx/rules/apple-intelligence.list
 # 注意：中文 Siri 直连域（guzzoni/siri/dejavu/sequoia/smoot.apple.com）需按需在 [filter_local] 与 dns_exclusion_list 直连

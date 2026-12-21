@@ -1,4 +1,4 @@
-# Generated from shared/rules/ai.txt — DO NOT EDIT DIRECTLY
+# Generated from rules/src/ai.txt — DO NOT EDIT DIRECTLY
 # 个人 AI / 服务路由源（纯类型与值，不含策略名）
 # 由 tools/sync_rules.py 编译生成 loon/rules/ 与 qx/rules/ 原生格式
 

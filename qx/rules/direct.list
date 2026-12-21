@@ -1,4 +1,4 @@
-# Generated from shared/rules/direct.txt — DO NOT EDIT DIRECTLY
+# Generated from rules/src/direct.txt — DO NOT EDIT DIRECTLY
 # 个人高频直连白名单（纯类型与值，不含策略名）
 # 由 tools/sync_rules.py 编译生成 loon/rules/ 与 qx/rules/ 原生格式
 

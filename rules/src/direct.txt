@@ -1,0 +1,15 @@
+# 个人高频直连白名单（纯类型与值，不含策略名）
+# 由 tools/sync_rules.py 编译生成 loon/rules/ 与 qx/rules/ 原生格式
+
+# --- Apple 关键直连（防定位/Push/授时异常）---
+DOMAIN-SUFFIX,push.apple.com
+DOMAIN-SUFFIX,ls.apple.com
+DOMAIN,time.apple.com
+
+# --- 本地与局域网 ---
+# 提示：若在 Loon 中启用了原生 Tailscale 客户端，请勿直接启用本列表，或手动移除下行 100.64.0.0/10 以免抢跑 Tailscale 路由
+DOMAIN-SUFFIX,local
+IP-CIDR,10.0.0.0/8
+IP-CIDR,172.16.0.0/12
+IP-CIDR,192.168.0.0/16
+IP-CIDR,100.64.0.0/10
