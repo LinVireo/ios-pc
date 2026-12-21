@@ -456,6 +456,26 @@ pre.code{
   border:1px solid var(--hair);border-radius:10px;padding:12px;
   font-size:11.5px;line-height:1.55;color:var(--ink);white-space:pre-wrap;word-break:break-all;
 }
+/* Studio Drawer Form */
+.seg2{display:inline-flex;padding:3px;border-radius:10px;background:var(--pill);border:1px solid var(--hair);margin-bottom:12px}
+.seg2 button{border:none;background:transparent;color:var(--ink-2);padding:6px 12px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s}
+.seg2 button.active{background:var(--card-solid);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.22)}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.field input,.field textarea,.field select{
+  width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--hair);
+  background:var(--bg-subtle);color:var(--ink);font-size:13px;outline:none;font-family:inherit;
+}
+.field textarea{min-height:92px;resize:vertical;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:11.5px}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.radar-card{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 11px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--hair);
+  margin-bottom:8px;font-size:12px;
+}
+.radar-host{font-weight:600;color:var(--ink);word-break:break-all}
+.radar-used{color:var(--muted);font-size:11.5px;margin-top:2px}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:56px 16px;font-size:14px}
 .toast{
   position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));
@@ -552,6 +572,75 @@ pre.code{
   </div>
 </div>
 
+<div class="backdrop" id="studioBackdrop" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="studioTitle">
+    <div class="handle"></div>
+    <div class="sheet-head">
+      <div class="meta-col">
+        <div class="card-title" id="studioTitle">手机离线工坊</div>
+        <div class="card-sub">纯浏览器本地运算 · 零数据上传 · 粘贴抓包/JSON 即出插件</div>
+      </div>
+      <button class="icon-btn" id="studioClose" aria-label="关闭工坊">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="seg2" role="tablist">
+      <button class="active" data-stab="jq" onclick="switchStudioTab('jq')">零 JS 去广告生成</button>
+      <button data-stab="checkin" onclick="switchStudioTab('checkin')">抓包转签到</button>
+      <button data-stab="radar" onclick="switchStudioTab('radar')">MitM 冲突雷达</button>
+    </div>
+
+    <div id="stab-jq">
+      <div class="field-row">
+        <div class="field"><label>插件名称</label><input id="jqName" placeholder="例如：某 App 净化" value="自定义页面净化"></div>
+        <div class="field"><label>目标接口 URL（从抓包复制）</label><input id="jqUrl" placeholder="https://api.example.com/v1/home"></div>
+      </div>
+      <div class="field"><label>要删掉的 JSON 路径（逗号分隔，支持嵌套如 data.banner, data.ads）</label><input id="jqKeys" placeholder="data.banner, data.popup, ads"></div>
+      <div class="field"><label>可选：粘贴响应 JSON 样例（本机离线试跑预览，不发任何网络请求）</label><textarea id="jqSample" placeholder='{"code":0,"data":{"banner":[{"ad":1}],"items":["ok"]}}'></textarea></div>
+      <div class="sheet-grid">
+        <button class="cta primary" onclick="runJqForge()">生成 Loon + QX 双端代码</button>
+        <button class="cta" onclick="copyStudioOut('jqOutLoon', 'Loon .lpx')">复制 Loon .lpx</button>
+      </div>
+      <div class="info-panel" id="jqPreviewBox" hidden><b>离线试跑清洗后 JSON</b><pre class="code mono" id="jqPreview"></pre></div>
+      <div class="info-panel"><b>Loon Rewrite v2 (.lpx)</b><pre class="code mono" id="jqOutLoon">填写 URL 和要删的字段路径后点击生成...</pre></div>
+      <div class="info-panel" style="margin-bottom:0">
+        <b>Quantumult X (.snippet) <button class="pill" style="height:24px;font-size:11px;margin-left:8px" onclick="copyStudioOut('jqOutQx', 'QX .snippet')">复制</button></b>
+        <pre class="code mono" id="jqOutQx"></pre>
+      </div>
+    </div>
+
+    <div id="stab-checkin" hidden>
+      <div class="field"><label>粘贴完整 URL、curl 命令或抓包请求头（本机解析，绝不上传 Cookie/Token）</label><textarea id="ckRaw" placeholder="直接粘贴 Loon 抓包复制的 URL 或 curl 'https://api.example.com/v1/sign' -X POST ..."></textarea></div>
+      <div class="field-row">
+        <div class="field"><label>英文短名 (slug)</label><input id="ckSlug" placeholder="my-app"></div>
+        <div class="field"><label>中文名称</label><input id="ckTitle" placeholder="我的应用"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>请求方法</label><select id="ckMethod"><option value="POST">POST</option><option value="GET">GET</option></select></div>
+        <div class="field"><label>定时 Cron</label><input id="ckCron" value="30 8 * * *"></div>
+      </div>
+      <div class="sheet-grid">
+        <button class="cta primary" onclick="runCheckinAnalyze()">本机脱敏解析并评级</button>
+        <a class="cta" href="https://github.com/LinVireo/ios-pc/actions/workflows/forge-checkin.yml" target="_blank" rel="noopener">去 GitHub 云端一键建 PR</a>
+      </div>
+      <div class="info-panel" id="ckGradeBox" hidden><b>重放可行性评级（自动检测动态验签）</b><div id="ckGrade"></div></div>
+      <div class="info-panel" style="margin-bottom:0">
+        <b>已整理好的云端 Forge 参数（可直接照填或复制）</b>
+        <pre class="code mono" id="ckOut">粘贴 URL / curl 后点「本机脱敏解析并评级」...</pre>
+      </div>
+    </div>
+
+    <div id="stab-radar" hidden>
+      <div class="info-panel">
+        <b>全仓 50 个插件 MitM 域名重叠与覆盖扫描</b>
+        <div style="font-size:12px;color:var(--ink-2)">同域名被多插件同时启用时可能争抢响应体，建议按需单开或确认路径无交集。</div>
+      </div>
+      <div id="radarList"></div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 const CATALOG = __CATALOG_JSON__;
@@ -622,12 +711,12 @@ function renderDock(){
     CATALOG.qxGalleryImportUrl ? `<a class="dock-btn primary" href="${esc(CATALOG.qxGalleryImportUrl)}">${SVG.dl} 一键导入 QX 任务库</a>` : '',
     `<button class="dock-btn" onclick='copyText(${JSON.stringify(CATALOG.qxConfUrl)}, "QX 基线")'>${SVG.cp} 复制 QX 基线</button>`,
     CATALOG.boxjsUrl ? `<button class="dock-btn" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'>${SVG.key} BoxJs 凭据</button>` : '',
-    `<a class="dock-btn" href="${esc(CATALOG.repo)}/actions" target="_blank" rel="noopener">${SVG.bolt} 云端生成签到</a>`,
+    `<button class="dock-btn" onclick="openStudio('jq')">${SVG.bolt} 手机离线工坊</button>`,
   ] : [
     `<a class="dock-btn primary" href="${esc(CATALOG.loonConfImportUrl)}">${SVG.dl} 导入 Loon 主配置</a>`,
     CATALOG.boxjsUrl ? `<button class="dock-btn" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'>${SVG.key} BoxJs 凭据</button>` : '',
     CATALOG.qxGalleryImportUrl ? `<a class="dock-btn" href="${esc(CATALOG.qxGalleryImportUrl)}">${SVG.dl} QX 任务库</a>` : '',
-    `<a class="dock-btn" href="${esc(CATALOG.repo)}/actions" target="_blank" rel="noopener">${SVG.bolt} 云端生成签到</a>`,
+    `<button class="dock-btn" onclick="openStudio('jq')">${SVG.bolt} 手机离线工坊</button>`,
   ];
   document.getElementById('dock').innerHTML = items.filter(Boolean).join('');
 }
@@ -705,6 +794,159 @@ function closeDetail(){
   bd.classList.remove('open');
   bd.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
+}
+
+function openStudio(tab = 'jq'){
+  const bd = document.getElementById('studioBackdrop');
+  bd.classList.add('open');
+  bd.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  switchStudioTab(tab);
+}
+function closeStudio(){
+  const bd = document.getElementById('studioBackdrop');
+  bd.classList.remove('open');
+  bd.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+}
+function switchStudioTab(tab){
+  ['jq','checkin','radar'].forEach(k => {
+    document.getElementById('stab-' + k).hidden = (k !== tab);
+    document.querySelectorAll('[data-stab]').forEach(b => b.classList.toggle('active', b.dataset.stab === tab));
+  });
+  if (tab === 'radar') renderMitmRadar();
+}
+function copyStudioOut(elId, label){
+  const txt = document.getElementById(elId).textContent || '';
+  if (!txt || txt.startsWith('填写')) { toast('请先生成代码'); return; }
+  copyText(txt, label);
+}
+function escRx(s){ return s.replace(/[.^$*+?()[\]{}\\|/]/g, '\\$&'); }
+function delPathInObj(obj, p){
+  const segs = p.split('.').filter(Boolean);
+  let cur = obj;
+  for (let i = 0; i < segs.length - 1; i++) {
+    if (!cur || typeof cur !== 'object') return;
+    cur = cur[segs[i]];
+  }
+  if (cur && typeof cur === 'object') delete cur[segs[segs.length - 1]];
+}
+function runJqForge(){
+  const name = (document.getElementById('jqName').value || '自定义净化').trim();
+  const rawUrl = (document.getElementById('jqUrl').value || '').trim();
+  const keys = (document.getElementById('jqKeys').value || '').split(/[,，\n]+/).map(s => s.trim()).filter(Boolean);
+  let u;
+  try { u = new URL(rawUrl); } catch { toast('请输入合法的 http(s):// URL'); return; }
+  if (!keys.length) { toast('请至少填写一个要删除的 JSON 字段路径'); return; }
+  const rx = '^https?:\\/\\/' + escRx(u.hostname) + escRx(u.pathname);
+  const jqDel = keys.map(k => '.' + k.replace(/^\.+/, '')).join(', ');
+  const jqExpr = `if type == "object" then del(${jqDel}) else . end`;
+  const today = new Date().toISOString().slice(0, 10);
+  const icon = 'https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/brand-icon-512.png';
+  const loonDelArg = keys.length === 1 ? JSON.stringify(keys[0]) : JSON.stringify(keys);
+  const loonCode = [
+    `#!name = ${name}`,
+    `#!desc = 零 JS 纯重写（Rewrite v2）：移除 ${keys.join(', ')} 广告/推广字段。`,
+    `#!author = LinVireo`,
+    `#!homepage = https://github.com/LinVireo/ios-pc`,
+    `#!icon = ${icon}`,
+    `#!system = iOS,iPadOS,macOS`,
+    `#!loon_version = 3.5.1(983)`,
+    `#!tag = 去广告`,
+    `#!date = ${today}`,
+    ``,
+    `[Rewrite]`,
+    `response if \${url} ~= /${rx}/i && \${response.status} == 200 then response.json.delete(${loonDelArg})`,
+    ``,
+    `[Mitm]`,
+    `hostname = ${u.hostname}`,
+  ].join('\n');
+  const qxCode = [
+    `#!name = ${name}`,
+    `#!desc = 零 JS 纯重写（QX 原生 jsonjq）：移除 ${keys.join(', ')}`,
+    `#!author = LinVireo`,
+    ``,
+    `${rx} url jsonjq-response-body '${jqExpr}'`,
+    ``,
+    `hostname = ${u.hostname}`,
+  ].join('\n');
+  document.getElementById('jqOutLoon').textContent = loonCode;
+  document.getElementById('jqOutQx').textContent = qxCode;
+
+  const sample = (document.getElementById('jqSample').value || '').trim();
+  const prevBox = document.getElementById('jqPreviewBox');
+  if (sample) {
+    try {
+      const parsed = JSON.parse(sample);
+      keys.forEach(k => delPathInObj(parsed, k));
+      document.getElementById('jqPreview').textContent = JSON.stringify(parsed, null, 2);
+      prevBox.hidden = false;
+    } catch (e) {
+      document.getElementById('jqPreview').textContent = '样例 JSON 解析失败: ' + e.message;
+      prevBox.hidden = false;
+    }
+  } else {
+    prevBox.hidden = true;
+  }
+  toast('已生成零 JS 双端插件代码');
+}
+function runCheckinAnalyze(){
+  const raw = (document.getElementById('ckRaw').value || '').trim();
+  const urlM = raw.match(/https?:\/\/[^\s'"\\]+/i);
+  if (!urlM) { toast('未识别到 http(s):// 接口地址'); return; }
+  const cleanUrl = urlM[0];
+  let u;
+  try { u = new URL(cleanUrl); } catch { toast('URL 格式异常'); return; }
+  const lower = raw.toLowerCase();
+  const method = (/\b-x\s+get\b|^get\s+/i.test(raw) && !/\s-d\s|--data/i.test(raw)) ? 'GET' : document.getElementById('ckMethod').value;
+  document.getElementById('ckMethod').value = method;
+  const signs = ['x-sign','x-t','x-mini-wua','anti-content','x-gorgon','x-argus','x-signature','signature','x-nonce']
+    .filter(k => lower.includes(k));
+  const grade = signs.length === 0
+    ? '<span class="tag ok">HIGH · 可直接抓包重放</span> 未检测到常见动态验签头，稳定性通常较好'
+    : (signs.some(s => ['x-gorgon','x-argus','anti-content','x-mini-wua'].includes(s))
+        ? `<span class="tag warn">LOW · 含强端侧签名 (${esc(signs.join(', '))})</span> 短期可重放，过期需重开抓包刷新`
+        : `<span class="tag ac">MEDIUM · 含轻量签名 (${esc(signs.join(', '))})</span> 建议实测 24h 后观察是否过期`);
+  document.getElementById('ckGrade').innerHTML = grade;
+  document.getElementById('ckGradeBox').hidden = false;
+
+  const autoSlug = (document.getElementById('ckSlug').value.trim() || u.hostname.split('.').slice(-2, -1)[0] || 'custom').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+  document.getElementById('ckSlug').value = autoSlug;
+  const title = document.getElementById('ckTitle').value.trim() || autoSlug;
+  const cron = document.getElementById('ckCron').value.trim() || '30 8 * * *';
+  document.getElementById('ckOut').textContent = [
+    `slug   : ${autoSlug}`,
+    `title  : ${title}`,
+    `url    : ${u.origin}${u.pathname}`,
+    `method : ${method}`,
+    `cron   : ${cron}`,
+    `mitm   : ${u.hostname}`,
+    `# 注：所有 Cookie / Authorization 已自动忽略，请点上方按钮打开 GitHub Actions 填入上述 5 项即可自动建 PR 并上线`,
+  ].join('\n');
+  toast('解析完成（未上传任何凭据）');
+}
+function renderMitmRadar(){
+  const hostMap = new Map();
+  for (const p of CATALOG.plugins) {
+    for (const h of (p.mitmHosts || [])) {
+      if (h.startsWith('-')) continue;
+      const k = h.toLowerCase();
+      if (!hostMap.has(k)) hostMap.set(k, []);
+      hostMap.get(k).push(p.name);
+    }
+  }
+  const overlaps = [...hostMap.entries()].filter(([, arr]) => arr.length > 1).sort((a, b) => b[1].length - a[1].length);
+  const totalHosts = hostMap.size;
+  const box = document.getElementById('radarList');
+  let html = `<div class="radar-card"><div><div class="radar-host">全仓覆盖唯一 MitM 域名</div><div class="radar-used">单插件独立域名安全隔离，重叠域名如下</div></div><span class="tag ac mono">${totalHosts} 域</span></div>`;
+  if (!overlaps.length) {
+    html += `<div class="radar-card"><div class="radar-host">无多插件 MitM 域名重叠</div><span class="tag ok">CLEAN</span></div>`;
+  } else {
+    html += overlaps.map(([h, arr]) =>
+      `<div class="radar-card"><div><div class="radar-host mono">${esc(h)}</div><div class="radar-used">${esc(arr.join(' · '))}</div></div><span class="tag warn">${arr.length} 插件共用</span></div>`
+    ).join('');
+  }
+  box.innerHTML = html;
 }
 
 function cardActionHtml(p){
@@ -787,9 +1029,11 @@ qClr.onclick = () => { STATE.q = ''; qEl.value = ''; qClr.classList.remove('show
 
 document.getElementById('sheetClose').onclick = closeDetail;
 document.getElementById('backdrop').addEventListener('click', e => { if (e.target.id === 'backdrop') closeDetail(); });
+document.getElementById('studioClose').onclick = closeStudio;
+document.getElementById('studioBackdrop').addEventListener('click', e => { if (e.target.id === 'studioBackdrop') closeStudio(); });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeDetail();
-  if (e.key === '/' && document.activeElement !== qEl) { e.preventDefault(); qEl.focus(); }
+  if (e.key === 'Escape') { closeDetail(); closeStudio(); }
+  if (e.key === '/' && document.activeElement !== qEl && !document.getElementById('studioBackdrop').classList.contains('open')) { e.preventDefault(); qEl.focus(); }
 });
 
 applyClient(STATE.client);
