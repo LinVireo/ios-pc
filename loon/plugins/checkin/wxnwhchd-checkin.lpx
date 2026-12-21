@@ -13,9 +13,9 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "35 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 35 8 * * *
 
 [Script]
-response if ${url} ~= /^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\/auth\/(appletLogin|token|appAuth)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with enable=${capture}, requires_body=true, tag="皖小能捕获登录响应"
-request if ${url} ~= /^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\// then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with enable=${capture}, tag="皖小能捕获请求头"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with timeout=120, tag="皖小能与芜湖充换电签到"
+response if ${url} ~= /^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\/auth\/(appletLogin|token|appAuth)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with enable=${capture}, requires_body=true, tag="皖小能捕获登录响应", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/63/54/99/6354995d-b0a0-1560-de57-716ba7754153/AppIcon-1x_U007ephone-0-1-0-sRGB-85-220-0.jpeg/256x256bb.jpg"
+request if ${url} ~= /^https:\/\/ahzhyy\.ahcce\.com\/api\/+recharge-(mini-program\/mt|mobile\/app)\// then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with enable=${capture}, tag="皖小能捕获请求头", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/63/54/99/6354995d-b0a0-1560-de57-716ba7754153/AppIcon-1x_U007ephone-0-1-0-sRGB-85-220-0.jpeg/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js") with timeout=120, tag="皖小能与芜湖充换电签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/63/54/99/6354995d-b0a0-1560-de57-716ba7754153/AppIcon-1x_U007ephone-0-1-0-sRGB-85-220-0.jpeg/256x256bb.jpg"
 
 [Mitm]
 hostname = ahzhyy.ahcce.com

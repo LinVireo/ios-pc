@@ -20,4 +20,4 @@ jitter_max = input, 3, type=number, tag = 开闸随机延迟(秒), desc = 窗口
 notify = switch, false, type=boolean, tag = 常规成功也推送, desc = 默认关闭（防8窗口刷屏）：平时静默，仅在 🐟 锦鲤中奖、补签熔断或执行异常时推送；开启则每次签到成功都推
 
 [Script]
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qingxiang-checkin.js", {${accounts}, ${per_run}, ${flush_hour}, ${auto_makeup}, ${auto_makeup_max_cost}, ${jitter_max}, ${notify}}) with enable=${enable}, timeout=180, tag="轻享AI-锦鲤窗口签到"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qingxiang-checkin.js", {${accounts}, ${per_run}, ${flush_hour}, ${auto_makeup}, ${auto_makeup_max_cost}, ${jitter_max}, ${notify}}) with enable=${enable}, timeout=180, tag="轻享AI-锦鲤窗口签到", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/qingxiang.png"

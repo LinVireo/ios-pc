@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "1 0 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 1 0 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/m\.suileyoo\.com\/api\/user\/profile/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/sly-checkin.js") with enable=${capture}, tag="随乐游捕获凭据"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/sly-checkin.js") with timeout=30, tag="随乐游公众号签到"
+request if ${url} ~= /^https:\/\/m\.suileyoo\.com\/api\/user\/profile/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/sly-checkin.js") with enable=${capture}, tag="随乐游捕获凭据", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Game.png"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/sly-checkin.js") with timeout=30, tag="随乐游公众号签到", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Game.png"
 
 [Mitm]
 hostname = m.suileyoo.com

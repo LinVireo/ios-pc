@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "45 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 45 8 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/saas\.laichon\.com\/api\/app\/.*/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js") with enable=${capture}, tag="莱充捕获凭据"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js") with timeout=180, tag="莱充签到与视频分享任务"
+request if ${url} ~= /^https:\/\/saas\.laichon\.com\/api\/app\/.*/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js") with enable=${capture}, tag="莱充捕获凭据", img_url="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/EasyCharge.png"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js") with timeout=180, tag="莱充签到与视频分享任务", img_url="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/EasyCharge.png"
 
 [Mitm]
 hostname = saas.laichon.com

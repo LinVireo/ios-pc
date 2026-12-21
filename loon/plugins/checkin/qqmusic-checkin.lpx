@@ -14,9 +14,9 @@ refresh = switch, true, type=boolean, tag = 静默刷新Cookie开关, desc = 打
 cron = input, "11 11 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 11:11 执行
 
 [Script]
-request if ${url} ~= /^https?:\/\/u6\.y\.qq\.com\/cgi-bin\/musicu\.fcg$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with enable=${refresh}, tag="QQ音乐刷新Cookie"
-request if ${url} ~= /^https:\/\/u6\.y\.qq\.com\/cgi-bin\/musics\.fcg\?_webcgikey=EveryDaySignLvzScore&_=\d+&sign=\w+$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with enable=${capture}, requires_body=true, tag="QQ音乐捕获签到参数"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with timeout=30, tag="QQ音乐绿钻签到"
+request if ${url} ~= /^https?:\/\/u6\.y\.qq\.com\/cgi-bin\/musicu\.fcg$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with enable=${refresh}, tag="QQ音乐刷新Cookie", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/9c/36/a3/9c36a3bf-36f8-beac-3ff4-eb0352093abd/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg"
+request if ${url} ~= /^https:\/\/u6\.y\.qq\.com\/cgi-bin\/musics\.fcg\?_webcgikey=EveryDaySignLvzScore&_=\d+&sign=\w+$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with enable=${capture}, requires_body=true, tag="QQ音乐捕获签到参数", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/9c/36/a3/9c36a3bf-36f8-beac-3ff4-eb0352093abd/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/qqmusic-checkin.js") with timeout=30, tag="QQ音乐绿钻签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/9c/36/a3/9c36a3bf-36f8-beac-3ff4-eb0352093abd/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = u6.y.qq.com

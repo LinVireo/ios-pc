@@ -13,9 +13,9 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "40 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 40 8 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/gateway-front-external\.nio\.com\/moat\/2001244\/n\/c\/csd-config\/config/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with enable=${capture}, tag="蔚来捕获配置头"
-request if ${url} ~= /^https:\/\/app\.nio\.com\/n\/c\/award\/v2\/checkin/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with enable=${capture}, tag="蔚来捕获签到头"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with timeout=60, tag="蔚来签到与惊喜商城"
+request if ${url} ~= /^https:\/\/gateway-front-external\.nio\.com\/moat\/2001244\/n\/c\/csd-config\/config/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with enable=${capture}, tag="蔚来捕获配置头", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/03/68/c8/0368c8e5-4147-d62c-cbf9-c724aab76faf/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-0-85-220.png/256x256bb.jpg"
+request if ${url} ~= /^https:\/\/app\.nio\.com\/n\/c\/award\/v2\/checkin/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with enable=${capture}, tag="蔚来捕获签到头", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/03/68/c8/0368c8e5-4147-d62c-cbf9-c724aab76faf/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-0-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nio-checkin.js") with timeout=60, tag="蔚来签到与惊喜商城", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/03/68/c8/0368c8e5-4147-d62c-cbf9-c724aab76faf/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = app.nio.com, gateway-front-external.nio.com

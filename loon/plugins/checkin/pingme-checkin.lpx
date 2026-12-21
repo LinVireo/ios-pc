@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "30 8,20 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 30 8,20 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/api\.pingmeapp\.net\/app\/queryBalanceAndBonus/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js") with enable=${capture}, tag="PingMe捕获凭据"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js") with timeout=180, tag="PingMe 自动签到与视频奖励"
+request if ${url} ~= /^https:\/\/api\.pingmeapp\.net\/app\/queryBalanceAndBonus/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js") with enable=${capture}, tag="PingMe捕获凭据", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a2/c5/9f/a2c59f3e-be77-cd0f-1f5c-533f933ff404/AppIcon-0-0-1x_U007emarketing-0-8-0-0-sRGB-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pingme-checkin.js") with timeout=180, tag="PingMe 自动签到与视频奖励", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a2/c5/9f/a2c59f3e-be77-cd0f-1f5c-533f933ff404/AppIcon-0-0-1x_U007emarketing-0-8-0-0-sRGB-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = api.pingmeapp.net

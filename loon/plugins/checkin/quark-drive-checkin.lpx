@@ -14,8 +14,8 @@ cron = input, "10 9 * * *", type=string, tag = 定时任务 (Cron), desc = 默�
 notify = switch, true, type=boolean, tag = 成功通知, desc = 开启后每日签到成功也推送通知；关闭则仅失败或异常时告警
 
 [Script]
-request if ${url} ~= /^https:\/\/drive-member\.quark\.cn\/1\/clouddrive\/capacity\/growth\/sign/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-drive-checkin.js") with enable=${capture}, requires_body=true, timeout=10, tag="夸克网盘捕获签到请求"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-drive-checkin.js", {${notify}}) with timeout=60, tag="夸克网盘每日签到"
+request if ${url} ~= /^https:\/\/drive-member\.quark\.cn\/1\/clouddrive\/capacity\/growth\/sign/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-drive-checkin.js") with enable=${capture}, requires_body=true, timeout=10, tag="夸克网盘捕获签到请求", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fd/ea/f9/fdeaf920-c88f-2d8e-5fe6-2b360c2fbcfc/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-drive-checkin.js", {${notify}}) with timeout=60, tag="夸克网盘每日签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fd/ea/f9/fdeaf920-c88f-2d8e-5fe6-2b360c2fbcfc/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg"
 
 [Mitm]
 hostname = drive-member.quark.cn

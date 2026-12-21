@@ -23,7 +23,7 @@ request if ${url} ~= /^https?:\/\/(ipv4|interface[139]?)\.music\.163\.com\/x?e?a
 request if ${url} ~= /^https?:\/\/(ipv4|interface[139]?)\.music\.163\.com\/x?e?api\/delivery\/(batch-deliver|deliver)/ then reject_dict(200)
 
 [Script]
-response if ${url} ~= /^https?:\/\/(ipv4|interface[139]?)\.music\.163\.com\/x?e?api\/link\/(page\/rcmd\/resource\/show|position\/show\/resource)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/netease-music-ad-clean.js") with requires_body=true, binary_body_mode=true, timeout=20, tag="网易云首页广告清洗"
+response if ${url} ~= /^https?:\/\/(ipv4|interface[139]?)\.music\.163\.com\/x?e?api\/link\/(page\/rcmd\/resource\/show|position\/show\/resource)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/netease-music-ad-clean.js") with requires_body=true, binary_body_mode=true, timeout=20, tag="网易云首页广告清洗", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/98/fe/6d/98fe6de3-0bc8-129d-2c35-2be925b479e2/appIconNew-0-0-1x_U007epad-0-1-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = ipv4.music.163.com, interface.music.163.com, interface1.music.163.com, interface3.music.163.com, interface9.music.163.com

@@ -2,7 +2,7 @@
 #!desc = 免 MITM、零密钥、三合一随身网管台：在手机本地拦截 http://loon.panel/ 提供自适应大按钮控制台（后台静默切模式、网页内一键三合一预检、网络时光机最近 10 次切网基线对比）、/menu.json 动态快捷指令菜单，并支持长按节点直接跑三合一预检（可单独替代 edge-preflight / ippure-check）。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
-#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Control_Center.png
+#!icon = https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/brand-icon-512.png
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!tag = 工具
@@ -22,9 +22,9 @@ CustomLinks = input, "", type=string, tag = 自定义快捷入口, desc = 可选
 loon.panel = 192.0.2.1
 
 [Script]
-request if ${url} ~= /^http:\/\/loon\.panel(?:\/.*)?$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${TimeoutMs}, ${DirectURL}, ${IntranetURL}, ${GatewayURLs}, ${MaskIP}, ${RecordHistory}, ${CustomLinks}}) with timeout=15, tag="本地全能控制面"
+request if ${url} ~= /^http:\/\/loon\.panel(?:\/.*)?$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${TimeoutMs}, ${DirectURL}, ${IntranetURL}, ${GatewayURLs}, ${MaskIP}, ${RecordHistory}, ${CustomLinks}}) with timeout=15, tag="本地全能控制面", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/brand-icon-512.png"
 generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${TimeoutMs}, ${DirectURL}, ${IntranetURL}, ${GatewayURLs}, ${MaskIP}}) with timeout=15, img_url="checklist.checked.system", tag="全能面板-三合一预检"
-network-changed then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${TimeoutMs}, ${DirectURL}, ${RecordHistory}}) with enable=${RecordHistory}, timeout=10, tag="全能面板-网络时光机"
+network-changed then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${TimeoutMs}, ${DirectURL}, ${RecordHistory}}) with enable=${RecordHistory}, timeout=10, tag="全能面板-网络时光机", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/brand-icon-512.png"
 
 [Mitm]
 hostname = loon.panel

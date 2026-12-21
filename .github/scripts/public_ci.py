@@ -47,7 +47,7 @@ RULE_POLICY = {
     "direct": ("DIRECT", "direct"),
     "reject": ("REJECT", "reject"),
     "forum-direct": ("DIRECT", "direct"),
-    "forum-proxy": ("PROXY", "Proxy"),
+    "forum-proxy": ("PROXY", "Forum"),
 }
 
 EXPECTED_LOON_SECTIONS = [
@@ -57,7 +57,7 @@ EXPECTED_LOON_SECTIONS = [
     "[Plugin]", "[MITM]",
 ]
 
-PUBLIC_SCAN_DIRS = ("loon", "qx", "rules", "scripts", "boxjs", ".github")
+PUBLIC_SCAN_DIRS = ("loon", "qx", "rules", "scripts", "boxjs", "intent", "policy", "evals", ".github")
 PUBLIC_SCAN_FILES = ("README.md",)
 
 PRIVACY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [

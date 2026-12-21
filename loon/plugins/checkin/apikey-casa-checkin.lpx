@@ -23,5 +23,5 @@ jitter_max = input, 25, type=number, tag = 随机延迟上限(秒), desc = 触�
 notify = switch, true, type=boolean, tag = 每次推送通知, desc = 关闭后仅在失败时推送提醒
 
 [Script]
-cron ${cron1} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js", {${email1}, ${password1}, ${node1}, ${jitter_max}, ${notify}}) with enable=${enable1}, timeout=90, tag="大肥鱼签到-账号1"
-cron ${cron2} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js", {${email2}, ${password2}, ${node2}, ${jitter_max}, ${notify}}) with enable=${enable2}, timeout=90, tag="大肥鱼签到-账号2"
+cron ${cron1} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js", {${email1}, ${password1}, ${node1}, ${jitter_max}, ${notify}}) with enable=${enable1}, timeout=90, tag="大肥鱼签到-账号1", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/apikey-casa.jpg"
+cron ${cron2} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js", {${email2}, ${password2}, ${node2}, ${jitter_max}, ${notify}}) with enable=${enable2}, timeout=90, tag="大肥鱼签到-账号2", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/apikey-casa.jpg"

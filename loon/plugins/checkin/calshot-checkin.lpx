@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "1 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 1 8 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/calshotapi\.sdtsdt\.net\/api\/v1\/(check-ins\/statistics|co-builder\/profile)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js") with enable=${capture}, tag="CalShot捕获请求头"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js") with timeout=30, tag="CalShot 每日打卡"
+request if ${url} ~= /^https:\/\/calshotapi\.sdtsdt\.net\/api\/v1\/(check-ins\/statistics|co-builder\/profile)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js") with enable=${capture}, tag="CalShot捕获请求头", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4e/3b/db/4e3bdb8c-a3d4-590c-5408-b8030eec53fc/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/calshot-checkin.js") with timeout=30, tag="CalShot 每日打卡", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4e/3b/db/4e3bdb8c-a3d4-590c-5408-b8030eec53fc/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = calshotapi.sdtsdt.net

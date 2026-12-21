@@ -14,8 +14,8 @@ cron = input, "50 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默�
 notify = switch, true, type=boolean, tag = 成功通知, desc = 开启后每日签到成功也推送通知；关闭则仅失败或异常时告警
 
 [Script]
-request if ${url} ~= /^https:\/\/scan-order\.quark\.cn\/api\/sd6hJds8SIgn\/pOcKNmTupWelFare/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js") with enable=${capture}, requires_body=true, timeout=10, tag="夸克扫描王捕获签到请求"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js", {${notify}}) with timeout=30, tag="夸克扫描王每日签到"
+request if ${url} ~= /^https:\/\/scan-order\.quark\.cn\/api\/sd6hJds8SIgn\/pOcKNmTupWelFare/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js") with enable=${capture}, requires_body=true, timeout=10, tag="夸克扫描王捕获签到请求", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0d/fe/52/0dfe524d-8496-b79b-fe38-f6506f581d03/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js", {${notify}}) with timeout=30, tag="夸克扫描王每日签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0d/fe/52/0dfe524d-8496-b79b-fe38-f6506f581d03/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = scan-order.quark.cn

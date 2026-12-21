@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "8 1 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 8 1 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/app\.hongze\.net\/mag\/user\/v1\/User\/getUserInfo/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js") with enable=${capture}, tag="洪泽论坛捕获账号"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js") with timeout=60, tag="洪泽论坛多账号签到"
+request if ${url} ~= /^https:\/\/app\.hongze\.net\/mag\/user\/v1\/User\/getUserInfo/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js") with enable=${capture}, tag="洪泽论坛捕获账号", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/5c/60/77/5c607735-d993-7e1c-1b3f-bd95cd20ed86/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/hongze-checkin.js") with timeout=60, tag="洪泽论坛多账号签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/5c/60/77/5c607735-d993-7e1c-1b3f-bd95cd20ed86/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = app.hongze.net

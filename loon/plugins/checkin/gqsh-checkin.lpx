@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "20 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 20 8 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/apigw\.zzgqsh\.com\/mapp\/req\/customer\.(signInList|taskGroup)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/gqsh-checkin.js") with enable=${capture}, tag="锅圈捕获凭据"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/gqsh-checkin.js") with timeout=120, tag="锅圈食汇签到与积分任务"
+request if ${url} ~= /^https:\/\/apigw\.zzgqsh\.com\/mapp\/req\/customer\.(signInList|taskGroup)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/gqsh-checkin.js") with enable=${capture}, tag="锅圈捕获凭据", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e2/b7/0a/e2b70ae0-5e8d-b5ad-5eff-841355475e9d/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/gqsh-checkin.js") with timeout=120, tag="锅圈食汇签到与积分任务", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e2/b7/0a/e2b70ae0-5e8d-b5ad-5eff-841355475e9d/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = apigw.zzgqsh.com

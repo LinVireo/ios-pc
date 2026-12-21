@@ -14,8 +14,8 @@ city = input, "南宁市", type=string, tag = 查询城市, desc = 用于用户�
 cron = input, "15 8 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 08:15 执行
 
 [Script]
-request if ${url} ~= /^https:\/\/wmapp-api\.waimaimingtang\.com\/api\/api\/v2\/user\/api_user_info_one/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js") with enable=${capture}, requires_body=true, tag="歪麦捕获凭据"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js", {${city}}) with timeout=60, tag="歪麦霸王餐签到"
+request if ${url} ~= /^https:\/\/wmapp-api\.waimaimingtang\.com\/api\/api\/v2\/user\/api_user_info_one/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js") with enable=${capture}, requires_body=true, tag="歪麦捕获凭据", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/79/48/a4/7948a4cb-299a-1df3-314a-f80a254d402e/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js", {${city}}) with timeout=60, tag="歪麦霸王餐签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/79/48/a4/7948a4cb-299a-1df3-314a-f80a254d402e/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = wmapp-api.waimaimingtang.com

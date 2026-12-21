@@ -13,9 +13,9 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "10 8 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 08:10 执行
 
 [Script]
-response if ${url} ~= /^https:\/\/(webapi|webapi2)\.qmai\.cn\/web\/seller\/(oauth\/flash-sale-login|account\/login-minp)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with enable=${capture}, requires_body=true, timeout=60, tag="奶茶获取Token"
-request if ${url} ~= /^https:\/\/(webapi|webapi2|qmwebapi)\.qmai\.cn\/web\/(catering\/integral|cmk-center)\/sign\/(signIn|takePartInSign)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with enable=${capture}, requires_body=true, timeout=60, tag="奶茶获取签到活动ID"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with timeout=180, tag="奶茶多合一签到"
+response if ${url} ~= /^https:\/\/(webapi|webapi2)\.qmai\.cn\/web\/seller\/(oauth\/flash-sale-login|account\/login-minp)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with enable=${capture}, requires_body=true, timeout=60, tag="奶茶获取Token", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/25/9f/4f/259f4fed-a107-5be4-111d-4422a839436c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
+request if ${url} ~= /^https:\/\/(webapi|webapi2|qmwebapi)\.qmai\.cn\/web\/(catering\/integral|cmk-center)\/sign\/(signIn|takePartInSign)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with enable=${capture}, requires_body=true, timeout=60, tag="奶茶获取签到活动ID", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/25/9f/4f/259f4fed-a107-5be4-111d-4422a839436c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js") with timeout=180, tag="奶茶多合一签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/25/9f/4f/259f4fed-a107-5be4-111d-4422a839436c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = webapi2.qmai.cn, webapi.qmai.cn, qmwebapi.qmai.cn

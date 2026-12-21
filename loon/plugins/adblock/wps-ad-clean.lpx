@@ -9,8 +9,8 @@
 #!date = 2026-12-19
 
 [Script]
-response if ${url} ~= /^https:\/\/tiance\.wps\.cn\/dce\/exec\/api\/(market\/activity|resource\/display|precise\/activity)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS活动推广净化"
-response if ${url} ~= /^https:\/\/docer-api\.wps\.cn\/deliver\/(topic\/v1\/rec|meta\/v1\/rec|meta\/v2\/rec)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS稻壳推广净化"
+response if ${url} ~= /^https:\/\/tiance\.wps\.cn\/dce\/exec\/api\/(market\/activity|resource\/display|precise\/activity)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS活动推广净化", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e6/b0/c7/e6b0c74b-847f-4a03-b92d-2cc68ca9f1fb/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-0-0-85-220.png/256x256bb.jpg"
+response if ${url} ~= /^https:\/\/docer-api\.wps\.cn\/deliver\/(topic\/v1\/rec|meta\/v1\/rec|meta\/v2\/rec)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js") with requires_body=true, tag="WPS稻壳推广净化", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e6/b0/c7/e6b0c74b-847f-4a03-b92d-2cc68ca9f1fb/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-0-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = tiance.wps.cn, docer-api.wps.cn

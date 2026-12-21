@@ -9,7 +9,7 @@
 #!date = 2026-12-17
 
 [Script]
-response if ${url} ~= /^https:\/\/i\.weread\.qq\.com\/(book\/(reading[sS]tat|chapterReview)|user\/profile|groups\/readerEntrance|review\/list|mobileSync)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/weread-clean.js") with requires_body=true, tag="微信读书精简"
+response if ${url} ~= /^https:\/\/i\.weread\.qq\.com\/(book\/(reading[sS]tat|chapterReview)|user\/profile|groups\/readerEntrance|review\/list|mobileSync)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/weread-clean.js") with requires_body=true, tag="微信读书精简", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/da/2d/f2/da2df269-d100-27ef-8ebf-5657524bc02c/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = i.weread.qq.com

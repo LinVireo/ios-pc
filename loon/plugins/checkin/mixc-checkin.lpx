@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "1 0 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 1 0 * * *
 
 [Script]
-request if ${url} ~= /^https?:\/\/app\.mixcapp\.com\/mixc\/gateway/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js") with enable=${capture}, requires_body=true, tag="一点万象捕获参数"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js") with timeout=30, tag="一点万象自动签到"
+request if ${url} ~= /^https?:\/\/app\.mixcapp\.com\/mixc\/gateway/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js") with enable=${capture}, requires_body=true, tag="一点万象捕获参数", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/49/dd/3349dd46-b5e9-d465-f660-de290d874d39/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/mixc-checkin.js") with timeout=30, tag="一点万象自动签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/49/dd/3349dd46-b5e9-d465-f660-de290d874d39/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = app.mixcapp.com

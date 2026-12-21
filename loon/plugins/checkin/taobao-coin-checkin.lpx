@@ -14,8 +14,8 @@ cron = input, "40 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默�
 notify = switch, true, type=boolean, tag = 成功通知, desc = 开启后每日签到成功也推送通知；关闭则仅失败或凭据过期时告警
 
 [Script]
-request if ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.coingame\.collect\.reward/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js") with enable=${capture}, timeout=10, tag="淘宝淘金币捕获签到请求"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js", {${notify}}) with timeout=30, tag="淘宝淘金币每日签到"
+request if ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.coingame\.collect\.reward/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js") with enable=${capture}, timeout=10, tag="淘宝淘金币捕获签到请求", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c3/c7/3a/c3c73a01-14c9-650a-1a47-98baecef9801/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js", {${notify}}) with timeout=30, tag="淘宝淘金币每日签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c3/c7/3a/c3c73a01-14c9-650a-1a47-98baecef9801/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = guide-acs.m.taobao.com

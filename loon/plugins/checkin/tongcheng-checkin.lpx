@@ -14,8 +14,8 @@ cron = input, "35 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默�
 notify = switch, true, type=boolean, tag = 成功通知, desc = 开启后每日签到成功也推送通知；关闭则仅失败或异常时告警
 
 [Script]
-request if ${url} ~= /^https:\/\/app\.17u\.cn\/welfarecenter\/index\/signIndex/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js") with enable=${capture}, timeout=10, tag="同程旅行捕获签到头"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js", {${notify}}) with timeout=30, tag="同程旅行每日签到"
+request if ${url} ~= /^https:\/\/app\.17u\.cn\/welfarecenter\/index\/signIndex/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js") with enable=${capture}, timeout=10, tag="同程旅行捕获签到头", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/d0/22/bad022ff-6ee5-d912-3d4f-74069c714936/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js", {${notify}}) with timeout=30, tag="同程旅行每日签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/d0/22/bad022ff-6ee5-d912-3d4f-74069c714936/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
 
 [Mitm]
 hostname = app.17u.cn

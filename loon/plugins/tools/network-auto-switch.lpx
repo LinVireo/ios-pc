@@ -23,5 +23,5 @@ CheckTimeoutMs = input, 4000, type=number, tag = 探活超时 (ms), desc = 毫�
 NotifyMode = select, "change", "always", "silent", type=string, tag = 通知方式, desc = change=仅变更或故障时通知 / always=每次切网通知 / silent=仅写日志
 
 [Script]
-network-changed then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/network-auto-switch.js", {${DirectSSIDs}, ${DefaultModel}, ${TreatEmptySsidAsCellular}, ${PolicyRules}, ${SettleDelayMs}, ${EnableFailover}, ${FailoverGroup}, ${FailoverTarget}, ${CheckURL}, ${CheckTimeoutMs}, ${NotifyMode}}) with enable=${EnableAuto}, timeout=25, tag="切网自动联动"
+network-changed then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/network-auto-switch.js", {${DirectSSIDs}, ${DefaultModel}, ${TreatEmptySsidAsCellular}, ${PolicyRules}, ${SettleDelayMs}, ${EnableFailover}, ${FailoverGroup}, ${FailoverTarget}, ${CheckURL}, ${CheckTimeoutMs}, ${NotifyMode}}) with enable=${EnableAuto}, timeout=25, tag="切网自动联动", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/WiFi.png"
 generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/network-auto-switch.js", "Mode=inspect") with timeout=10, img_url="wifi.circle.system", tag="网络与策略状态自检"

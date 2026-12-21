@@ -17,7 +17,7 @@ notifyFail = switch, true, type=boolean, tag = 失败时发送通知, desc = 登
 cookie = input, "", type=string, tag = 手动Cookie(可选), desc = 留空则使用扫码登录保存的本机登录态；需含 SESSDATA 与 bili_jct
 
 [Script]
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", {${auto}, ${share}, ${coin}, ${notifyFail}, ${cookie}}) with enable=${auto}, timeout=60, tag="B站自动签到"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", {${auto}, ${share}, ${coin}, ${notifyFail}, ${cookie}}) with enable=${auto}, timeout=60, tag="B站自动签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg"
 generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "scan|true|true|0||true|true|") with timeout=60, img_url="qrcode.viewfinder.system", tag="B站扫码登录"
 generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "manual|true|true|0||true|false|") with timeout=60, img_url="checkmark.seal.fill.system", tag="B站立即签到"
 generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "status|true|true|0||true|false|") with timeout=30, img_url="info.circle.system", tag="B站签到状态"

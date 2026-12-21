@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "1 0 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 1 0 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/mall\.lbxcn\.com\/mall\/scc-point-member\/crm-api\/bonus\/sign-in/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/lkxdyf-checkin.js") with enable=${capture}, requires_body=true, tag="老百姓大药房捕获参数"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/lkxdyf-checkin.js") with timeout=30, tag="老百姓大药房小程序签到"
+request if ${url} ~= /^https:\/\/mall\.lbxcn\.com\/mall\/scc-point-member\/crm-api\/bonus\/sign-in/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/lkxdyf-checkin.js") with enable=${capture}, requires_body=true, tag="老百姓大药房捕获参数", img_url="https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Category_Medical.png"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/lkxdyf-checkin.js") with timeout=30, tag="老百姓大药房小程序签到", img_url="https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Category_Medical.png"
 
 [Mitm]
 hostname = mall.lbxcn.com

@@ -13,8 +13,8 @@ capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭�
 cron = input, "20 8,20 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 20 8,20 * * *
 
 [Script]
-request if ${url} ~= /^https:\/\/api\.wetalkapp\.com\/app\/(?:queryBalanceAndBonus|checkIn|videoBonus)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with enable=${capture}, tag="WeTalk捕获凭据"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with timeout=180, tag="WeTalk 自动签到与视频奖励"
+request if ${url} ~= /^https:\/\/api\.wetalkapp\.com\/app\/(?:queryBalanceAndBonus|checkIn|videoBonus)/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with enable=${capture}, tag="WeTalk捕获凭据", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/45/e6/49/45e64994-7147-60c8-6e7a-9c35f15afd20/AppIcon-WeTalk-1x_U007emarketing-0-5-0-sRGB-85-220-0.png/256x256bb.jpg"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js") with timeout=180, tag="WeTalk 自动签到与视频奖励", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/45/e6/49/45e64994-7147-60c8-6e7a-9c35f15afd20/AppIcon-WeTalk-1x_U007emarketing-0-5-0-sRGB-85-220-0.png/256x256bb.jpg"
 
 [Mitm]
 hostname = api.wetalkapp.com
