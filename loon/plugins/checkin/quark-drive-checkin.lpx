@@ -1,0 +1,21 @@
+#!name = 夸克网盘每日签到
+#!desc = 开启抓包开关后在夸克网盘点一次签到保存请求，抓完即关；此后每日定时直连重放签到领空间（跨平台同步 QX）。
+#!author = Nono (cross-platform port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fd/ea/f9/fdeaf920-c88f-2d8e-5fe6-2b360c2fbcfc/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 签到
+#!date = 2026-12-21
+
+[Argument]
+capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭以节省日常内存；首次捕获凭据或凭据失效时手动开启一次，抓完即关
+cron = input, "10 9 * * *", type=string, tag = 定时任务 (Cron), desc = 默认每天 09:10
+notify = switch, true, type=boolean, tag = 成功通知, desc = 开启后每日签到成功也推送通知；关闭则仅失败或异常时告警
+
+[Script]
+request if ${url} ~= /^https:\/\/drive-member\.quark\.cn\/1\/clouddrive\/capacity\/growth\/sign/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-drive-checkin.js") with enable=${capture}, requires_body=true, timeout=10, tag="夸克网盘捕获签到请求"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-drive-checkin.js", {${notify}}) with timeout=60, tag="夸克网盘每日签到"
+
+[Mitm]
+hostname = drive-member.quark.cn

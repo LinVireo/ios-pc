@@ -1,0 +1,165 @@
+{
+  "id": "linvireo.ios-pc.sub",
+  "name": "ios-pc 随身签到与凭据管理",
+  "author": "@LinVireo",
+  "icon": "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Loon.png",
+  "repo": "https://github.com/LinVireo/ios-pc",
+  "apps": [
+    {
+      "id": "iospc.quark-drive",
+      "name": "夸克网盘每日签到",
+      "keys": ["quark_drive_sign_req"],
+      "descs_html": [
+        "首次开启插件抓包开关后在夸克网盘手动点一次签到即可保存请求；此处可随时在手机上查看、备份或清空已存请求（免电脑）。"
+      ],
+      "settings": [
+        {
+          "id": "quark_drive_sign_req",
+          "name": "已捕获签到请求 JSON",
+          "val": "",
+          "type": "textarea",
+          "autoGrow": true,
+          "rows": 3,
+          "desc": "清空保存即可重置凭据"
+        }
+      ],
+      "author": "@LinVireo",
+      "repo": "https://github.com/LinVireo/ios-pc/blob/main/loon/plugins/checkin/quark-drive-checkin.lpx",
+      "icons": [
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fd/ea/f9/fdeaf920-c88f-2d8e-5fe6-2b360c2fbcfc/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg",
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fd/ea/f9/fdeaf920-c88f-2d8e-5fe6-2b360c2fbcfc/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg"
+      ],
+      "script": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-drive-checkin.js"
+    },
+    {
+      "id": "iospc.quark-scan",
+      "name": "夸克扫描王每日签到",
+      "keys": ["quark_scan_sign_req"],
+      "descs_html": [
+        "仅捕获 product=welfare_create 的 POST 签到请求；此处可查看、备份或清空已存请求。"
+      ],
+      "settings": [
+        {
+          "id": "quark_scan_sign_req",
+          "name": "已捕获签到请求 JSON",
+          "val": "",
+          "type": "textarea",
+          "autoGrow": true,
+          "rows": 3,
+          "desc": "清空保存即可重置凭据"
+        }
+      ],
+      "author": "@LinVireo",
+      "repo": "https://github.com/LinVireo/ios-pc/blob/main/loon/plugins/checkin/quark-scan-checkin.lpx",
+      "icons": [
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0d/fe/52/0dfe524d-8496-b79b-fe38-f6506f581d03/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg",
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0d/fe/52/0dfe524d-8496-b79b-fe38-f6506f581d03/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
+      ],
+      "script": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js"
+    },
+    {
+      "id": "iospc.taobao-coin",
+      "name": "淘宝淘金币每日签到",
+      "keys": ["taobao_coin_sign_req"],
+      "descs_html": [
+        "mtop 签名存在时效，若收到过期告警请重开抓包开关刷新一次；此处可随时查看或清空。"
+      ],
+      "settings": [
+        {
+          "id": "taobao_coin_sign_req",
+          "name": "已捕获签到请求 JSON",
+          "val": "",
+          "type": "textarea",
+          "autoGrow": true,
+          "rows": 3,
+          "desc": "清空保存即可重置凭据"
+        }
+      ],
+      "author": "@LinVireo",
+      "repo": "https://github.com/LinVireo/ios-pc/blob/main/loon/plugins/checkin/taobao-coin-checkin.lpx",
+      "icons": [
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c3/c7/3a/c3c73a01-14c9-650a-1a47-98baecef9801/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.jpg",
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c3/c7/3a/c3c73a01-14c9-650a-1a47-98baecef9801/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.jpg"
+      ],
+      "script": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js"
+    },
+    {
+      "id": "iospc.meituan-coupon",
+      "name": "美团外卖每日领券",
+      "keys": ["meituan_coupon_sign_req"],
+      "descs_html": [
+        "首次在美团外卖会员页手动领一次券保存请求；此处可随时在手机上查看、备份或清空。"
+      ],
+      "settings": [
+        {
+          "id": "meituan_coupon_sign_req",
+          "name": "已捕获领券请求 JSON",
+          "val": "",
+          "type": "textarea",
+          "autoGrow": true,
+          "rows": 3,
+          "desc": "清空保存即可重置凭据"
+        }
+      ],
+      "author": "@LinVireo",
+      "repo": "https://github.com/LinVireo/ios-pc/blob/main/loon/plugins/checkin/meituan-coupon-checkin.lpx",
+      "icons": [
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8d/a7/7a/8da77abf-ab16-05f2-9968-4664e0376795/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-85-220.png/256x256bb.jpg",
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8d/a7/7a/8da77abf-ab16-05f2-9968-4664e0376795/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-85-220.png/256x256bb.jpg"
+      ],
+      "script": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/meituan-coupon-checkin.js"
+    },
+    {
+      "id": "iospc.pdd-checkin",
+      "name": "拼多多每日打卡签到",
+      "keys": ["pdd_manual_sign_req"],
+      "descs_html": [
+        "百亿补贴打卡请求管理；风控或过期告警时可在此清空并重新开启抓包刷新。"
+      ],
+      "settings": [
+        {
+          "id": "pdd_manual_sign_req",
+          "name": "已捕获打卡请求 JSON",
+          "val": "",
+          "type": "textarea",
+          "autoGrow": true,
+          "rows": 3,
+          "desc": "清空保存即可重置凭据"
+        }
+      ],
+      "author": "@LinVireo",
+      "repo": "https://github.com/LinVireo/ios-pc/blob/main/loon/plugins/checkin/pdd-checkin.lpx",
+      "icons": [
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg",
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg"
+      ],
+      "script": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pdd-checkin.js"
+    },
+    {
+      "id": "iospc.tongcheng-checkin",
+      "name": "同程旅行每日签到",
+      "keys": ["tongcheng_sign_headers"],
+      "descs_html": [
+        "保存同程领福利页请求头，每日按北京时间先查 todaySign 再签到；此处可查看、备份或清空。"
+      ],
+      "settings": [
+        {
+          "id": "tongcheng_sign_headers",
+          "name": "已捕获请求头 JSON",
+          "val": "",
+          "type": "textarea",
+          "autoGrow": true,
+          "rows": 3,
+          "desc": "清空保存即可重置凭据"
+        }
+      ],
+      "author": "@LinVireo",
+      "repo": "https://github.com/LinVireo/ios-pc/blob/main/loon/plugins/checkin/tongcheng-checkin.lpx",
+      "icons": [
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/d0/22/bad022ff-6ee5-d912-3d4f-74069c714936/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg",
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/d0/22/bad022ff-6ee5-d912-3d4f-74069c714936/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg"
+      ],
+      "script": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js"
+    }
+  ]
+}

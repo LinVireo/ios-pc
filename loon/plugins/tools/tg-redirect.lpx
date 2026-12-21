@@ -1,0 +1,46 @@
+#!name = Telegram 第三方客户端外链跳转 (零JS)
+#!desc = 零 JS 纯重写（Rewrite v2）：将 t.me / telegram.me / telegram.dog 外链本地 302 跳转至指定 Telegram 客户端（支持官方/Nagram=tg、Swiftgram=sg、Turrit=turrit、iMe=ime、Nicegram=ng、Lingogram=lingo），完整覆盖频道、公开/私有消息、Topic 线程、邀请链接、手机号、贴纸、Emoji 与分享链接。首次若被 iOS Universal Link 拦截，长按链接选「新标签页打开」即可。
+#!author = 秦城二院彭医生 (synced by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Telegram.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 功能增强
+#!date = 2026-12-21
+
+[Argument]
+scheme = select, "tg", "sg", "turrit", "ime", "ng", "lingo", type=string, tag = Telegram 客户端, desc = tg=官方/Nagram，sg=Swiftgram，turrit=Turrit，ime=iMe，ng=Nicegram，lingo=Lingogram
+
+[Rewrite]
+# 1. 公开用户名、群组、频道（含可选查询参数，避开特殊保留路径与直播/助力 query）
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/(?!(?:\+|c\/)|(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|joinchat|login|m|nft|proxy|setlanguage|share|socks|web|a|k|z|www)(?:[\/?#]|$))([A-Za-z0-9_]{5,32})$/i as public1 then redirect(302, "${scheme}://resolve?domain=${public1.1}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/(?!(?:\+|c\/)|(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|joinchat|login|m|nft|proxy|setlanguage|share|socks|web|a|k|z|www)(?:[\/?#]|$))([A-Za-z0-9_]{5,32})\?(?!(?:boost|direct|videochat|livestream|voicechat|album)(?:[=&?#]|$))(.+)$/i as public2 then redirect(302, "${scheme}://resolve?domain=${public2.1}&${public2.2}")
+
+# 2. 手机号
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/\+([0-9]+)$/i as phone1 then redirect(302, "${scheme}://resolve?phone=${phone1.1}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/\+([0-9]+)\?(.+)$/i as phone2 then redirect(302, "${scheme}://resolve?phone=${phone2.1}&${phone2.2}")
+
+# 3. 群组邀请链接（/+hash 或 /joinchat/hash）
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/\+([A-Za-z0-9_-]*[A-Za-z_-][A-Za-z0-9_-]*)$/i as invite1 then redirect(302, "${scheme}://join?invite=${invite1.1}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/joinchat\/([^\/?#]+)$/i as invite2 then redirect(302, "${scheme}://join?invite=${invite2.1}")
+
+# 4. 公开消息与 Topic 线程（保留 single/thread/comment 等查询参数）
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/(?!(?:\+|c\/)|(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|joinchat|login|m|nft|proxy|setlanguage|share|socks|web|a|k|z|www)(?:[\/?#]|$))([A-Za-z0-9_]{5,32})\/([0-9]+)$/i as msg1 then redirect(302, "${scheme}://resolve?domain=${msg1.1}&post=${msg1.2}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/(?!(?:\+|c\/)|(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|joinchat|login|m|nft|proxy|setlanguage|share|socks|web|a|k|z|www)(?:[\/?#]|$))([A-Za-z0-9_]{5,32})\/([0-9]+)\?(.+)$/i as msg2 then redirect(302, "${scheme}://resolve?domain=${msg2.1}&post=${msg2.2}&${msg2.3}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/(?!(?:\+|c\/)|(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|joinchat|login|m|nft|proxy|setlanguage|share|socks|web|a|k|z|www)(?:[\/?#]|$))([A-Za-z0-9_]{5,32})\/([0-9]+)\/([0-9]+)$/i as thread1 then redirect(302, "${scheme}://resolve?domain=${thread1.1}&thread=${thread1.2}&post=${thread1.3}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/(?!(?:\+|c\/)|(?:addemoji|addlist|addstickers|addstyle|addtheme|auction|auth|bg|boost|call|confirmphone|contact|giftcode|invoice|joinchat|login|m|nft|proxy|setlanguage|share|socks|web|a|k|z|www)(?:[\/?#]|$))([A-Za-z0-9_]{5,32})\/([0-9]+)\/([0-9]+)\?(.+)$/i as thread2 then redirect(302, "${scheme}://resolve?domain=${thread2.1}&thread=${thread2.2}&post=${thread2.3}&${thread2.4}")
+
+# 5. 私有频道消息与 Topic 线程（/c/<channel>/<post> 或 /c/<channel>/<thread>/<post>）
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/c\/([0-9]+)\/([0-9]+)$/i as private1 then redirect(302, "${scheme}://privatepost?channel=${private1.1}&post=${private1.2}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/c\/([0-9]+)\/([0-9]+)\?(.+)$/i as private2 then redirect(302, "${scheme}://privatepost?channel=${private2.1}&post=${private2.2}&${private2.3}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/c\/([0-9]+)\/([0-9]+)\/([0-9]+)$/i as private3 then redirect(302, "${scheme}://privatepost?channel=${private3.1}&post=${private3.3}&thread=${private3.2}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/c\/([0-9]+)\/([0-9]+)\/([0-9]+)\?(.+)$/i as private4 then redirect(302, "${scheme}://privatepost?channel=${private4.1}&post=${private4.3}&thread=${private4.2}&${private4.4}")
+
+# 6. 贴纸包 / Emoji / 分享链接
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/addstickers\/([^\/?#]+)$/i as sticker1 then redirect(302, "${scheme}://addstickers?set=${sticker1.1}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/addemoji\/([^\/?#]+)$/i as emoji1 then redirect(302, "${scheme}://addemoji?set=${emoji1.1}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/(?:share|share\/url|msg\/url)\/?\?url=([^&]+)&text=(.*)$/i as share1 then redirect(302, "${scheme}://msg_url?url=${share1.1}&text=${share1.2}")
+request if ${url} ~= /^https?:\/\/(?:t\.me|telegram\.me|telegram\.dog)\/(?:share|share\/url|msg\/url)\/?\?url=([^&]+)$/i as share2 then redirect(302, "${scheme}://msg_url?url=${share2.1}")
+
+[Mitm]
+hostname = t.me, telegram.me, telegram.dog

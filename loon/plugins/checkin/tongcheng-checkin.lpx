@@ -1,0 +1,21 @@
+#!name = 同程旅行每日签到
+#!desc = 开启抓包开关后打开同程旅行「领福利」页保存请求头，抓完即关；此后每日定时直连先查 todaySign 再按北京时间自动签到。
+#!author = Nono (cross-platform port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/d0/22/bad022ff-6ee5-d912-3d4f-74069c714936/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 签到
+#!date = 2026-12-21
+
+[Argument]
+capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭以节省日常内存；首次打开领福利页捕获或凭据失效时手动开启一次，抓完即关
+cron = input, "35 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认每天 08:35
+notify = switch, true, type=boolean, tag = 成功通知, desc = 开启后每日签到成功也推送通知；关闭则仅失败或异常时告警
+
+[Script]
+request if ${url} ~= /^https:\/\/app\.17u\.cn\/welfarecenter\/index\/signIndex/i then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js") with enable=${capture}, timeout=10, tag="同程旅行捕获签到头"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js", {${notify}}) with timeout=30, tag="同程旅行每日签到"
+
+[Mitm]
+hostname = app.17u.cn

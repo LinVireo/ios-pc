@@ -57,7 +57,7 @@ EXPECTED_LOON_SECTIONS = [
     "[Plugin]", "[MITM]",
 ]
 
-PUBLIC_SCAN_DIRS = ("loon", "qx", "rules", "scripts", ".github")
+PUBLIC_SCAN_DIRS = ("loon", "qx", "rules", "scripts", "boxjs", ".github")
 PUBLIC_SCAN_FILES = ("README.md",)
 
 PRIVACY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [

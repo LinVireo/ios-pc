@@ -1,0 +1,99 @@
+name: Mobile Checkin Forge (手机免电脑一键生成签到插件)
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "英文短名（小写字母/数字/连字符，例如 bilibili-comic）"
+        required: true
+        type: string
+      title:
+        description: "中文插件名称（例如 哔哩哔哩漫画）"
+        required: true
+        type: string
+      url:
+        description: "目标签到接口完整 URL（从 Loon 请求记录复制）"
+        required: true
+        type: string
+      method:
+        description: "请求方法"
+        required: true
+        default: "POST"
+        type: choice
+        options:
+          - POST
+          - GET
+      cron:
+        description: "5 位定时 Cron（默认每天 08:30）"
+        required: false
+        default: "30 8 * * *"
+        type: string
+      body_match_key:
+        description: "可选：抓包 JSON 体精确过滤字段名（如 product）"
+        required: false
+        default: ""
+        type: string
+      body_match_val:
+        description: "可选：抓包 JSON 体精确过滤字段值（如 welfare_create）"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate cross-platform checkin bundle (.js + .lpx + .snippet)
+        env:
+          INPUT_SLUG: ${{ inputs.slug }}
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_URL: ${{ inputs.url }}
+          INPUT_METHOD: ${{ inputs.method }}
+          INPUT_CRON: ${{ inputs.cron }}
+          INPUT_MATCH_KEY: ${{ inputs.body_match_key }}
+          INPUT_MATCH_VAL: ${{ inputs.body_match_val }}
+        run: |
+          python3 .github/scripts/forge_public.py \
+            --slug "$INPUT_SLUG" \
+            --title "$INPUT_TITLE" \
+            --url "$INPUT_URL" \
+            --method "$INPUT_METHOD" \
+            --cron "$INPUT_CRON" \
+            --body-match-key "$INPUT_MATCH_KEY" \
+            --body-match-val "$INPUT_MATCH_VAL"
+
+      - name: Validate public CI guardrails
+        run: python3 .github/scripts/public_ci.py check
+
+      - name: Create Pull Request (one-tap merge on GitHub Mobile)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_SLUG: ${{ inputs.slug }}
+          INPUT_TITLE: ${{ inputs.title }}
+        run: |
+          BRANCH="feat/checkin-${INPUT_SLUG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add "scripts/checkin/${INPUT_SLUG}-checkin.js" \
+                  "loon/plugins/checkin/${INPUT_SLUG}-checkin.lpx" \
+                  "qx/rewrites/checkin/${INPUT_SLUG}-checkin.snippet"
+          git commit -m "feat(checkin): add ${INPUT_TITLE} (${INPUT_SLUG}) via Mobile Forge"
+          git push -f origin "$BRANCH"
+          gh pr create \
+            --title "feat(checkin): 新增 ${INPUT_TITLE} 每日签到 (${INPUT_SLUG})" \
+            --body "由手机端 GitHub Actions **Mobile Checkin Forge** 自动生成并通过 \`public_ci.py check\` 门禁。\n\n合并后约 30 秒自动同步至 GitHub Pages 装机商店，手机点「导入 Loon」即可开用。" \
+            --base main \
+            --head "$BRANCH" || echo "PR already exists for $BRANCH"

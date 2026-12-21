@@ -6,8 +6,10 @@
 
 | 资源 | 说明 | 入口 |
 | --- | --- | --- |
-| [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **55 项**默认关闭插件（32 项上游精选 + 下表全部 12 项去广告与 11 项工具） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
-| [QX 基线配置](qx/baseline.conf) | Quantumult X 1.9.1+ 低内存高稳基线（与 Loon 同源同步六大核心规则、IPv6 兜底、双 IP-DoH、**16 项**默认关闭本仓重写与 4 项交互诊断注释位） | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/baseline.conf) |
+| [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **56 项**默认关闭插件（32 项上游精选 + 下表全部 12 项去广告与 12 项工具） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
+| [QX 基线配置](qx/baseline.conf) | Quantumult X 1.9.1+ 低内存高稳基线（与 Loon 同源同步六大核心规则、IPv6 兜底、双 IP-DoH、**17 项**默认关闭本仓重写与 4 项交互诊断注释位） | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/baseline.conf) |
+| 随身装机商店 (GitHub Pages) | 24 小时免电脑手机一键搜索/看源码/点装全部插件（需在仓库 Settings → Pages 开启 GitHub Actions 源） | [打开装机站](https://linvireo.github.io/ios-pc/) |
+| [BoxJs 凭据订阅](boxjs/ios-pc.boxjs.json) | 手机端直接查看、备份或一键清空 6 套抓包重放签到的已存请求，免电脑重置凭据 | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/boxjs/ios-pc.boxjs.json) |
 
 - **Loon 用法**：导入主配置后，在 App「插件」页按需开启对应开关即可，**无需重复点下方去广告与工具的单独导入**；关闭状态的插件不会加载规则，也不会触发 MitM 解密。下方「定时签到」未挂入主配置，按需单装。
 - **版本与 MitM**：Loon 插件统一使用 3.5.1 (983)+ 新版 Rewrite / Script 语法。除标注「免 MITM」的项目外，其余均需开启 MitM 并信任本地 CA 证书（Loon 建议同时开启 `MitM over HTTP/2`）。
@@ -36,7 +38,7 @@
 
 ---
 
-## 网络诊断与工具（11）
+## 网络诊断与工具（12）
 
 > 以下插件均已预置在 `loon/loon.conf`（默认关闭）。
 
@@ -49,17 +51,18 @@
 | [节点速度测试](loon/plugins/tools/loon-speedtest.lpx) | 指定节点上传/下载速度测试，支持单路、并发与对比（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Floon-speedtest.lpx) |
 | [Siri 大模型 (SiriLLM)](loon/plugins/tools/siri-llm.lpx) | 接管国行 Apple Intelligence（千问扩展）并路由至自定义 OpenAI/Anthropic 兼容端点 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fsiri-llm.lpx) · [QX](qx/rewrites/tools/siri-llm.snippet) |
 | [Safari 谷歌搜索重定向](loon/plugins/tools/google-rewrite.lpx) | 将 `google.cn` / `g.cn` 重定向至 `www.google.com` 并保留路径参数（纯重写，零 JS） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fgoogle-rewrite.lpx) · [QX](qx/rewrites/tools/google-rewrite.snippet) |
+| [Telegram 第三方客户端跳转](loon/plugins/tools/tg-redirect.lpx) | 将 `t.me`/`telegram.me`/`telegram.dog` 外链本地 302 跳转至指定 Telegram 客户端（Loon 支持下拉选 `tg`/`sg`/`turrit`/`ime`/`ng`/`lingo`；纯重写，零 JS） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Ftg-redirect.lpx) · [QX](qx/rewrites/tools/tg-redirect.snippet) |
 | [分享链接隐私去追踪](loon/plugins/tools/url-tracking-clean.lpx) | 本地 302 剥离 B站/YouTube/X/知乎/小红书/淘宝天猫/网易云分享链接中的 `spm`/`vd_source`/`si`/`utm_*`/`userid` 等追踪指纹，保留业务参数与小红书 `xsec_token`（纯重写，零 JS） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Furl-tracking-clean.lpx) · [QX](qx/rewrites/tools/url-tracking-clean.snippet) |
-| [随身本地控制面](loon/plugins/tools/loon-panel.lpx) | 本地拦截 `http://loon.panel/` 提供大按钮网页控制台、`/menu.json` 动态快捷指令菜单与 `/api/mode/{filter\|direct\|proxy}` 后台静默切模式（免 MITM、零外网流量） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Floon-panel.lpx) · [QX](qx/rewrites/tools/loon-panel.snippet) |
+| [随身本地控制面](loon/plugins/tools/loon-panel.lpx) | 全能随身网管台：本地拦截 `http://loon.panel/` 提供大按钮控制台（后台静默切模式、网页内一键三合一预检、网络时光机最近 10 次切网基线）、`/menu.json` 动态快捷指令菜单及长按节点三合一预检（免 MITM、零密钥） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Floon-panel.lpx) · [QX](qx/rewrites/tools/loon-panel.snippet) |
 | [智能网络环境联动](loon/plugins/tools/network-auto-switch.lpx) | 按 Wi-Fi SSID / 蜂窝自动切换运行模式与策略组，支持切网节点探活与 Failover（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fnetwork-auto-switch.lpx) |
 | [DNS 全景体检 (DNS Doctor)](loon/plugins/tools/dns-doctor.lpx) | 调用 Loon 原生 `$dns.query` 与本地 GeoIP/ASN 库并发对比 Default/System/DoH/DoH3/DoQ 延迟与污染（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fdns-doctor.lpx) |
 
 ---
 
-## 定时签到（20）
+## 定时签到（26）
 
 <details>
-<summary>展开全部 20 项（未内置于主配置，按需单装）</summary>
+<summary>展开全部 26 项（未内置于主配置，按需单装）</summary>
 
 <br>
 
@@ -74,14 +77,20 @@
 | [莱充](loon/plugins/checkin/laichong-checkin.lpx) | 定时签到、视频与分享任务 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Flaichong-checkin.lpx) · [QX](qx/rewrites/checkin/laichong-checkin.snippet) |
 | [林夕公益站 (k40)](loon/plugins/checkin/linxi-checkin.lpx) | 双号错峰定时签到、灵台免费砍树分解、近3天智能接桥补签与免费抽奖券消耗（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Flinxi-checkin.lpx) · [QX](qx/rewrites/checkin/linxi-checkin.snippet) |
 | [老百姓大药房](loon/plugins/checkin/lkxdyf-checkin.lpx) | 小程序定时签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Flkxdyf-checkin.lpx) · [QX](qx/rewrites/checkin/lkxdyf-checkin.snippet) |
+| [美团外卖每日领券](loon/plugins/checkin/meituan-coupon-checkin.lpx) | 抓包保存会员领券请求后每日定时直连自动领券 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fmeituan-coupon-checkin.lpx) · [QX](qx/rewrites/checkin/meituan-coupon-checkin.snippet) |
 | [一点万象](loon/plugins/checkin/mixc-checkin.lpx) | 定时自动签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fmixc-checkin.lpx) · [QX](qx/rewrites/checkin/mixc-checkin.snippet) |
 | [蔚来](loon/plugins/checkin/nio-checkin.lpx) | 定时签到与惊喜商城浏览任务 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fnio-checkin.lpx) · [QX](qx/rewrites/checkin/nio-checkin.snippet) |
 | [NodeSeek](loon/plugins/checkin/nodeseek-checkin.lpx) | 论坛定时签到，支持随机/保底模式 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fnodeseek-checkin.lpx) · [QX](qx/rewrites/checkin/nodeseek-checkin.snippet) |
+| [拼多多打卡签到](loon/plugins/checkin/pdd-checkin.lpx) | 抓包保存百亿补贴打卡请求后每日定时直连自动打卡 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fpdd-checkin.lpx) · [QX](qx/rewrites/checkin/pdd-checkin.snippet) |
 | [PingMe](loon/plugins/checkin/pingme-checkin.lpx) | 定时签到与视频奖励 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fpingme-checkin.lpx) · [QX](qx/rewrites/checkin/pingme-checkin.snippet) |
 | [轻享AI (gogogo)](loon/plugins/checkin/qingxiang-checkin.lpx) | 多号覆盖全天 8 个锦鲤窗口（auto 自动均摊）、21/23 点双兜底无视失败熔断、智能余额防断签补签（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fqingxiang-checkin.lpx) · [QX](qx/rewrites/checkin/qingxiang-checkin.snippet) |
 | [QQ 音乐](loon/plugins/checkin/qqmusic-checkin.lpx) | 绿钻成长值定时签到与凭据刷新 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fqqmusic-checkin.lpx) · [QX](qx/rewrites/checkin/qqmusic-checkin.snippet) |
+| [夸克网盘签到](loon/plugins/checkin/quark-drive-checkin.lpx) | 抓包保存签到请求后每日定时直连签到领空间 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fquark-drive-checkin.lpx) · [QX](qx/rewrites/checkin/quark-drive-checkin.snippet) |
+| [夸克扫描王签到](loon/plugins/checkin/quark-scan-checkin.lpx) | 精确捕获 `welfare_create` 签到请求后每日定时直连签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fquark-scan-checkin.lpx) · [QX](qx/rewrites/checkin/quark-scan-checkin.snippet) |
 | [随乐游](loon/plugins/checkin/sly-checkin.lpx) | 公众号定时签到领取时长 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fsly-checkin.lpx) · [QX](qx/rewrites/checkin/sly-checkin.snippet) |
+| [淘宝淘金币签到](loon/plugins/checkin/taobao-coin-checkin.lpx) | 抓包保存淘金币签到请求后每日定时直连签到（支持签名过期提示） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Ftaobao-coin-checkin.lpx) · [QX](qx/rewrites/checkin/taobao-coin-checkin.snippet) |
 | [企迈系奶茶合集](loon/plugins/checkin/tea-milk-checkin.lpx) | 霸王茶姬、沪上阿姨、益禾堂、丘大叔、老娘舅等小程序定时签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Ftea-milk-checkin.lpx) · [QX](qx/rewrites/checkin/tea-milk-checkin.snippet) |
+| [同程旅行签到](loon/plugins/checkin/tongcheng-checkin.lpx) | 抓包保存领福利页请求头，每日直连先查 `todaySign` 再按北京时间自动签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Ftongcheng-checkin.lpx) · [QX](qx/rewrites/checkin/tongcheng-checkin.snippet) |
 | [WeTalk](loon/plugins/checkin/wetalk-checkin.lpx) | 定时签到与视频奖励 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fwetalk-checkin.lpx) · [QX](qx/rewrites/checkin/wetalk-checkin.snippet) |
 | [歪麦霸王餐](loon/plugins/checkin/wmbwc-checkin.lpx) | 定时签到与视频任务 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fwmbwc-checkin.lpx) · [QX](qx/rewrites/checkin/wmbwc-checkin.snippet) |
 | [皖小能与芜湖充换电](loon/plugins/checkin/wxnwhchd-checkin.lpx) | 双小程序定时签到 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Fcheckin%2Fwxnwhchd-checkin.lpx) · [QX](qx/rewrites/checkin/wxnwhchd-checkin.snippet) |
