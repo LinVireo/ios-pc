@@ -1,0 +1,15 @@
+# Generated from shared/rules/forum-direct.txt — DO NOT EDIT DIRECTLY
+# 论坛直连列表（纯类型与值，不含策略名）
+# 由 tools/sync_rules.py 编译生成 loon/rules/forum-direct.list 与 qx/rules/forum-direct.list
+# 收录经大陆宽带直连实测秒开（120–560ms）的国内技术/社区论坛，避免误绕代理触发异地风控或 403
+
+# --- 国内技术 / 硬件 / 路由器 / 综合论坛 ---
+host-suffix, 52pojie.cn, direct
+host-suffix, chiphell.com, direct
+host-suffix, right.com.cn, direct
+host-suffix, nga.cn, direct
+host-suffix, ngabbs.com, direct
+host-suffix, nga.178.com, direct
+host-suffix, koolcenter.com, direct
+host-suffix, koolshare.cn, direct
+host-suffix, stage1st.com, direct

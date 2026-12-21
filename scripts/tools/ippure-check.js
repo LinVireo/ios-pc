@@ -285,7 +285,12 @@ async function fallbackTraceIp(policy) {
 
 async function run() {
   const g = globalThis;
-  const policy = g.$environment?.params || (typeof g.$argument === "string" ? g.$argument : "") || "";
+  const rawParam = g.$environment?.params;
+  const policy = (
+    typeof rawParam === "string"
+      ? rawParam
+      : (rawParam && typeof rawParam === "object" ? (rawParam.node || rawParam.policy || rawParam.nodeInfo?.name || "") : "")
+  ) || (typeof g.$argument === "string" ? g.$argument : "") || "";
   const req = { url: "https://my.ippure.com/v1/info", method: "GET", timeout: 8000 };
   if (env.isQX && policy) req.opts = { policy };
   if (env.isLoon && policy) req.node = policy;
