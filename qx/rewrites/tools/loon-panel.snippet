@@ -1,0 +1,7 @@
+#!name = 随身本地控制面 (http://loon.panel)
+#!desc = 免 MITM、零外网流量：在手机本地拦截 http://loon.panel/ 提供网页控制台与 /menu.json 动态快捷指令菜单；若需在 QX 中通过 /api/mode/{filter|direct|proxy} 实现 100% 后台静默切模式，请将该脚本额外挂载至 [http_backend]（path=^/(?:api/|menu\.json|$)）并通过 http://127.0.0.1:9999/ 访问（自定义入口可写 $prefs 键 loon_panel_custom_links）
+#!author = LinVireo
+
+^http:\/\/loon\.panel(?:\/.*)?$ url script-echo-response https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js
+
+hostname = loon.panel

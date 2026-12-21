@@ -471,10 +471,14 @@ function loadConfig({ envObj, cli, nodeRt }) {
   const force = cli.force || parseBool(envObj.get("QINGXIANG_FORCE"), false);
 
   let accounts = [];
+  let accountsFromArgRaw = "";
 
   // 1) Loon 插件 [Argument] accounts
   const argAcc = envObj.arg("accounts", "");
-  if (argAcc) accounts = parseAccountsString(argAcc);
+  if (argAcc) {
+    accounts = parseAccountsString(argAcc);
+    if (accounts.length) accountsFromArgRaw = String(argAcc).trim();
+  }
 
   // 2) Node 配置文件（--config / QINGXIANG_CONFIG / local/qingxiang_accounts.json）
   if (!accounts.length && nodeRt) {
@@ -501,6 +505,17 @@ function loadConfig({ envObj, cli, nodeRt }) {
     if (raw) accounts = parseAccountsString(raw);
   }
 
+  // 3.5) 持久化备份兜底（防止重导 Loon .conf 清空插件 [Argument] 表单导致账号丢失）
+  if (!accounts.length && !nodeRt) {
+    const bak = String(envObj.get("qx_ai_accounts_bak") || "").trim();
+    if (bak) {
+      accounts = parseAccountsString(bak);
+      if (accounts.length) {
+        console.log(`[Qingxiang] 插件 accounts 参数为空，已自动从本地持久化备份恢复 ${accounts.length} 个账号`);
+      }
+    }
+  }
+
   // 4) 分项 KV / 环境变量兜底（支持 1~100 个账号）
   if (!accounts.length) {
     for (let i = 1; i <= 100; i += 1) {
@@ -523,6 +538,7 @@ function loadConfig({ envObj, cli, nodeRt }) {
 
   return {
     accounts,
+    accountsFromArgRaw,
     perRun,
     perRunMode,
     silent: Boolean(cli.noNotify),
@@ -558,6 +574,7 @@ function keyHash(str) {
 
 const STATE_KEYS = {
   schema: () => "qx_ai_schema_v",
+  accountsBackup: () => "qx_ai_accounts_bak",
   token: (email) => `qx_ai_tok_${keyHash(email)}`,
   checkinDate: (email) => `qx_ai_day_${keyHash(email)}`,
   dailyFail: (email) => `qx_ai_fail_${keyHash(email)}`,
@@ -661,9 +678,21 @@ function createStore({ envObj, nodeRt, persist = true }) {
 
   const ensureSchema = () => {
     if (!persist) return;
-    if (String(rawGet(STATE_KEYS.schema()) || "") !== String(STATE_SCHEMA_VERSION)) {
-      rawSet(STATE_KEYS.schema(), String(STATE_SCHEMA_VERSION));
+    const target = String(STATE_SCHEMA_VERSION);
+    if (String(rawGet(STATE_KEYS.schema()) || "") !== target) {
+      const ok = rawSet(STATE_KEYS.schema(), target);
+      if (!nodeRt && (!ok || String(rawGet(STATE_KEYS.schema()) || "") !== target)) {
+        console.log("[Qingxiang] 警告：本地持久化存储写入失败或不可读，请检查 Loon 3.5.4+ 插件权限「持久化存储」是否已开启");
+      }
     }
+  };
+
+  const setAccountsBackup = (raw) => {
+    if (!persist || nodeRt || !raw) return true;
+    const text = String(raw).trim();
+    if (!text) return true;
+    if (String(rawGet(STATE_KEYS.accountsBackup()) || "") === text) return true;
+    return rawSet(STATE_KEYS.accountsBackup(), text);
   };
 
   const getToken = (email) => {
@@ -761,6 +790,7 @@ function createStore({ envObj, nodeRt, persist = true }) {
   return {
     persist,
     ensureSchema,
+    setAccountsBackup,
     getToken,
     setToken,
     clearToken,
@@ -853,7 +883,19 @@ function parseServerDateMs(headers) {
   return Number.isFinite(ms) ? ms : null;
 }
 
-function createApi({ httpFn, store, nowMs = () => Date.now(), baseUrl = BASE }) {
+function isRetryableRequest(method, path) {
+  const m = String(method || "GET").toUpperCase();
+  if (m === "GET" || m === "HEAD") return true;
+  // 扣款类接口（/check-in/makeup）严禁超时自动重试防重复扣费；登录/续期/幂等每日签到允许瞬时网络重试 1 次
+  const p = String(path || "");
+  return p === "/auth/login" || p === "/auth/refresh" || p === "/check-in";
+}
+
+function createApi({ httpFn, store, nowMs = () => Date.now(), baseUrl = BASE, sleepFn, retryDelayMs = 2000 }) {
+  const wait = typeof sleepFn === "function"
+    ? sleepFn
+    : ((ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve()));
+
   const request = async (path, { method = "GET", token = "", body, timeout = 15000 } = {}) => {
     const url = path.startsWith("http") ? path : `${baseUrl}${path}`;
     const headers = {
@@ -864,15 +906,24 @@ function createApi({ httpFn, store, nowMs = () => Date.now(), baseUrl = BASE }) 
     if (token) headers.Authorization = `Bearer ${token}`;
     const req = { url, method, headers, timeout };
     if (body !== undefined) req.body = body;
+    const maxAttempts = isRetryableRequest(method, path) ? 2 : 1;
     let resp;
-    try {
-      resp = await httpFn(req);
-    } catch (e) {
-      const transient = isTransientNetworkError(e);
-      throw makeClassifiedError(`${method} ${path} 请求异常: ${describeError(e)}`, {
-        category: transient ? "network" : "runtime",
-        transient,
-      });
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        resp = await httpFn(req);
+        break;
+      } catch (e) {
+        const transient = isTransientNetworkError(e);
+        if (transient && attempt < maxAttempts) {
+          console.log(`[Qingxiang] ${method} ${path} 瞬时网络异常(${describeError(e)})，${retryDelayMs}ms 后自动重试(${attempt}/${maxAttempts - 1})`);
+          await wait(retryDelayMs);
+          continue;
+        }
+        throw makeClassifiedError(`${method} ${path} 请求异常: ${describeError(e)}`, {
+          category: transient ? "network" : "runtime",
+          transient,
+        });
+      }
     }
     let data = null;
     try { data = JSON.parse(resp.body || "{}"); } catch { data = null; }
@@ -1559,7 +1610,10 @@ async function run(deps = {}) {
     notifyFn = deps.notifyFn || createNotifier({ envObj, nodeRt, silent: Boolean(cfg.silent) });
     const store = deps.store || createStore({ envObj, nodeRt, persist: !cfg.dryRun });
     store.ensureSchema();
-    const api = deps.api || createApi({ httpFn: envObj.http, store, nowMs });
+    if (cfg.accountsFromArgRaw && typeof store.setAccountsBackup === "function") {
+      store.setAccountsBackup(cfg.accountsFromArgRaw);
+    }
+    const api = deps.api || createApi({ httpFn: envObj.http, store, nowMs, sleepFn });
     const bj = beijingFromMs(nowMs());
 
     if (!cfg.accounts.length) {

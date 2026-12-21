@@ -1,0 +1,22 @@
+#!name = 随身本地控制面 (http://loon.panel)
+#!desc = 免 MITM、零外网流量：在手机本地拦截 http://loon.panel/ 提供大按钮网页控制台（Safari 可添加到主屏幕）、/menu.json 动态快捷指令菜单，以及 /api/mode/{filter|direct|proxy} 后台静默切换运行模式接口（不弹 Loon 前台，配合 iOS 18 快捷指令与控制中心零打断切换）。
+#!author = LinVireo
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Control_Center.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 工具
+#!date = 2026-12-20
+
+[Argument]
+CustomLinks = input, "", type=string, tag = 自定义快捷入口, desc = 可选，格式「名称|URL」多条用分号隔开（如 青龙|http://100.x.y.z:5700; 笔记|https://notion.so），仅存本机不入公开仓
+
+[Host]
+# RFC 5737 TEST-NET 静态解析：绕过上游 DNS 查询且不在 skip-proxy 范围，请求由下方 Script 直接在发往外网前内存返回
+loon.panel = 192.0.2.1
+
+[Script]
+request if ${url} ~= /^http:\/\/loon\.panel(?:\/.*)?$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js", {${CustomLinks}}) with timeout=5, tag="本地控制面"
+
+[Mitm]
+hostname = loon.panel

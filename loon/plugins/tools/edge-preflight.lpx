@@ -1,0 +1,19 @@
+#!name = 随身网络与网关三合一预检 (Edge Preflight)
+#!desc = 免 MITM、零密钥、单次 3.5s 截止：一键并发体检「代理出口纯净度 + 公网基线延迟 + 内网/Tailscale 可达性 + 自有 AI 网关健康度」，支持节点/策略组长按触发与单插件手动运行；所有私有地址仅保存在本机插件参数，不入公开仓。
+#!author = LinVireo
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 节点检测
+#!date = 2026-12-20
+
+[Argument]
+TimeoutMs = input, 3500, type=number, tag = 单项超时 (ms), desc = 毫秒，范围 1500~8000，默认 3500；单项超时不拖累整体
+DirectURL = input, "https://cp.cloudflare.com/generate_204", type=string, tag = 公网基线探活 URL, desc = 轻量 204 地址，用于对照公网基础延迟
+IntranetURL = input, "", type=string, tag = 内网 / Tailscale 探活地址, desc = 可选，支持逗号分隔最多 2 个 URL（如 Tailscale 内网管理页或自建服务；留空跳过，按真实分流规则直连）
+GatewayURLs = input, "", type=string, tag = 自有 AI 网关健康探活地址, desc = 可选，支持逗号分隔最多 3 个 URL（如 https://your-gateway/v1/models；匿名 GET，2xx/401/403 均视为在线）
+MaskIP = switch, false, tag = 脱敏显示出口 IP, desc = 开启后隐藏出口 IP 末段，方便截图分享
+
+[Script]
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/edge-preflight.js", {${TimeoutMs}, ${DirectURL}, ${IntranetURL}, ${GatewayURLs}, ${MaskIP}}) with timeout=15, img_url="checklist.checked.system", tag="三合一网络预检"
