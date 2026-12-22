@@ -475,7 +475,7 @@ PAGES_HTML = r"""<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="iOS">
@@ -751,7 +751,7 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
 .backdrop.open{display:flex;animation:fadeIn .18s ease}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .sheet{
-  width:100%;max-width:680px;max-height:90vh;overflow-y:auto;
+  width:100%;max-width:680px;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
   background:var(--surface);border-radius:22px 22px 0 0;
   padding:10px 22px max(26px,env(safe-area-inset-bottom));
   box-shadow:var(--shadow-sheet);
@@ -790,18 +790,24 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
   max-height:280px;overflow:auto;font-size:11.5px;line-height:1.58;color:var(--ink);
 }
 
-/* Studio Form Controls */
+/* Studio Form Controls (16px hard floor prevents iOS Safari / PWA auto-zoom) */
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:5px}
 .field input,.field textarea,.field select{
   width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--sep);
-  background:var(--code-bg);color:var(--ink);font-size:14px;outline:none;font-family:inherit;
+  background:var(--code-bg);color:var(--ink);font-size:16px;outline:none;font-family:inherit;
+  touch-action:manipulation;
   transition:border-color .15s,box-shadow .15s;
 }
-.field textarea{min-height:92px;resize:vertical;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px}
+.field textarea{min-height:92px;resize:vertical;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:16px;line-height:1.45}
+.field input[type="file"]{padding:9px 10px;font-size:16px}
 .field input:focus,.field textarea:focus,.field select:focus{
   border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-tint);background:var(--surface);
 }
+.audit-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:var(--surface);border:.5px solid var(--sep);margin-bottom:6px}
+.audit-item.off{opacity:.55}
+.audit-chk{flex-shrink:0;height:28px;padding:0 10px;border-radius:999px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:var(--surface-2);color:var(--ink-2)}
+.audit-chk.on{background:rgba(215,0,21,.12);color:#D70015}
 .field-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
 .radar-row{
@@ -1683,6 +1689,7 @@ function renderMitmRadar(){
 }
 
 let LAST_AUDIT_OWN_IDS = [];
+let LAST_AUDIT_STATE = { raw: '', items: [], disableIdx: new Set() };
 function loadConfFile(input){
   const file = input && input.files && input.files[0];
   if (!file) return;
@@ -1694,14 +1701,20 @@ function loadConfFile(input){
   reader.readAsText(file, 'utf-8');
 }
 
+function toggleAuditDisable(lineIdx){
+  if (LAST_AUDIT_STATE.disableIdx.has(lineIdx)) LAST_AUDIT_STATE.disableIdx.delete(lineIdx);
+  else LAST_AUDIT_STATE.disableIdx.add(lineIdx);
+  renderAuditResult();
+}
+
 function runConfAudit(){
   const raw = (document.getElementById('confRaw').value || '').trim();
   if (!raw) { toast('请先选择 .conf 文件或粘贴配置内容'); return; }
   const lines = raw.split(/\r?\n/);
   let sec = '';
   const items = [];
-  for (const l of lines) {
-    const s = l.trim();
+  for (let i = 0; i < lines.length; i++) {
+    const s = lines[i].trim();
     if (!s || s.startsWith('#') || s.startsWith(';')) continue;
     if (s.startsWith('[') && s.endsWith(']')) { sec = s.slice(1, -1).trim().toLowerCase(); continue; }
     if (sec === 'plugin' || sec === 'rewrite_remote' || (!sec && /^https?:\/\//i.test(s))) {
@@ -1713,37 +1726,49 @@ function runConfAudit(){
       const tagM = s.match(/\btag\s*=\s*([^,]+)/i);
       const tag = tagM ? tagM[1].trim() : (url.split('/').pop() || url);
       const ownM = url.match(/LinVireo\/ios-pc\/(?:refs\/heads\/)?main\/(?:loon\/plugins|qx\/rewrites)\/([^\s,]+?)\.(?:lpx|snippet)/i);
-      items.push({ url, tag, enabled, ownId: ownM ? ownM[1] : '' });
+      const suggestOff = enabled && (
+        /ippure-check|edge-preflight|Node_detection_tool|NodeLinkCheck/i.test(url + ' ' + tag)
+        || /Script-Hub|BoxJs/i.test(url + ' ' + tag)
+      );
+      items.push({ lineIdx: i, sec: sec || 'plugin', url, tag, enabled, ownId: ownM ? ownM[1] : '', suggestOff });
     }
   }
+  const disableIdx = new Set(items.filter(x => x.suggestOff).map(x => x.lineIdx));
+  LAST_AUDIT_STATE = { raw, items, disableIdx };
+  renderAuditResult();
+  const enCnt = items.filter(x => x.enabled).length;
+  toast(`离线体检完成：检出 ${enCnt} 项已启用（已预勾 ${disableIdx.size} 项建议关闭）`);
+}
+
+function renderAuditResult(){
+  const { items, disableIdx } = LAST_AUDIT_STATE;
   const enabledItems = items.filter(x => x.enabled);
-  const ownEnabled = enabledItems.filter(x => x.ownId && ACTIVE_BY_ID.has(x.ownId));
-  const extEnabled = enabledItems.filter(x => !x.ownId);
+  const keptEnabled = enabledItems.filter(x => !disableIdx.has(x.lineIdx));
+  const ownEnabled = keptEnabled.filter(x => x.ownId && ACTIVE_BY_ID.has(x.ownId));
+  const extEnabled = keptEnabled.filter(x => !x.ownId);
   LAST_AUDIT_OWN_IDS = [...new Set(ownEnabled.map(x => x.ownId))];
   const syncBtn = document.getElementById('confSyncBtn');
   if (syncBtn) syncBtn.disabled = LAST_AUDIT_OWN_IDS.length === 0;
 
-  // 检测高价值瘦身/互斥/重复提示
   const hints = [];
   const hasEnabled = rx => enabledItems.some(x => rx.test(x.url) || rx.test(x.tag));
   if (hasEnabled(/ippure-check|edge-preflight|Node_detection_tool|NodeLinkCheck/i)) {
-    hints.push({ lv: 'warn', title: '检测到可合并的旧检测工具', desc: 'ippure-check / edge-preflight / Node_detection_tool / NodeLinkCheck 可统一收口为 1 个 loon-panel.lpx，立省常驻槽位。' });
+    hints.push({ lv: 'warn', title: '可合并的旧检测工具（已自动预勾停用）', desc: 'ippure-check / edge-preflight / Node_detection_tool / NodeLinkCheck 已可由 1 个 loon-panel.lpx 替代。' });
   }
   const heavyTools = ['BoxJs', 'Script-Hub', 'Sub-Store'].filter(k => hasEnabled(new RegExp(k, 'i')));
   if (heavyTools.length >= 2) {
-    hints.push({ lv: 'warn', title: `重型工具箱同开 (${heavyTools.join(' + ')})`, desc: 'BoxJs / Script-Hub / Sub-Store 完整版较吃 NE 内存，建议平时仅按需开启。' });
+    hints.push({ lv: 'warn', title: `重型工具箱同开 (${heavyTools.join(' + ')})`, desc: '已预勾建议平时关闭的 BoxJs / Script-Hub，需要改参数时再临时打开。' });
   }
   if (hasEnabled(/YouTube_remove_ads/i) && hasEnabled(/DualSubs\.YouTube/i)) {
-    hints.push({ lv: 'bad', title: 'YouTube 去广告与 DualSubs.YouTube 冲突', desc: '两者同抢 /youtubei/v1/player 响应体，请二选一关闭。' });
+    hints.push({ lv: 'bad', title: 'YouTube 去广告与 DualSubs.YouTube 冲突', desc: '两者同抢 /youtubei/v1/player 响应体，请在下方勾选关闭其一。' });
   }
   if (hasEnabled(/Loon\.plugin/i) && hasEnabled(/Loon-parser\.plugin/i)) {
-    hints.push({ lv: 'warn', title: 'Sub-Store 完整版与轻量解析器重复开启', desc: '两者二选一即可。' });
+    hints.push({ lv: 'warn', title: 'Sub-Store 完整版与轻量解析器重复开启', desc: '请在下方勾选关闭其一。' });
   }
-  if (enabledItems.length >= 55) {
-    hints.push({ lv: 'warn', title: `已启用插件偏多 (${enabledItems.length} 项)`, desc: 'iOS NetworkExtension 有 ~50MB 内存红线，建议停用低频外部 App 去广告插件以降低切网断连概率。' });
+  if (keptEnabled.length >= 55) {
+    hints.push({ lv: 'warn', title: `瘦身后仍启用 ${keptEnabled.length} 项（偏多）`, desc: '建议在下方顺手把低频外部 App 插件点成「拟停用」，压低 NE 内存防断连。' });
   }
 
-  // 本仓已启用项统计与正向 MITM 同域
   const ownObjs = LAST_AUDIT_OWN_IDS.map(id => ACTIVE_BY_ID.get(id)).filter(Boolean);
   const hotCnt = ownObjs.filter(p => p.hasHotReq).length;
   const mitmMap = new Map();
@@ -1760,23 +1785,74 @@ function runConfAudit(){
 
   let html = `
     <div class="box">
-      <div class="box-head"><span>离线体检摘要</span><span class="mono">${enabledItems.length} 启用 / ${items.length} 总计</span></div>
-      <div class="radar-sub" style="margin-top:0">本仓现役 ${ownObjs.length} 项（含 ${hotCnt} 项常驻请求）· 外部社区 ${extEnabled.length} 项 · 本仓正向 MITM ${mitmMap.size} 域</div>
+      <div class="box-head"><span>离线体检摘要</span><span class="mono">${enabledItems.length} 启用 → 拟留 ${keptEnabled.length}</span></div>
+      <div class="radar-sub" style="margin-top:0">本仓保留 ${ownObjs.length} 项（${hotCnt} 常驻请求）· 外部保留 ${extEnabled.length} 项 · 已选停用 <b>${disableIdx.size}</b> 项</div>
+    </div>
+    <div class="btn-grid">
+      <button class="btn primary" onclick="copyAuditActionList()">复制待关清单 (${disableIdx.size})</button>
+      <button class="btn" onclick="downloadSlimConf()">下载瘦身版 .conf</button>
     </div>`;
+
   if (hints.length) {
-    html += `<div class="box"><div class="box-head"><span>瘦身与冲突建议 (${hints.length})</span></div>` +
+    html += `<div class="box"><div class="box-head"><span>诊断建议 (${hints.length})</span></div>` +
       hints.map(h => `<div class="radar-row"><div><div class="radar-host">${esc(h.title)}</div><div class="radar-sub">${esc(h.desc)}</div></div><span class="badge-n">${h.lv === 'bad' ? '冲突' : '建议'}</span></div>`).join('') +
       `</div>`;
-  } else {
-    html += `<div class="box"><div class="box-head"><span>瘦身与冲突建议</span><span class="badge-ok">CLEAN</span></div><div class="radar-sub" style="margin-top:0">未发现常见互斥或重复检测工具冲突。</div></div>`;
   }
   if (overlaps.length) {
-    html += `<div class="box"><div class="box-head"><span>本仓已启用插件 MITM 同域 (${overlaps.length})</span></div>` +
+    html += `<div class="box"><div class="box-head"><span>本仓保留项 MITM 同域 (${overlaps.length})</span></div>` +
       overlaps.map(([h, arr]) => `<div class="radar-row"><div><div class="radar-host mono">${esc(h)}</div><div class="radar-sub">${esc(arr.join(' · '))}</div></div></div>`).join('') +
       `</div>`;
   }
+
+  // 可交互逐项勾选列表（推荐停用的排最前，其次外部，最后本仓）
+  const sortedEn = [...enabledItems].sort((a, b) =>
+    (b.suggestOff ? 1 : 0) - (a.suggestOff ? 1 : 0)
+    || (a.ownId ? 1 : 0) - (b.ownId ? 1 : 0)
+    || a.tag.localeCompare(b.tag)
+  );
+  html += `<div class="box" style="margin-bottom:0"><div class="box-head"><span>已启用插件逐项瘦身 (${sortedEn.length})</span><span>点右侧标记停用</span></div>` +
+    sortedEn.map(x => {
+      const off = disableIdx.has(x.lineIdx);
+      const src = x.ownId ? '本仓' : (x.url.split('/')[2] || '外部');
+      return `<div class="audit-item ${off ? 'off' : ''}"><div style="min-width:0;flex:1"><div class="radar-host">${esc(x.tag)}</div><div class="radar-sub mono">${esc(src)}${x.suggestOff ? ' · 建议停用' : ''}</div></div><button class="audit-chk ${off ? 'on' : ''}" onclick="toggleAuditDisable(${x.lineIdx})">${off ? '拟停用' : '保留'}</button></div>`;
+    }).join('') +
+    `</div>`;
+
   document.getElementById('confAuditOut').innerHTML = html;
-  toast(`离线体检完成：检出 ${enabledItems.length} 项已启用插件`);
+}
+
+function copyAuditActionList(){
+  const { items, disableIdx } = LAST_AUDIT_STATE;
+  const targets = items.filter(x => disableIdx.has(x.lineIdx));
+  if (!targets.length) { toast('请先在下方列表点选要停用的插件'); return; }
+  const txt = `建议在手机 Loon 插件页关闭以下 ${targets.length} 项（不重导 .conf、零影响 Tailscale/CA）：\n` +
+    targets.map((x, i) => `${i + 1}. ${x.tag}`).join('\n');
+  copyText(txt, `${targets.length} 项待关闭插件清单`);
+}
+
+function downloadSlimConf(){
+  const { raw, items, disableIdx } = LAST_AUDIT_STATE;
+  if (!raw) { toast('请先执行体检'); return; }
+  if (!disableIdx.size) { toast('尚未勾选任何要停用的插件'); return; }
+  const lines = raw.split(/\r?\n/);
+  const byIdx = new Map(items.map(x => [x.lineIdx, x]));
+  for (const idx of disableIdx) {
+    const it = byIdx.get(idx);
+    if (!it || lines[idx] === undefined) continue;
+    if (/\benabled\s*=\s*true\b/i.test(lines[idx])) {
+      lines[idx] = lines[idx].replace(/\benabled\s*=\s*true\b/i, 'enabled=false');
+    } else if (it.sec === 'rewrite_remote' && !/\benabled\s*=/i.test(lines[idx])) {
+      lines[idx] = lines[idx] + ', enabled=false';
+    }
+  }
+  const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'loon-slim.conf';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  toast(`已本地生成 loon-slim.conf（已停用 ${disableIdx.size} 项；注意重导会重置 Tailscale）`);
 }
 
 function syncAuditedToStack(){
