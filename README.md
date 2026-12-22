@@ -39,7 +39,7 @@
 
 ---
 
-## 网络诊断与工具（12）
+## 网络诊断与工具（13）
 
 > 以下插件均已预置在 `loon/loon.conf`（默认关闭）。
 
@@ -57,6 +57,7 @@
 | [随身本地控制面](loon/plugins/tools/loon-panel.lpx) | 全能随身网管台：本地拦截 `http://loon.panel/` 提供大按钮控制台（后台静默切模式、网页内一键三合一预检、网络时光机最近 10 次切网基线）、`/menu.json` 动态快捷指令菜单及长按节点三合一预检（免 MITM、零密钥） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Floon-panel.lpx) · [QX](qx/rewrites/tools/loon-panel.snippet) |
 | [智能网络环境联动](loon/plugins/tools/network-auto-switch.lpx) | 按 Wi-Fi SSID / 蜂窝自动切换运行模式与策略组，支持切网节点探活与 Failover（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fnetwork-auto-switch.lpx) |
 | [DNS 全景体检 (DNS Doctor)](loon/plugins/tools/dns-doctor.lpx) | 调用 Loon 原生 `$dns.query` 与本地 GeoIP/ASN 库并发对比 Default/System/DoH/DoH3/DoQ 延迟与污染（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fdns-doctor.lpx) |
+| [运行脉冲定时回传](loon/plugins/tools/pulse-uploader.lpx) | 零快捷指令、免 MITM：每天定时将本机 `reportPulse()` 最小白名单 `{id, st, ts}`（不含正文/昵称/凭据）回传至用户私有 GitHub 仓专用 Issue | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fpulse-uploader.lpx) · [QX](qx/rewrites/tools/pulse-uploader.snippet) |
 
 ---
 

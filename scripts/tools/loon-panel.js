@@ -210,7 +210,7 @@ function snapOf(fg=DEF_GRP){
 function pulseOf(){
   let o={};try{o=JSON.parse(env.get(KP)||"{}")||{}}catch{}
   const rk={fail:0,expired:1,warn:2,ok:3};
-  const items=Object.entries(o).filter(([,v])=>v&&typeof v==="object").map(([id,v])=>({id,st:v.st||"ok",msg:String(v.msg||"").slice(0,64),ts:+v.ts||0})).sort((a,b)=>(rk[a.st]??3)-(rk[b.st]??3)||(b.ts-a.ts)||a.id.localeCompare(b.id));
+  const items=Object.entries(o).filter(([,v])=>v&&typeof v==="object").map(([id,v])=>({id,st:rk[v.st]!=null?v.st:"warn",msg:String(v.msg||"").slice(0,64),ts:+v.ts||0})).sort((a,b)=>(rk[a.st]??3)-(rk[b.st]??3)||(b.ts-a.ts)||a.id.localeCompare(b.id));
   return{total:items.length,okCount:items.filter(x=>x.st==="ok").length,failCount:items.filter(x=>x.st!=="ok").length,items};
 }
 

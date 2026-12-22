@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import fnmatch
 import re
 import sys
 import urllib.error
@@ -75,6 +76,78 @@ PRIVACY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b")),
     ("Subscription token query", re.compile(r"(?i)https?://(?!example\.com\b)[^/\s]+/[^\s,]*[?&]token=[A-Za-z0-9._-]{8,}")),
 ]
+
+# 公开侧第二道防线：与 intent/invariants.yaml 同步的金融/支付/身份认证 never_mitm 禁区 + 禁止宽通配符
+NEVER_MITM_PATTERNS: tuple[str, ...] = (
+    "*.icbc.com.cn", "*.ccb.com", "*.abchina.com", "*.boc.cn", "*.cmbchina.com",
+    "*.bankcomm.com", "*.spdb.com.cn", "*.pingan.com", "*.citicbank.com", "*.cebbank.com",
+    "*.cgbchina.com.cn", "*.95516.com", "*.unionpay.com",
+    "*.alipay.com", "*.alipayobjects.com", "*.tenpay.com", "pay.weixin.qq.com",
+    "*.paypal.com", "*.stripe.com", "*.adyen.com", "*.wise.com",
+    "*.binance.com", "*.okx.com", "*.coinbase.com", "*.kraken.com",
+    "appleid.apple.com", "idmsa.apple.com", "gsa.apple.com", "*.applepay.apple.com",
+    "*.1password.com", "*.bitwarden.com", "*.keepassxc.org", "*.okta.com", "*.auth0.com",
+    "*.gov.cn",
+)
+FORBIDDEN_MITM_WILDCARDS: frozenset[str] = frozenset({
+    "*", "*.*", "*.com", "*.cn", "*.net", "*.org", "*.io", "*.app", "*.top", "*.com.cn",
+})
+
+
+def _norm_mitm_host(raw: str) -> str:
+    h = raw.strip().strip('"').strip("'")
+    h = re.sub(r"^(?:%append%|%insert%)\s+", "", h, flags=re.I).strip()
+    if h.lower() in ("%append%", "%insert%") or h.startswith("-"):
+        return ""
+    return h.split(":", 1)[0].rstrip(".").lower()
+
+
+def _mitm_hits_never(host: str, pat: str) -> bool:
+    p = pat.strip().lower().rstrip(".")
+    if p.startswith("*."):
+        suf = p[2:]
+        if host == suf or host.endswith("." + suf):
+            return True
+        if host.startswith("*.") and (host[2:] == suf or suf.endswith("." + host[2:])):
+            return True
+        if "*" in host and (fnmatch.fnmatchcase(suf, host) or fnmatch.fnmatchcase("sub." + suf, host)):
+            return True
+        return fnmatch.fnmatchcase(host, p) or fnmatch.fnmatchcase(host, suf)
+    if host == p:
+        return True
+    if host.startswith("*.") and (p == host[2:] or p.endswith("." + host[2:])):
+        return True
+    return "*" in host and fnmatch.fnmatchcase(p, host)
+
+
+def check_public_never_mitm() -> int:
+    """公开仓全量扫描 .lpx / .snippet / loon.conf / baseline.conf 的 MITM 域，拦截金融/认证禁区与宽通配符。"""
+    targets: list[Path] = [LOON_CONF, QX_CONF]
+    targets.extend(sorted((ROOT / "loon" / "plugins").rglob("*.lpx")))
+    targets.extend(sorted((ROOT / "qx" / "rewrites").rglob("*.snippet")))
+    checked = 0
+    for fp in targets:
+        if not fp.is_file():
+            continue
+        checked += 1
+        rel = fp.relative_to(ROOT).as_posix()
+        for raw in fp.read_text(encoding="utf-8", errors="ignore").splitlines():
+            s = raw.strip()
+            if not s or s.startswith("#") or s.startswith(";"):
+                continue
+            m = re.match(r"^hostname\s*=\s*(.+)$", s, re.I)
+            if not m:
+                continue
+            for tok in m.group(1).split(","):
+                h = _norm_mitm_host(tok)
+                if not h:
+                    continue
+                if h in FORBIDDEN_MITM_WILDCARDS:
+                    fail(f"MITM wildcard violation [{h}] in {rel}")
+                for pat in NEVER_MITM_PATTERNS:
+                    if _mitm_hits_never(h, pat):
+                        fail(f"never_mitm violation [{h}] matches [{pat}] in {rel}")
+    return checked
 
 
 def fail(msg: str) -> None:
@@ -268,9 +341,13 @@ def cmd_check() -> None:
         if panel_bytes > 35 * 1024:
             fail(f"scripts/tools/loon-panel.js exceeds 35KB redline: {panel_bytes} bytes")
 
+    # 6. Public-side never_mitm & broad wildcard gate (defense-in-depth independent of private tools/)
+    mitm_checked = check_public_never_mitm()
+
     print(
         f"PUBLIC CI PASS: scanned={len(scan_targets)} files, "
-        f"rules_src={len(rule_sets)}, loon_sections=14, qx_sections={len(q_order)}, 0 leaks, 0 drift"
+        f"rules_src={len(rule_sets)}, loon_sections=14, qx_sections={len(q_order)}, "
+        f"mitm_checked={mitm_checked}, 0 leaks, 0 drift"
     )
 
 

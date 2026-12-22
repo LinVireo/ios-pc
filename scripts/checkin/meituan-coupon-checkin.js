@@ -192,7 +192,7 @@ function installQXBridge(name) {
   }
 
   function notifyIf(sub, body, force = false) {
-    env.reportPulse("美团领券", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
+    env.reportPulse("meituan-coupon-checkin", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
     if (force || isNotifyEnabled()) env.notify("美团每日领券", sub, body);
   }
 
@@ -309,7 +309,7 @@ function installQXBridge(name) {
     }
   })().catch((err) => {
     const m = String((err && err.message) || err);
-    env.reportPulse("美团领券", "fail", m.slice(0, 60));
+    env.reportPulse("meituan-coupon-checkin", "fail", m.slice(0, 60));
     env.notify("美团每日领券", "运行异常", m);
     env.done({});
   });

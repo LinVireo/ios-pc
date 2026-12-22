@@ -192,7 +192,7 @@ function installQXBridge(name) {
   }
 
   function notifyIf(sub, body, force = false) {
-    env.reportPulse("淘金币", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
+    env.reportPulse("taobao-coin-checkin", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
     if (force || isNotifyEnabled()) env.notify("淘宝淘金币签到", sub, body);
   }
 
@@ -306,7 +306,7 @@ function installQXBridge(name) {
     }
   })().catch((err) => {
     const m = String((err && err.message) || err);
-    env.reportPulse("淘金币", "fail", m.slice(0, 60));
+    env.reportPulse("taobao-coin-checkin", "fail", m.slice(0, 60));
     env.notify("淘宝淘金币签到", "运行异常", m);
     env.done({});
   });
