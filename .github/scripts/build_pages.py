@@ -444,13 +444,17 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
     widget_url = f"{RAW_PREFIX}{widget_rel}" if (root / widget_rel).is_file() else None
     loon_conf_url = f"{RAW_PREFIX}loon/loon.conf"
     qx_conf_url = f"{RAW_PREFIX}qx/baseline.conf"
+    commits = git_recent_commits(root, limit=8)
+    build_ver = f"{datetime.now(timezone.utc).strftime('%Y%m%d')}-{(commits[0]['sha'] if commits else 'dev')}"
 
     return {
         "repo": f"https://github.com/{REPO_SLUG}",
         "builtAt": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-        "recentCommits": git_recent_commits(root, limit=8),
+        "buildVersion": build_ver,
+        "recentCommits": commits,
         "loonConfUrl": loon_conf_url,
         "loonConfImportUrl": f"https://www.nsloon.com/openloon/import?sub={urllib.parse.quote(loon_conf_url, safe='')}",
+        "loonConfSchemeUrl": f"loon://import?sub={urllib.parse.quote(loon_conf_url, safe='')}",
         "qxConfUrl": qx_conf_url,
         "qxGalleryUrl": gallery_url,
         "qxGalleryImportUrl": qx_gallery_import_url(gallery_url, universal=True) if gallery_url else None,
@@ -751,7 +755,8 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
 .backdrop.open{display:flex;animation:fadeIn .18s ease}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .sheet{
-  width:100%;max-width:680px;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  width:100%;max-width:680px;max-height:90dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
   background:var(--surface);border-radius:22px 22px 0 0;
   padding:10px 22px max(26px,env(safe-area-inset-bottom));
   box-shadow:var(--shadow-sheet);
@@ -855,13 +860,57 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* Native iOS PWA Banners & Bottom Tab Bar */
+.pwa-banner{
+  display:none;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 13px;border-radius:12px;margin-bottom:12px;
+  background:var(--blue-tint);color:var(--ink);font-size:12.5px;
+  border:.5px solid rgba(0,113,227,.22);
+}
+.pwa-banner.show{display:flex}
+.pwa-banner .b-acts{display:flex;gap:6px;flex-shrink:0}
+.pwa-banner button{
+  height:28px;padding:0 10px;border-radius:999px;border:none;font-size:12px;font-weight:600;cursor:pointer;
+}
+.pwa-banner .b-ok{background:var(--blue);color:#FFF}
+.pwa-banner .b-no{background:var(--surface);color:var(--ink-2)}
+
+.tabbar{
+  display:none;position:fixed;left:0;right:0;bottom:0;z-index:35;
+  background:var(--nav);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);
+  border-top:.5px solid var(--sep);
+  padding:6px 8px max(8px,env(safe-area-inset-bottom));
+}
+.tabbar-in{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:520px;margin:0 auto;
+}
+.tb-btn{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  min-height:44px;border:none;background:none;color:var(--muted);
+  font-size:10.5px;font-weight:600;cursor:pointer;border-radius:10px;padding:3px 2px;
+  touch-action:manipulation;
+}
+.tb-btn.active{color:var(--blue)}
+.tb-btn svg{width:20px;height:20px}
+.tb-dot{
+  position:absolute;top:4px;right:calc(50% - 17px);min-width:16px;height:16px;padding:0 4px;
+  border-radius:999px;background:var(--blue);color:#FFF;font-size:10px;font-weight:700;
+  display:none;align-items:center;justify-content:center;
+}
+.tb-dot.show{display:inline-flex}
+
 @media(min-width:740px){
   .backdrop{align-items:center}
-  .sheet{border-radius:20px;max-height:84vh}
+  .sheet{border-radius:20px;max-height:84dvh}
   .handle{display:none}
 }
+@media(max-width:760px),(display-mode:standalone){
+  .nav-pill.m-hide{display:none}
+  .tabbar{display:block}
+  .wrap{padding:18px 14px max(96px,calc(78px + env(safe-area-inset-bottom)))}
+  .toast{bottom:max(78px,calc(68px + env(safe-area-inset-bottom)))}
+}
 @media(max-width:760px){
-  .wrap{padding:18px 14px max(72px,env(safe-area-inset-bottom))}
   .nav-in{padding:max(10px,env(safe-area-inset-top)) 14px 10px;gap:8px}
   .nav-r{gap:6px}
   .nav-pill{padding:0 9px;font-size:12px}
@@ -893,9 +942,9 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
         <button class="cs-btn" data-client="loon">Loon</button>
         <button class="cs-btn" data-client="qx">QX</button>
       </div>
-      <button class="nav-pill" id="stackNavBtn" onclick="openStack()">设备栈</button>
+      <button class="nav-pill m-hide" id="stackNavBtn" onclick="openStack()">设备栈</button>
       <button class="nav-pill" onclick="openSetup()">配置</button>
-      <button class="nav-pill" onclick="openStudio('jq')">工坊</button>
+      <button class="nav-pill m-hide" onclick="openStudio('jq')">工坊</button>
       <button class="icon-btn" id="themeBtn" aria-label="切换浅色或深色外观" title="切换外观">
         <svg id="themeIco" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       </button>
@@ -911,6 +960,21 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
     </div>
     <div class="header-meta" id="metrics"></div>
   </header>
+
+  <div class="pwa-banner" id="swUpdateBanner" role="status">
+    <span>发现新版静态壳与插件目录</span>
+    <div class="b-acts">
+      <button class="b-ok" onclick="applySwUpdate()">立即刷新</button>
+      <button class="b-no" onclick="dismissSwBanner()">稍后</button>
+    </div>
+  </div>
+  <div class="pwa-banner" id="returnBanner" role="status">
+    <span id="returnMsg"></span>
+    <div class="b-acts">
+      <button class="b-ok" onclick="confirmPendingAction()">已完成</button>
+      <button class="b-no" onclick="dismissPendingAction()">稍后</button>
+    </div>
+  </div>
 
   <section class="quiet-bar" id="whatsNewBar"></section>
 
@@ -1117,6 +1181,28 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
   </div>
 </div>
 
+<nav class="tabbar" id="tabbar" aria-label="主导航">
+  <div class="tabbar-in">
+    <button class="tb-btn active" data-nav="discover" onclick="goNav('discover')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+      <span>发现</span>
+    </button>
+    <button class="tb-btn" data-nav="stack" onclick="goNav('stack')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+      <span>方案</span>
+      <i class="tb-dot" id="tbStackDot"></i>
+    </button>
+    <button class="tb-btn" data-nav="audit" onclick="goNav('audit')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+      <span>体检</span>
+    </button>
+    <button class="tb-btn" data-nav="studio" onclick="goNav('studio')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4-1 3-3 1 3 1 1 3 1-3 3-1-3-1-1-3Z"/><path d="M4 20 13 11"/></svg>
+      <span>工坊</span>
+    </button>
+  </div>
+</nav>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1135,16 +1221,116 @@ const STATE = {
   stack: new Set((() => { try { const a = JSON.parse(localStorage.getItem('iospc_stack') || '[]'); return Array.isArray(a) ? a.filter(id => ACTIVE_BY_ID.has(id)) : []; } catch { return []; } })()),
 };
 
+const IS_STANDALONE = Boolean(
+  (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+  || window.navigator.standalone
+);
+const loonImportHref = p => (IS_STANDALONE && p.loonSchemeUrl) ? p.loonSchemeUrl : p.loonWebImportUrl;
+const qxImportHref = p => (IS_STANDALONE && p.qxSchemeUrl) ? p.qxSchemeUrl : p.qxImportUrl;
+const qxGalleryHref = () => (IS_STANDALONE && CATALOG.qxGallerySchemeUrl) ? CATALOG.qxGallerySchemeUrl : CATALOG.qxGalleryImportUrl;
+const loonConfHref = () => (IS_STANDALONE && CATALOG.loonConfSchemeUrl) ? CATALOG.loonConfSchemeUrl : CATALOG.loonConfImportUrl;
+
+function markPending(label, client){
+  try {
+    localStorage.setItem('iospc_pending', JSON.stringify({
+      label: String(label || '导入操作'),
+      client: client || (STATE.client === 'qx' ? 'QX' : 'Loon'),
+      ts: Date.now(),
+      hash: location.hash || '#/discover',
+    }));
+  } catch {}
+}
+function checkPendingReturn(){
+  try {
+    const raw = localStorage.getItem('iospc_pending');
+    if (!raw) return;
+    const rec = JSON.parse(raw);
+    if (!rec || Date.now() - (+rec.ts || 0) > 30 * 60 * 1000) {
+      localStorage.removeItem('iospc_pending');
+      return;
+    }
+    const el = document.getElementById('returnBanner');
+    const msg = document.getElementById('returnMsg');
+    if (el && msg) {
+      msg.textContent = `刚才跳转 ${rec.client} 执行「${rec.label}」，已完成吗？`;
+      el.classList.add('show');
+    }
+  } catch {}
+}
+function confirmPendingAction(){
+  try { localStorage.removeItem('iospc_pending'); } catch {}
+  document.getElementById('returnBanner')?.classList.remove('show');
+  toast('已确认完成');
+}
+function dismissPendingAction(){
+  try { localStorage.removeItem('iospc_pending'); } catch {}
+  document.getElementById('returnBanner')?.classList.remove('show');
+}
+
+function setNavActive(nav){
+  document.querySelectorAll('.tb-btn').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
+}
+let HASH_SYNCING = false;
+function setHashRoute(h){
+  if (HASH_SYNCING) return;
+  const target = h || '#/discover';
+  if (location.hash === target) return;
+  try { history.pushState(null, '', target); } catch { location.hash = target; }
+}
+function goNav(nav){
+  if (nav === 'discover') { closeAllSheets(false); setHashRoute('#/discover'); setNavActive('discover'); return; }
+  if (nav === 'stack') { openStack(); return; }
+  if (nav === 'audit') { openStudio('audit'); return; }
+  if (nav === 'studio') { openStudio('jq'); return; }
+}
+function closeAllSheets(resetHash = true){
+  ['backdrop','studioBackdrop','setupBackdrop','stackBackdrop'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.classList.remove('open'); el.setAttribute('aria-hidden', 'true'); }
+  });
+  document.body.style.overflow = '';
+  setNavActive('discover');
+  if (resetHash && location.hash && location.hash !== '#/discover') setHashRoute('#/discover');
+}
+function applyHashRoute(){
+  const h = (location.hash || '').replace(/^#\/?/, '');
+  HASH_SYNCING = true;
+  try {
+    closeAllSheets(false);
+    if (!h || h === 'discover') { setNavActive('discover'); return; }
+    if (h === 'stack') { openStack(); return; }
+    if (h === 'setup') { openSetup(); return; }
+    if (h === 'audit') { openStudio('audit'); return; }
+    if (h.startsWith('studio')) {
+      const sub = h.split('/')[1] || 'jq';
+      openStudio(['jq','checkin','audit','radar'].includes(sub) ? sub : 'jq');
+      return;
+    }
+    if (h.startsWith('p/')) {
+      const pid = decodeURIComponent(h.slice(2));
+      if (CATALOG.plugins.some(x => x.id === pid)) { openDetail(pid); return; }
+    }
+  } finally {
+    HASH_SYNCING = false;
+  }
+}
+
 function saveStack(){
   try { localStorage.setItem('iospc_stack', JSON.stringify([...STATE.stack])); } catch {}
   updateStackBadge();
 }
 function updateStackBadge(){
   const btn = document.getElementById('stackNavBtn');
-  if (!btn) return;
   const n = STATE.stack.size;
-  btn.textContent = n ? `设备栈 (${n})` : '设备栈';
-  btn.classList.toggle('has-n', n > 0);
+  if (btn) {
+    btn.textContent = n ? `设备栈 (${n})` : '设备栈';
+    btn.classList.toggle('has-n', n > 0);
+  }
+  const dot = document.getElementById('tbStackDot');
+  if (dot) {
+    dot.textContent = n > 99 ? '99' : String(n);
+    dot.classList.toggle('show', n > 0);
+  }
 }
 function toggleStack(id, ev){
   if (ev) ev.stopPropagation();
@@ -1268,11 +1454,11 @@ function cardActionHtml(p){
     ? ''
     : `<button class="stack-btn ${inStack ? 'on' : ''}" onclick='toggleStack(${JSON.stringify(p.id)}, event)'>${inStack ? '✓ 已选' : '+ 栈'}</button>`;
   if (STATE.client === 'qx') {
-    if (p.qxImportUrl) return `<a class="get-btn" href="${esc(p.qxImportUrl)}">导入</a>${stackBtn}`;
-    if (p.qxTaskOnly && CATALOG.qxGalleryImportUrl) return `<a class="get-btn" href="${esc(CATALOG.qxGalleryImportUrl)}">任务库</a>${stackBtn}`;
-    return `<a class="get-btn" href="${esc(p.loonWebImportUrl)}">Loon</a>${stackBtn}`;
+    if (p.qxImportUrl) return `<a class="get-btn" href="${esc(qxImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "QX")'>导入</a>${stackBtn}`;
+    if (p.qxTaskOnly && CATALOG.qxGalleryImportUrl) return `<a class="get-btn" href="${esc(qxGalleryHref())}" onclick='markPending("QX 任务库", "QX")'>任务库</a>${stackBtn}`;
+    return `<a class="get-btn" href="${esc(loonImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "Loon")'>Loon</a>${stackBtn}`;
   }
-  return `<a class="get-btn" href="${esc(p.loonWebImportUrl)}">获取</a>${stackBtn}`;
+  return `<a class="get-btn" href="${esc(loonImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "Loon")'>获取</a>${stackBtn}`;
 }
 
 function cardHtml(p){
@@ -1368,14 +1554,16 @@ async function copyRemoteSource(url, label){
 }
 
 function openSetup(){
+  closeAllSheets(false);
   const isQx = STATE.client === 'qx';
   const btns = [
-    `<a class="btn ${isQx ? '' : 'primary'}" href="${esc(CATALOG.loonConfImportUrl)}">Loon 主配置（仅新机）</a>`,
+    `<a class="btn ${isQx ? '' : 'primary'}" href="${esc(loonConfHref())}" onclick='markPending("Loon 主配置", "Loon")'>Loon 主配置（仅新机）</a>`,
     `<button class="btn" onclick='copyText(${JSON.stringify(CATALOG.qxConfUrl)}, "QX 基线")'>复制 QX 基线 Raw</button>`,
-    CATALOG.qxGalleryImportUrl ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(CATALOG.qxGalleryImportUrl)}">一键导入 QX 任务库</a>` : '',
+    CATALOG.qxGalleryImportUrl ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(qxGalleryHref())}" onclick='markPending("QX 任务库", "QX")'>一键导入 QX 任务库</a>` : '',
     CATALOG.boxjsUrl ? `<button class="btn" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'>复制 BoxJs 订阅</button>` : '',
     CATALOG.widgetUrl ? `<button class="btn" onclick='copyRemoteSource(${JSON.stringify(CATALOG.widgetUrl)}, "Scriptable 小组件源码")'>一键复制 Scriptable 小组件源码</button>` : '',
     CATALOG.widgetUrl ? `<a class="btn" href="${esc(CATALOG.widgetUrl)}" target="_blank" rel="noopener">查看小组件源码 (Raw)</a>` : '',
+    `<button class="btn" onclick="resetPwaCache()">清除离线缓存并刷新</button>`,
   ].filter(Boolean).join('');
   document.getElementById('setupActions').innerHTML = btns;
   const commits = CATALOG.recentCommits || [];
@@ -1384,10 +1572,10 @@ function openSetup(){
     : '<div class="radar-sub">暂无构建期提交摘要</div>';
   const bd = document.getElementById('setupBackdrop');
   bd.classList.add('open'); bd.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
+  setHashRoute('#/setup');
 }
 function closeSetup(){
-  const bd = document.getElementById('setupBackdrop');
-  bd.classList.remove('open'); bd.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
+  closeAllSheets(true);
 }
 
 function addFilteredToStack(){
@@ -1404,6 +1592,7 @@ function pickedStack(){
 }
 
 function openStack(){
+  closeAllSheets(false);
   const picked = pickedStack();
   const hotCnt = picked.filter(p => p.hasHotReq).length;
   const cronCnt = picked.filter(p => p.hasCron).length;
@@ -1434,10 +1623,11 @@ function openStack(){
     : '<div class="radar-sub" style="text-align:center;padding:12px 0">方案草案为空，点击卡片右下角「+ 栈」或筛选后批量加入。</div>';
   const bd = document.getElementById('stackBackdrop');
   bd.classList.add('open'); bd.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
+  setNavActive('stack');
+  setHashRoute('#/stack');
 }
 function closeStack(){
-  const bd = document.getElementById('stackBackdrop');
-  bd.classList.remove('open'); bd.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
+  closeAllSheets(true);
 }
 function copyStackUrls(){
   const picked = pickedStack();
@@ -1470,6 +1660,7 @@ const SRC_CACHE = new Map();
 async function openDetail(id){
   const p = CATALOG.plugins.find(x => x.id === id);
   if (!p) return;
+  closeAllSheets(false);
   const isQx = STATE.client === 'qx';
   document.getElementById('sheetIcon').innerHTML = iconHtml(p);
   document.getElementById('sheetTitle').textContent = p.name;
@@ -1477,16 +1668,16 @@ async function openDetail(id){
   document.getElementById('sheetDesc').textContent = (p.supersededNote ? `提示：${p.supersededNote}\n\n` : '') + (p.desc || '');
 
   const actions = [
-    `<a class="btn ${isQx ? '' : 'primary'}" href="${esc(p.loonWebImportUrl)}">一键导入 Loon</a>`,
+    `<a class="btn ${isQx ? '' : 'primary'}" href="${esc(loonImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "Loon")'>一键导入 Loon</a>`,
     p.qxImportUrl
-      ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(p.qxImportUrl)}">一键导入 QX</a>`
+      ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(qxImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "QX")'>一键导入 QX</a>`
       : (p.qxTaskOnly && CATALOG.qxGalleryImportUrl
-          ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(CATALOG.qxGalleryImportUrl)}">导入 QX 任务库</a>`
+          ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(qxGalleryHref())}" onclick='markPending("QX 任务库", "QX")'>导入 QX 任务库</a>`
           : ''),
     `<button class="btn" onclick='copyText(${JSON.stringify(p.loonUrl)}, "Loon 链接")'>复制 Loon 链接</button>`,
     p.qxUrl ? `<button class="btn" onclick='copyText(${JSON.stringify(p.qxUrl)}, "QX 链接")'>复制 QX 链接</button>` : '',
-    `<a class="btn" href="${esc(p.loonSchemeUrl)}">loon:// 直拉</a>`,
-    p.qxSchemeUrl ? `<a class="btn" href="${esc(p.qxSchemeUrl)}">quantumult-x:// 直拉</a>` : '',
+    `<a class="btn" href="${esc(p.loonSchemeUrl)}" onclick='markPending(${JSON.stringify(p.name)}, "Loon")'>loon:// 直拉</a>`,
+    p.qxSchemeUrl ? `<a class="btn" href="${esc(p.qxSchemeUrl)}" onclick='markPending(${JSON.stringify(p.name)}, "QX")'>quantumult-x:// 直拉</a>` : '',
   ].filter(Boolean).join('');
   document.getElementById('sheetActions').innerHTML = actions;
 
@@ -1516,6 +1707,7 @@ async function openDetail(id){
   bd.classList.add('open');
   bd.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
+  setHashRoute('#/p/' + encodeURIComponent(id));
 
   if (SRC_CACHE.has(srcUrl)) {
     codeEl.textContent = SRC_CACHE.get(srcUrl);
@@ -1530,13 +1722,11 @@ async function openDetail(id){
   }
 }
 function closeDetail(){
-  const bd = document.getElementById('backdrop');
-  bd.classList.remove('open');
-  bd.setAttribute('aria-hidden', 'true');
-  document.body.style.overflow = '';
+  closeAllSheets(true);
 }
 
 function openStudio(tab = 'jq'){
+  closeAllSheets(false);
   const bd = document.getElementById('studioBackdrop');
   bd.classList.add('open');
   bd.setAttribute('aria-hidden', 'false');
@@ -1544,10 +1734,7 @@ function openStudio(tab = 'jq'){
   switchStudioTab(tab);
 }
 function closeStudio(){
-  const bd = document.getElementById('studioBackdrop');
-  bd.classList.remove('open');
-  bd.setAttribute('aria-hidden', 'true');
-  document.body.style.overflow = '';
+  closeAllSheets(true);
 }
 function switchStudioTab(tab){
   ['jq','checkin','audit','radar'].forEach(k => {
@@ -1555,7 +1742,10 @@ function switchStudioTab(tab){
     if (el) el.hidden = (k !== tab);
     document.querySelectorAll('[data-stab]').forEach(b => b.classList.toggle('active', b.dataset.stab === tab));
   });
+  setNavActive(tab === 'audit' ? 'audit' : 'studio');
+  setHashRoute(tab === 'audit' ? '#/audit' : '#/studio/' + tab);
   if (tab === 'radar') renderMitmRadar();
+  if (tab === 'audit' && !LAST_AUDIT_STATE.items.length) restoreAuditMeta();
 }
 function copyStudioOut(elId, label){
   const txt = document.getElementById(elId).textContent || '';
@@ -1701,9 +1891,34 @@ function loadConfFile(input){
   reader.readAsText(file, 'utf-8');
 }
 
+function saveAuditMeta(){
+  try {
+    const { items, disableIdx } = LAST_AUDIT_STATE;
+    if (!items.length) return;
+    localStorage.setItem('iospc_audit_meta', JSON.stringify({
+      ts: Date.now(),
+      items,
+      disableIdx: [...disableIdx],
+    }));
+  } catch {}
+}
+function restoreAuditMeta(){
+  try {
+    const raw = localStorage.getItem('iospc_audit_meta');
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved || !Array.isArray(saved.items) || !saved.items.length) return;
+    let rawConf = '';
+    try { rawConf = sessionStorage.getItem('iospc_audit_raw') || ''; } catch {}
+    LAST_AUDIT_STATE = { raw: rawConf, items: saved.items, disableIdx: new Set(saved.disableIdx || []) };
+    renderAuditResult();
+  } catch {}
+}
+
 function toggleAuditDisable(lineIdx){
   if (LAST_AUDIT_STATE.disableIdx.has(lineIdx)) LAST_AUDIT_STATE.disableIdx.delete(lineIdx);
   else LAST_AUDIT_STATE.disableIdx.add(lineIdx);
+  saveAuditMeta();
   renderAuditResult();
 }
 
@@ -1735,6 +1950,8 @@ function runConfAudit(){
   }
   const disableIdx = new Set(items.filter(x => x.suggestOff).map(x => x.lineIdx));
   LAST_AUDIT_STATE = { raw, items, disableIdx };
+  try { sessionStorage.setItem('iospc_audit_raw', raw); } catch {}
+  saveAuditMeta();
   renderAuditResult();
   const enCnt = items.filter(x => x.enabled).length;
   toast(`离线体检完成：检出 ${enCnt} 项已启用（已预勾 ${disableIdx.size} 项建议关闭）`);
@@ -1830,9 +2047,9 @@ function copyAuditActionList(){
   copyText(txt, `${targets.length} 项待关闭插件清单`);
 }
 
-function downloadSlimConf(){
+async function downloadSlimConf(){
   const { raw, items, disableIdx } = LAST_AUDIT_STATE;
-  if (!raw) { toast('请先执行体检'); return; }
+  if (!raw) { toast('本次已从缓存恢复体检清单；导出瘦身文件请重新选择一次本地 .conf'); return; }
   if (!disableIdx.size) { toast('尚未勾选任何要停用的插件'); return; }
   const lines = raw.split(/\r?\n/);
   const byIdx = new Map(items.map(x => [x.lineIdx, x]));
@@ -1845,14 +2062,31 @@ function downloadSlimConf(){
       lines[idx] = lines[idx] + ', enabled=false';
     }
   }
-  const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'loon-slim.conf';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
-  toast(`已本地生成 loon-slim.conf（已停用 ${disableIdx.size} 项；注意重导会重置 Tailscale）`);
+  const outText = lines.join('\n') + '\n';
+  try {
+    if (typeof File === 'function' && navigator.share && navigator.canShare) {
+      const file = new File([outText], 'loon-slim.conf', { type: 'text/plain' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'loon-slim.conf', text: `已停用 ${disableIdx.size} 项插件` });
+        toast(`已通过系统分享导出 loon-slim.conf（停用 ${disableIdx.size} 项）`);
+        return;
+      }
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+  try {
+    const blob = new Blob([outText], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'loon-slim.conf';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    toast(`已本地生成 loon-slim.conf（已停用 ${disableIdx.size} 项；注意重导会重置 Tailscale）`);
+  } catch {
+    await copyText(outText, '瘦身版 .conf 全文');
+  }
 }
 
 function syncAuditedToStack(){
@@ -1900,12 +2134,127 @@ document.addEventListener('keydown', e => {
   if (e.key === '/' && document.activeElement !== qEl && !document.querySelector('.backdrop.open')) { e.preventDefault(); qEl.focus(); }
 });
 
+let SW_WAITING = null;
+function showSwUpdateBanner(worker){
+  SW_WAITING = worker || SW_WAITING;
+  document.getElementById('swUpdateBanner')?.classList.add('show');
+}
+function applySwUpdate(){
+  if (SW_WAITING) {
+    SW_WAITING.postMessage({ type: 'SKIP_WAITING' });
+  } else {
+    location.reload();
+  }
+}
+function dismissSwBanner(){
+  document.getElementById('swUpdateBanner')?.classList.remove('show');
+}
+async function resetPwaCache(){
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+  } catch {}
+  toast('离线缓存已清空，正在刷新...');
+  setTimeout(() => location.reload(), 300);
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      if (reg.waiting) showSwUpdateBanner(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showSwUpdateBanner(nw);
+        });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          reg.update().catch(() => {});
+          checkPendingReturn();
+        }
+      });
+    }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+  });
+} else {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkPendingReturn();
+  });
+}
+window.addEventListener('pageshow', checkPendingReturn);
+window.addEventListener('hashchange', applyHashRoute);
+window.addEventListener('popstate', applyHashRoute);
+
 renderMetrics();
 updateStackBadge();
 applyClient(STATE.client);
+applyHashRoute();
+checkPendingReturn();
 </script>
 </body>
 </html>
+"""
+
+SW_TEMPLATE = r"""/* iOS-PC Static PWA Service Worker (network-first shell, explicit update activation) */
+const CACHE = 'iospc-__BUILD_VER__';
+const CORE = ['./', './index.html', './catalog.json', './manifest.webmanifest', './apple-touch-icon.png', './icon-512.png', './favicon.svg'];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('iospc-') && k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isNav = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html') || url.pathname.endsWith('catalog.json');
+  if (isNav) {
+    event.respondWith(
+      Promise.race([
+        fetch(req).then(res => {
+          if (res && res.ok) {
+            const cp = res.clone();
+            caches.open(CACHE).then(c => c.put(req, cp)).catch(() => {});
+          }
+          return res;
+        }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000)),
+      ]).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(req).then(cached => cached || fetch(req).then(res => {
+      if (res && res.ok) {
+        const cp = res.clone();
+        caches.open(CACHE).then(c => c.put(req, cp)).catch(() => {});
+      }
+      return res;
+    }))
+  );
+});
 """
 
 
@@ -1951,6 +2300,8 @@ def render_site(out_dir: Path, root: Path = ROOT) -> dict[str, object]:
         encoding="utf-8",
         newline="\n",
     )
+    sw_code = SW_TEMPLATE.replace("__BUILD_VER__", str(catalog.get("buildVersion", "dev")))
+    (out_dir / "sw.js").write_text(sw_code, encoding="utf-8", newline="\n")
     return catalog
 
 
