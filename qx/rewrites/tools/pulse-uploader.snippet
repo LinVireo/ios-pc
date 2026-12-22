@@ -1,8 +1,8 @@
-# 运行脉冲定时回传（零快捷指令 · 免粘贴配对） - Quantumult X 任务与配对片段
-# 方式 1（推荐）：装好片段后扫电脑端一次性二维码打开 http://loon.pulse/pair?... 自动写入 $prefs
-# 方式 2（手动）：通过 BoxJs 写入 pulse_uploader_repo / pulse_uploader_issue / pulse_uploader_token
+# 运行脉冲定时回传（零快捷指令 · 免 MITM） - Quantumult X 任务片段
+# 凭据配置方式（通过 $prefs 或 BoxJs 写入以下键，严禁填公开仓）：
+#   pulse_uploader_repo   = owner/private-repo
+#   pulse_uploader_issue  = 1
+#   pulse_uploader_token  = <仅授权该私有单仓 Issues: Read and write 的 Fine-Grained PAT>
+#   pulse_uploader_watch  = 可选，留空上报全部
 
-^http:\/\/loon\.pulse(?:\/.*)?$ url script-echo-response https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js
 30 9 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js, tag=运行脉冲定时回传, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png, enabled=true
-
-hostname = loon.pulse

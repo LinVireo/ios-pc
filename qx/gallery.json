@@ -111,8 +111,7 @@
       "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/ippure-check.js, tag=IPPure纯净度检测, img-url=checkmark.shield.fill.system, enabled=true"
     },
     {
-      "config": "30 9 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js, tag=运行脉冲定时回传, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png, enabled=true",
-      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/tools/pulse-uploader.snippet"
+      "config": "30 9 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js, tag=运行脉冲定时回传, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png, enabled=true"
     },
     {
       "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js, tag=全能网管台-三合一预检, img-url=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/brand-icon-512.png, enabled=true",
