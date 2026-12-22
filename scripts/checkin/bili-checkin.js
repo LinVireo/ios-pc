@@ -133,7 +133,7 @@ function createEnv(name) {
       try { data = JSON.parse(get(k) || "{}") || {}; } catch {}
       if (typeof data !== "object" || Array.isArray(data)) data = {};
       data[String(id || name || "unknown").slice(0, 32)] = {
-        st: status === "warn" || status === "fail" ? status : "ok",
+        st: status === "warn" || status === "fail" || status === "expired" ? status : "ok",
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
@@ -165,6 +165,7 @@ function installQXBridge(name) {
 (function () {
   const env = createEnv("BiliCheckin");
   const g = globalThis;
+  g.__biliPulse = (st, msg) => env.reportPulse("bili-checkin", st, msg);
   if (env.isQX) {
     if (!g.$persistentStore) {
       g.$persistentStore = { read: (k) => env.get(k), write: (v, k) => env.set(k, v) };
@@ -891,6 +892,14 @@ var BILI_APP = (function () {
     } else {
       sub = '失败';
     }
+    try {
+      if (typeof globalThis.__biliPulse === 'function') {
+        var pSt = ctx.result === 'done'
+          ? (ctx.failed ? 'warn' : 'ok')
+          : ((ctx.result === 'auth_failed' || ctx.result === 'no_cookie') ? 'expired' : 'fail');
+        globalThis.__biliPulse(pSt, sub + (ctx.user && ctx.user.coins !== null ? (' · 硬币' + ctx.user.coins) : ''));
+      }
+    } catch (e) {}
     /* 失败通知可由参数关闭（覆盖未登录、登录失效、网络异常与部分失败）；成功或今日已完成始终提示 */
     var isFail = (ctx.result !== 'done') || ctx.failed;
     if (isFail && !c.notifyFail) {

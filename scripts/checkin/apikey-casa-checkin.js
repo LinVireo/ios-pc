@@ -142,7 +142,7 @@ function createEnv(name) {
       try { data = JSON.parse(get(k) || "{}") || {}; } catch {}
       if (typeof data !== "object" || Array.isArray(data)) data = {};
       data[String(id || name || "unknown").slice(0, 32)] = {
-        st: status === "warn" || status === "fail" ? status : "ok",
+        st: status === "warn" || status === "fail" || status === "expired" ? status : "ok",
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
@@ -408,6 +408,7 @@ async function run() {
       : "未配置账号：Loon 请在插件参数填写邮箱密码；QX 请通过 BoxJs/KV 配置 apikey_casa_accounts";
     console.log(`[ApikeyCasa] ${tip}`);
     if (!cfg.slotMode && cfg.notifyOn) env.notify("大肥鱼签到", "未配置账号", tip);
+    env.reportPulse("apikey-casa-checkin", "warn", "未配置账号");
     return env.done();
   }
 
@@ -440,6 +441,11 @@ async function run() {
   const sub = results.length === 1
     ? (okCount === 1 ? "执行完成" : "执行失败")
     : `成功 ${okCount}/${results.length}`;
+  env.reportPulse(
+    "apikey-casa-checkin",
+    okCount === results.length ? "ok" : (okCount > 0 ? "warn" : "fail"),
+    sub
+  );
   if (cfg.notifyOn || okCount < results.length) {
     env.notify("大肥鱼 (apikey.casa) 签到", sub, results.map((r) => r.line).join("\n"));
   }

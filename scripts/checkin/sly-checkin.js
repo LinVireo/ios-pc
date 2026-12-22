@@ -132,7 +132,7 @@ function createEnv(name) {
       try { data = JSON.parse(get(k) || "{}") || {}; } catch {}
       if (typeof data !== "object" || Array.isArray(data)) data = {};
       data[String(id || name || "unknown").slice(0, 32)] = {
-        st: status === "warn" || status === "fail" ? status : "ok",
+        st: status === "warn" || status === "fail" || status === "expired" ? status : "ok",
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };

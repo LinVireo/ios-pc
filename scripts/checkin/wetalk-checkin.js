@@ -132,7 +132,7 @@ function createEnv(name) {
       try { data = JSON.parse(get(k) || "{}") || {}; } catch {}
       if (typeof data !== "object" || Array.isArray(data)) data = {};
       data[String(id || name || "unknown").slice(0, 32)] = {
-        st: status === "warn" || status === "fail" ? status : "ok",
+        st: status === "warn" || status === "fail" || status === "expired" ? status : "ok",
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
@@ -161,7 +161,7 @@ function installQXBridge(name) {
   return env;
 }
 // === SHIM:END ===
-installQXBridge("WeTalk");
+const __wetalkEnv = installQXBridge("WeTalk");
 
 (function () {
 const scriptName = 'WeTalk';
@@ -514,6 +514,7 @@ if (typeof $request !== 'undefined' && $request) {
   const store = loadStore();
   const ids = store.order.filter(id => store.accounts[id]);
   if (!ids.length) {
+    __wetalkEnv.reportPulse('wetalk-checkin', 'warn', '未抓到账号');
     notify('⚠️ 未抓到任何账号', '请先打开 WeTalk 触发抓包');
     $done();
   } else {
@@ -526,9 +527,12 @@ if (typeof $request !== 'undefined' && $request) {
         .then(() => idx < ids.length - 1 ? sleep(ACCOUNT_GAP) : null);
     });
     chain.then(() => {
+      const hasErr = results.some(t => /❌|失效|过期|未登录/.test(t));
+      __wetalkEnv.reportPulse('wetalk-checkin', hasErr ? 'warn' : 'ok', `${total}号完成`);
       notify(`🎉 全部完成 (${total}个账号)`, results.join('\n———\n'));
       $done();
     }).catch(err => {
+      __wetalkEnv.reportPulse('wetalk-checkin', 'fail', String(err.error || err).slice(0, 60));
       notify('❌ 任务异常', results.join('\n———\n') + '\n' + (err.error || String(err)));
       $done();
     });

@@ -161,7 +161,7 @@ function createEnv(name) {
       try { data = JSON.parse(get(k) || "{}") || {}; } catch {}
       if (typeof data !== "object" || Array.isArray(data)) data = {};
       data[String(id || name || "unknown").slice(0, 32)] = {
-        st: status === "warn" || status === "fail" ? status : "ok",
+        st: status === "warn" || status === "fail" || status === "expired" ? status : "ok",
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
@@ -1628,6 +1628,10 @@ async function run(deps = {}) {
     if (report.shouldNotify) {
       await notifyFn(report.title, report.sub, report.body);
     }
+    if (!cfg.dryRun && typeof envObj.reportPulse === "function") {
+      const pStatus = report.okCount === results.length ? "ok" : (report.okCount > 0 ? "warn" : "fail");
+      envObj.reportPulse("qingxiang-checkin", pStatus, report.sub);
+    }
     if (envObj.isNode && report.okCount === 0 && typeof process !== "undefined") {
       process.exitCode = 1;
     }
@@ -1636,6 +1640,9 @@ async function run(deps = {}) {
     const msg = describeError(err);
     if (envObj.isNode && typeof process !== "undefined") process.exitCode = 1;
     console.log(`[Qingxiang] 未捕获异常: ${msg}`);
+    if (typeof envObj.reportPulse === "function") {
+      envObj.reportPulse("qingxiang-checkin", "fail", msg.slice(0, 60));
+    }
     try {
       await notifyFn("轻享AI 签到异常", "运行中断", msg);
     } catch {}

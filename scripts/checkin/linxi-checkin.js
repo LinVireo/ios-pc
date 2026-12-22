@@ -152,7 +152,7 @@ function createEnv(name) {
       try { data = JSON.parse(get(k) || "{}") || {}; } catch {}
       if (typeof data !== "object" || Array.isArray(data)) data = {};
       data[String(id || name || "unknown").slice(0, 32)] = {
-        st: status === "warn" || status === "fail" ? status : "ok",
+        st: status === "warn" || status === "fail" || status === "expired" ? status : "ok",
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
@@ -1030,6 +1030,7 @@ async function run() {
       : "未配置账号：Loon 请在插件参数填写邮箱密码；QX 请通过 BoxJs/KV 配置 linxi_accounts；Node/青龙请配置 local/linxi_accounts.json 或 LINXI_ACCOUNTS";
     console.log(`[Linxi] ${tip}`);
     if (!cfg.slotMode && cfg.notifyOn) await dispatchNotify("林夕公益站签到", "未配置账号", tip);
+    env.reportPulse("linxi-checkin", "warn", "未配置账号");
     return env.done();
   }
 
@@ -1060,6 +1061,11 @@ async function run() {
   const sub = results.length === 1
     ? (okCount === 1 ? "执行完成" : "需关注/失败")
     : `成功 ${okCount}/${results.length}`;
+  env.reportPulse(
+    "linxi-checkin",
+    okCount === results.length ? "ok" : (okCount > 0 ? "warn" : "fail"),
+    sub
+  );
   if (cfg.notifyOn || okCount < results.length) {
     await dispatchNotify("林夕公益站 (k40)", sub, results.map((r) => r.line).join("\n"));
   }
