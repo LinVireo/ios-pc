@@ -693,28 +693,28 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
 .row-card{
   background:var(--surface);border-radius:16px;padding:15px 16px;min-width:0;max-width:100%;
   box-shadow:var(--shadow-card);
-  display:flex;align-items:flex-start;gap:13px;
+  display:flex;align-items:center;gap:14px;
   transition:transform .16s cubic-bezier(.22,1,.36,1),background .08s;
 }
 .row-card:hover{background:var(--surface-hover)}
 .row-card.dim{opacity:.56}
 .app-ico{
-  width:48px;height:48px;border-radius:12px;object-fit:cover;flex-shrink:0;
+  width:60px;height:60px;border-radius:15px;object-fit:cover;flex-shrink:0;
   background:var(--surface-2);cursor:pointer;
-  box-shadow:0 0 0 .5px var(--sep) inset, 0 2px 6px rgba(0,0,0,.06);
+  box-shadow:0 0 0 .5px var(--sep) inset, 0 3px 10px rgba(0,0,0,.08);
 }
 .app-ico.fb{
-  display:grid;place-items:center;font-weight:700;font-size:18px;
+  display:grid;place-items:center;font-weight:700;font-size:21px;
   color:var(--ink-2);background:var(--surface-2);
 }
 .row-body{min-width:0;flex:1;cursor:pointer}
 .row-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .app-name{
-  font-size:15.5px;font-weight:600;color:var(--ink);letter-spacing:-.018em;
+  font-size:16px;font-weight:600;color:var(--ink);letter-spacing:-.018em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .app-desc{
-  font-size:13px;color:var(--ink-2);margin-top:3px;line-height:1.45;
+  font-size:13.5px;color:var(--ink-2);margin-top:4px;line-height:1.4;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
 }
 /* Subtle typographic metadata line instead of noisy colored badges */
@@ -922,8 +922,8 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
   .search{flex:none;width:100%}
   .tabs{width:100%}
   .grid{grid-template-columns:minmax(0,1fr)}
-  .row-card{padding:13px 14px;gap:11px}
-  .app-ico{width:44px;height:44px;border-radius:11px}
+  .row-card{padding:14px 14px;gap:13px}
+  .app-ico{width:58px;height:58px;border-radius:14px}
   .get-btn{min-width:58px;padding:0 12px;font-size:12.5px}
   .btn-grid,.field-2{grid-template-columns:1fr}
 }

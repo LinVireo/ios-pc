@@ -1,5 +1,6 @@
 #!name = 什么值得买去红包
-#!desc = 零 JS 纯重写（Rewrite v2）：移除红包卡、异形横幅、开屏广告、搜索页红包与首页悬浮挂件，仅留正常内容（源自 Surge yisaings/smzdm.sgmodule）。
+#!desc = 零JS 去除什么值得买红包与悬浮挂件
+# 说明: 零 JS 纯重写（Rewrite v2）：移除红包卡、异形横幅、开屏广告、搜索页红包与首页悬浮挂件，仅留正常内容（源自 Surge yisaings/smzdm.sgmodule）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/84/b5/6b/84b56b01-4307-0403-bc65-26c500e63c77/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/256x256bb.jpg

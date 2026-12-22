@@ -111,6 +111,9 @@
       "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/ippure-check.js, tag=IPPure纯净度检测, img-url=checkmark.shield.fill.system, enabled=true"
     },
     {
+      "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/media-unlock-check.js, tag=流媒体解锁雷达, img-url=play.tv.fill.system, enabled=true"
+    },
+    {
       "config": "30 9 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js, tag=运行脉冲定时回传, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png, enabled=true"
     },
     {

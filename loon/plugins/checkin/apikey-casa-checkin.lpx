@@ -1,5 +1,6 @@
 #!name = 大肥鱼 (apikey.casa) 双号错峰签到
-#!desc = 免 MITM、无需 BoxJs：支持双账号邮箱登录与 Token 自动续期、独立出口节点隔离（防同 IP 关联）、非整点错峰定时与随机抖动延迟。
+#!desc = 免MITM 双账号自动续期与错峰签到
+# 说明: 免 MITM、无需 BoxJs：支持双账号邮箱登录与 Token 自动续期、独立出口节点隔离（防同 IP 关联）、非整点错峰定时与随机抖动延迟。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/apikey-casa.jpg

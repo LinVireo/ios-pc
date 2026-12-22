@@ -1,5 +1,6 @@
 #!name = Apple 智能与中文 Siri 分流
-#!desc = 零 MitM 零 JS 纯分流：保障中文 Siri 与普通话来电筛选真实 IP 直连，将 Apple Intelligence PCC 隐私云计算与区域准入独立分流至所选美区/AI 策略组（已刻意剔除 OpenAI/Claude/Gemini 通用 AI 域，绝不与主配置「🤖 AI 服务」物理隔离抢规则）。
+#!desc = 零MITM Apple智能分流与中文Siri直连
+# 说明: 零 MitM 零 JS 纯分流：保障中文 Siri 与普通话来电筛选真实 IP 直连，将 Apple Intelligence PCC 隐私云计算与区域准入独立分流至所选美区/AI 策略组（已刻意剔除 OpenAI/Claude/Gemini 通用 AI 域，绝不与主配置「🤖 AI 服务」物理隔离抢规则）。
 #!author = LinVireo (inspired by Kianuni/AppleFlow)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Apple.png

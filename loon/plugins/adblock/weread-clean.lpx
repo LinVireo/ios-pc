@@ -1,5 +1,6 @@
 #!name = 微信读书精简
-#!desc = 去除底部小红点、阅读页小圈子提示、评论分享数字与发现流推广卡片（源自 Surge Maasea/WeRead.sgmodule）。
+#!desc = 去除微信读书红点、小圈子与发现推广
+# 说明: 去除底部小红点、阅读页小圈子提示、评论分享数字与发现流推广卡片（源自 Surge Maasea/WeRead.sgmodule）。
 #!author = Maasea (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/da/2d/f2/da2df269-d100-27ef-8ebf-5657524bc02c/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/256x256bb.jpg

@@ -1,5 +1,6 @@
 #!name = B站每日签到
-#!desc = 免 MITM 证书：支持扫码登录或手动填写 Cookie（仅存本机），每日自动完成任务检查、分享(+5经验)与可选投币。
+#!desc = 免MITM B站每日签到、分享与可选投币
+# 说明: 免 MITM 证书：支持扫码登录或手动填写 Cookie（仅存本机），每日自动完成任务检查、分享(+5经验)与可选投币。
 #!author = zhiaon (v1.2.2, Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg

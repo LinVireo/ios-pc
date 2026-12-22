@@ -1,5 +1,6 @@
 #!name = 锅圈食汇签到与积分任务
-#!desc = 自动捕获锅圈食汇凭据，内置纯 JS 加解密每日定时完成签到与积分任务
+#!desc = 锅圈食汇自动抓包与每日积分签到
+# 说明: 自动捕获锅圈食汇凭据，内置纯 JS 加解密每日定时完成签到与积分任务
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e2/b7/0a/e2b70ae0-5e8d-b5ad-5eff-841355475e9d/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/256x256bb.jpg

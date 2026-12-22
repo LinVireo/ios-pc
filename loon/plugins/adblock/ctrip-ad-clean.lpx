@@ -1,5 +1,6 @@
 #!name = 携程去广告
-#!desc = 零 JS 纯重写（Rewrite v2）：清空 tripAds 广告位数据并拦截广告/上报域名，预订与交易接口不动（源自 Surge ctrip.sgmodule）。
+#!desc = 零JS 清除携程广告位与上报域名
+# 说明: 零 JS 纯重写（Rewrite v2）：清空 tripAds 广告位数据并拦截广告/上报域名，预订与交易接口不动（源自 Surge ctrip.sgmodule）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d3/54/fa/d354fa63-59cb-b16a-71f5-5cfe152b790d/AppIcon-0-0-1x_U007emarketing-0-5-0-85-220.png/256x256bb.jpg

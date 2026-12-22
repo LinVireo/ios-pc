@@ -1,5 +1,6 @@
 #!name = QQ 音乐绿钻成长值签到
-#!desc = 手动签到一次捕获参数，打开 App 自动静默刷新 Cookie，每日定时完成绿钻成长值签到。
+#!desc = QQ音乐静默刷新 Cookie 每日绿钻签到
+# 说明: 手动签到一次捕获参数，打开 App 自动静默刷新 Cookie，每日定时完成绿钻成长值签到。
 #!author = 怎么肥事 (deobfuscated & ported by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/9c/36/a3/9c36a3bf-36f8-beac-3ff4-eb0352093abd/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg

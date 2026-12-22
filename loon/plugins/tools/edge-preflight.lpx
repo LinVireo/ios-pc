@@ -1,5 +1,6 @@
 #!name = 随身网络与网关三合一预检 (Edge Preflight)
-#!desc = 免 MITM、零密钥、单次 3.5s 截止：一键并发体检「代理出口纯净度 + 公网基线延迟 + 内网/Tailscale 可达性 + 自有 AI 网关健康度」，支持节点/策略组长按触发与单插件手动运行；所有私有地址仅保存在本机插件参数，不入公开仓。
+#!desc = 免MITM 3.5秒并发体检出口、内网与网关
+# 说明: 免 MITM、零密钥、单次 3.5s 截止：一键并发体检「代理出口纯净度 + 公网基线延迟 + 内网/Tailscale 可达性 + 自有 AI 网关健康度」，支持节点/策略组长按触发与单插件手动运行；所有私有地址仅保存在本机插件参数，不入公开仓。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png

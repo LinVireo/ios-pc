@@ -1,5 +1,6 @@
 #!name = 奶茶多合一自动签到 (企迈系)
-#!desc = 支持霸王茶姬、沪上阿姨、益禾堂、丘大叔、老娘舅等企迈系小程序每日自动签到。
+#!desc = 霸王茶姬/沪上阿姨等奶茶小程序签到
+# 说明: 支持霸王茶姬、沪上阿姨、益禾堂、丘大叔、老娘舅等企迈系小程序每日自动签到。
 #!author = Sliverkiss (cleaned & ported by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/25/9f/4f/259f4fed-a107-5be4-111d-4422a839436c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg

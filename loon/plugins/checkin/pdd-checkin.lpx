@@ -1,5 +1,6 @@
 #!name = 拼多多每日打卡签到
-#!desc = 开启抓包开关后在拼多多百亿补贴页手动打卡一次保存请求，抓完即关；此后每日定时直连自动打卡。
+#!desc = 拼多多百亿补贴抓包后每日直连打卡
+# 说明: 开启抓包开关后在拼多多百亿补贴页手动打卡一次保存请求，抓完即关；此后每日定时直连自动打卡。
 #!author = Nono (cross-platform port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg

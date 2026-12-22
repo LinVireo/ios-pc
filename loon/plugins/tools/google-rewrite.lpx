@@ -1,5 +1,6 @@
 #!name = Safari 谷歌搜索重定向
-#!desc = 零 JS 纯重写：将 google.cn / g.cn 重定向至 www.google.com 并保留路径参数（源自 Surge GoogleRewrite.sgmodule）。
+#!desc = 零JS 将 google.cn/g.cn 重定向至国际版
+# 说明: 零 JS 纯重写：将 google.cn / g.cn 重定向至 www.google.com 并保留路径参数（源自 Surge GoogleRewrite.sgmodule）。
 #!author = Rabbit-Spec (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b8/46/ba/b846ba8e-5fec-0db3-290f-d779a78f016d/SuperG_ios26-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-0-0-0-85-220.png/256x256bb.jpg

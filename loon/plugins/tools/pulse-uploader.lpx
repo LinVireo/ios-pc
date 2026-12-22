@@ -1,5 +1,6 @@
 #!name = 运行脉冲定时回传（零快捷指令 · 免粘贴配对）
-#!desc = 免 MITM、无需配置 iPhone 快捷指令，支持电脑端 Tailscale 一次性扫码配对（响应拦截免手动粘贴 PAT，绕开虚拟域名）：每天定时读取本机 reportPulse() 记录并严格按白名单仅上传 {id, st, ts}（绝不外传 msg/昵称/Cookie/内网地址）至你的 GitHub 私有仓指定 Issue，无变化自动跳过，失败时才提醒。需在插件详情页确认开启「持久化存储」。
+#!desc = 免MITM 定时回传最小健康脉搏至私有仓
+# 说明: 免 MITM、无需配置 iPhone 快捷指令，支持电脑端 Tailscale 一次性扫码配对（响应拦截免手动粘贴 PAT，绕开虚拟域名）：每天定时读取本机 reportPulse() 记录并严格按白名单仅上传 {id, st, ts}（绝不外传 msg/昵称/Cookie/内网地址）至你的 GitHub 私有仓指定 Issue，无变化自动跳过，失败时才提醒。需在插件详情页确认开启「持久化存储」。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png
