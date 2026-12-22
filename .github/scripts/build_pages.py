@@ -1139,14 +1139,14 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
       </div>
       <div class="btn-grid">
         <button class="btn primary" onclick="runCheckinAnalyze()">本机脱敏解析并评级</button>
-        <a class="btn" href="https://github.com/LinVireo/ios-pc/actions/workflows/forge-checkin.yml" target="_blank" rel="noopener">打开 GitHub 一键建 PR</a>
+        <button class="btn" onclick="copyStudioOut('ckOut','脱敏参数')">复制脱敏参数（带回私有仓生成）</button>
       </div>
       <div class="box" id="ckGradeBox" hidden>
         <div class="box-head"><span>重放可行性评级</span></div>
         <div id="ckGrade"></div>
       </div>
       <div class="box" style="margin-bottom:0">
-        <div class="box-head"><span>云端 Forge 脱敏参数</span></div>
+        <div class="box-head"><span>私有仓单向构建脱敏参数</span></div>
         <pre class="code mono" id="ckOut">粘贴 URL / curl 后点击解析...</pre>
       </div>
     </div>
