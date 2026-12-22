@@ -1,5 +1,6 @@
 #!name = 随身全能本地控制面 (http://loon.panel)
-#!desc = 免 MITM、零密钥、v3 四路由随身驾驶舱：支持四大隔离业务组（AI/加密/海外支付/TikTok）按需探活与原地静默换节点、每日签到健康脉搏条、后台静默切模式/场景宏/30分钟全局直连防忘切守护、单域直连与代理对照速诊（防 SSRF）、防 CSRF 写保护（POST + X-Panel-Action）及 /menu.json 快捷指令联动。
+#!desc = 免MITM 随身网管台：切组、脉搏与速诊
+# 说明: 免 MITM、零密钥、v3 四路由随身驾驶舱：支持四大隔离业务组（AI/加密/海外支付/TikTok）按需探活与原地静默换节点、每日签到健康脉搏条、后台静默切模式/场景宏/30分钟全局直连防忘切守护、单域直连与代理对照速诊（防 SSRF）、防 CSRF 写保护（POST + X-Panel-Action）及 /menu.json 快捷指令联动。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/brand-icon-512.png

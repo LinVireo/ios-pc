@@ -1,5 +1,6 @@
 #!name = 淘宝淘金币每日签到
-#!desc = 开启抓包开关后在淘宝淘金币页手动签到一次保存请求，抓完即关；此后每日定时直连自动签到（mtop 签名过期时重开抓包刷新）。
+#!desc = 淘宝淘金币抓包后每日直连自动签到
+# 说明: 开启抓包开关后在淘宝淘金币页手动签到一次保存请求，抓完即关；此后每日定时直连自动签到（mtop 签名过期时重开抓包刷新）。
 #!author = Nono (cross-platform port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c3/c7/3a/c3c73a01-14c9-650a-1a47-98baecef9801/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.jpg

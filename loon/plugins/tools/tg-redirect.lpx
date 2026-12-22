@@ -1,5 +1,6 @@
 #!name = Telegram 第三方客户端外链跳转 (零JS)
-#!desc = 零 JS 纯重写（Rewrite v2）：将 t.me / telegram.me / telegram.dog 外链本地 302 跳转至指定 Telegram 客户端（支持官方/Nagram=tg、Swiftgram=sg、Turrit=turrit、iMe=ime、Nicegram=ng、Lingogram=lingo），完整覆盖频道、公开/私有消息、Topic 线程、邀请链接、手机号、贴纸、Emoji 与分享链接。首次若被 iOS Universal Link 拦截，长按链接选「新标签页打开」即可。
+#!desc = 零JS Telegram 外链本地直跳第三方客户端
+# 说明: 零 JS 纯重写（Rewrite v2）：将 t.me / telegram.me / telegram.dog 外链本地 302 跳转至指定 Telegram 客户端（支持官方/Nagram=tg、Swiftgram=sg、Turrit=turrit、iMe=ime、Nicegram=ng、Lingogram=lingo），完整覆盖频道、公开/私有消息、Topic 线程、邀请链接、手机号、贴纸、Emoji 与分享链接。首次若被 iOS Universal Link 拦截，长按链接选「新标签页打开」即可。
 #!author = 秦城二院彭医生 (synced by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Telegram.png

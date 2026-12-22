@@ -1,5 +1,6 @@
 #!name = 夸克网盘每日签到
-#!desc = 开启抓包开关后在夸克网盘点一次签到保存请求，抓完即关；此后每日定时直连重放签到领空间（跨平台同步 QX）。
+#!desc = 夸克网盘抓包保存后每日直连签领空间
+# 说明: 开启抓包开关后在夸克网盘点一次签到保存请求，抓完即关；此后每日定时直连重放签到领空间（跨平台同步 QX）。
 #!author = Nono (cross-platform port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fd/ea/f9/fdeaf920-c88f-2d8e-5fe6-2b360c2fbcfc/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg

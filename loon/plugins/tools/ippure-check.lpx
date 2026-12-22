@@ -1,5 +1,6 @@
 #!name = IPPure 节点纯净度检测
-#!desc = 免 MITM：在 Loon 节点/策略组一键检测当前出口 IP 归属、住宅/机房属性、原生/广播与风险评分。
+#!desc = 免MITM 一键查出口住宅属性与风控评分
+# 说明: 免 MITM：在 Loon 节点/策略组一键检测当前出口 IP 归属、住宅/机房属性、原生/广播与风险评分。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://ippure.com/apple-touch-icon.png

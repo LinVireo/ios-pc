@@ -6,9 +6,9 @@
 
 | 资源 | 说明 | 入口 |
 | --- | --- | --- |
-| [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **55 项**默认关闭插件（32 项上游精选 + 12 项去广告与 11 项工具；独立轻版 `edge-preflight` 已整合进全能控制面，按需单装） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
-| [QX 基线配置](qx/baseline.conf) | Quantumult X 1.9.1+ 低内存高稳基线（与 Loon 同源同步六大核心规则、IPv6 兜底、双 IP-DoH、**17 项**默认关闭本仓重写与 4 项交互诊断注释位） | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/baseline.conf) |
-| [QX 任务库 (Gallery)](qx/gallery.json) | 收录全部 32 项任务（26 项签到 + 6 项工具与节点交互诊断），支持 Quantumult X 1.0.29+ 官方一键导入 Task Gallery（自动关联抓包 addons） | [QX 一键导入](https://quantumult.app/x/open-app/ui?module=gallery&type=task&action=add&content=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Fqx%2Fgallery.json%22%5D) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/gallery.json) |
+| [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **56 项**默认关闭插件（32 项上游精选 + 12 项去广告与 12 项工具；独立轻版 `edge-preflight` 已整合进全能控制面，按需单装） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
+| [QX 基线配置](qx/baseline.conf) | Quantumult X 1.9.1+ 低内存高稳基线（与 Loon 同源同步六大核心规则、IPv6 兜底、双 IP-DoH、**17 项**默认关闭本仓重写与 5 项交互诊断注释位） | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/baseline.conf) |
+| [QX 任务库 (Gallery)](qx/gallery.json) | 收录全部 33 项任务（26 项签到 + 7 项工具与节点交互诊断），支持 Quantumult X 1.0.29+ 官方一键导入 Task Gallery（自动关联抓包 addons） | [QX 一键导入](https://quantumult.app/x/open-app/ui?module=gallery&type=task&action=add&content=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Fqx%2Fgallery.json%22%5D) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/gallery.json) |
 | 随身装机商店 (GitHub Pages) | 24 小时免电脑手机一键搜索/看源码，支持 Loon 与 QX 双端一键导入 | [打开装机站](https://linvireo.github.io/ios-pc/) |
 | [BoxJs 凭据订阅](boxjs/ios-pc.boxjs.json) | 手机端直接查看、备份或一键清空 6 套抓包重放签到的已存请求，免电脑重置凭据 | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/boxjs/ios-pc.boxjs.json) |
 
@@ -39,13 +39,14 @@
 
 ---
 
-## 网络诊断与工具（13）
+## 网络诊断与工具（14）
 
-> 以下 13 项工具中，11 项已预置在 `loon/loon.conf`（默认关闭）；`edge-preflight`（已整合进全能控制面）与 `pulse-uploader`（手机脉冲回传）为独立单装项。
+> 以下 14 项工具中，12 项已预置在 `loon/loon.conf`（默认关闭）；`edge-preflight`（已整合进全能控制面）与 `pulse-uploader`（手机脉冲回传）为独立单装项。
 
 | 插件 | 说明 | 导入 |
 | --- | --- | --- |
 | [Apple 智能与中文 Siri 分流](loon/plugins/tools/apple-intelligence-route.lpx) | 零 MITM 零 JS 纯分流：中文 Siri 与来电筛选真实 IP 直连，Apple Intelligence PCC 隐私云计算走美区/AI 组，不抢主配置 AI 规则（免 MITM；QX 规则仅含 PCC 域，中文 Siri 直连与真实 IP 须按需配入 `[filter_local]`/`dns_exclusion_list`） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fapple-intelligence-route.lpx) · [QX 规则](qx/rules/apple-intelligence.list) |
+| [流媒体解锁与纯净度雷达](loon/plugins/tools/media-unlock-check.lpx) | 免 MITM 一键并发测 Netflix（完整/自制）、Disney+、YouTube 送中、TikTok 地区与 IPPure 出口纯净度 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fmedia-unlock-check.lpx) · [QX](qx/rewrites/tools/media-unlock-check.snippet) |
 | [ChatGPT 可用性检测](loon/plugins/tools/chatgpt-check.lpx) | 探测 ChatGPT 网页端、会话接口与 OpenAI API 可用性及出口地区（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fchatgpt-check.lpx) · [QX](qx/rewrites/tools/chatgpt-check.snippet) |
 | [IPPure 节点纯净度检测](loon/plugins/tools/ippure-check.lpx) | 独立轻版（已整合进「随身本地控制面」，仅需单测出口 IP 纯净度时单装；免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fippure-check.lpx) · [QX](qx/rewrites/tools/ippure-check.snippet) |
 | [随身网络与网关三合一预检](loon/plugins/tools/edge-preflight.lpx) | 独立轻版（已整合进「随身本地控制面」，仅需极简节点长按预检时单装；免 MITM、零密钥） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fedge-preflight.lpx) · [QX](qx/rewrites/tools/edge-preflight.snippet) |

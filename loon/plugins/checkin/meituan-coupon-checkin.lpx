@@ -1,5 +1,6 @@
 #!name = 美团外卖每日领券
-#!desc = 开启抓包开关后在美团外卖会员页手动领一次券保存请求，抓完即关；此后每日定时直连自动领券。
+#!desc = 美团外卖抓包保存后每日直连自动领券
+# 说明: 开启抓包开关后在美团外卖会员页手动领一次券保存请求，抓完即关；此后每日定时直连自动领券。
 #!author = Nono (cross-platform port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8d/a7/7a/8da77abf-ab16-05f2-9968-4664e0376795/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-85-220.png/256x256bb.jpg
