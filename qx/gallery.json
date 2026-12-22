@@ -47,6 +47,10 @@
       "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/nio-checkin.snippet"
     },
     {
+      "config": "1 0 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js, tag=NodeSeek签到, img-url=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/nodeseek.png, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/nodeseek-checkin.snippet"
+    },
+    {
       "config": "20 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/pdd-checkin.js, tag=拼多多每日打卡签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg, enabled=true",
       "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/pdd-checkin.snippet"
     },
@@ -88,6 +92,10 @@
     {
       "config": "20 8,20 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wetalk-checkin.js, tag=WeTalk 自动签到与视频奖励, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/45/e6/49/45e64994-7147-60c8-6e7a-9c35f15afd20/AppIcon-WeTalk-1x_U007emarketing-0-5-0-sRGB-85-220-0.png/256x256bb.jpg, enabled=true",
       "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/wetalk-checkin.snippet"
+    },
+    {
+      "config": "15 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js, tag=歪麦霸王餐签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/79/48/a4/7948a4cb-299a-1df3-314a-f80a254d402e/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/256x256bb.jpg, enabled=true",
+      "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/wmbwc-checkin.snippet"
     },
     {
       "config": "35 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wxnwhchd-checkin.js, tag=皖小能与芜湖充换电签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/63/54/99/6354995d-b0a0-1560-de57-716ba7754153/AppIcon-1x_U007ephone-0-1-0-sRGB-85-220-0.jpeg/256x256bb.jpg, enabled=true",

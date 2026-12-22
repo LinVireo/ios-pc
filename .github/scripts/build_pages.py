@@ -29,6 +29,75 @@ CATEGORY_LABELS = {
     "checkin": "签到",
 }
 
+SUBGROUP_DEFS: list[tuple[str, str, int]] = [
+    ("ai-relay", "AI 与公益站", 10),
+    ("commerce-life", "电商外卖与生活", 11),
+    ("media-community", "影音网盘与社区", 12),
+    ("travel-telecom", "出行通信与充电", 13),
+    ("zerojs-clean", "零 JS 轻量净化", 20),
+    ("deep-clean", "深度脚本净化", 21),
+    ("panel-diag", "控制面与诊断", 30),
+    ("route-enhance", "路由隐私与增强", 31),
+]
+SUBGROUP_LABEL = {k: lbl for k, lbl, _ in SUBGROUP_DEFS}
+SUBGROUP_RANK = {k: rk for k, _, rk in SUBGROUP_DEFS}
+
+PLUGIN_SUBGROUP_MAP: dict[str, str] = {
+    # checkin: AI & relay
+    "checkin/qingxiang-checkin": "ai-relay",
+    "checkin/linxi-checkin": "ai-relay",
+    "checkin/apikey-casa-checkin": "ai-relay",
+    # checkin: commerce & life
+    "checkin/taobao-coin-checkin": "commerce-life",
+    "checkin/pdd-checkin": "commerce-life",
+    "checkin/meituan-coupon-checkin": "commerce-life",
+    "checkin/gqsh-checkin": "commerce-life",
+    "checkin/mixc-checkin": "commerce-life",
+    "checkin/wmbwc-checkin": "commerce-life",
+    "checkin/tea-milk-checkin": "commerce-life",
+    "checkin/lkxdyf-checkin": "commerce-life",
+    # checkin: media, cloud & community
+    "checkin/bili-checkin": "media-community",
+    "checkin/bili-hot-rank": "media-community",
+    "checkin/qqmusic-checkin": "media-community",
+    "checkin/quark-drive-checkin": "media-community",
+    "checkin/quark-scan-checkin": "media-community",
+    "checkin/nodeseek-checkin": "media-community",
+    "checkin/hongze-checkin": "media-community",
+    "checkin/sly-checkin": "media-community",
+    # checkin: travel, telecom & charging
+    "checkin/tongcheng-checkin": "travel-telecom",
+    "checkin/nio-checkin": "travel-telecom",
+    "checkin/pingme-checkin": "travel-telecom",
+    "checkin/wetalk-checkin": "travel-telecom",
+    "checkin/laichong-checkin": "travel-telecom",
+    "checkin/wxnwhchd-checkin": "travel-telecom",
+    "checkin/calshot-checkin": "travel-telecom",
+    # tools: panel & diag
+    "tools/loon-panel": "panel-diag",
+    "tools/dns-doctor": "panel-diag",
+    "tools/chatgpt-check": "panel-diag",
+    "tools/loon-speedtest": "panel-diag",
+    "tools/edge-preflight": "panel-diag",
+    "tools/ippure-check": "panel-diag",
+    # tools: route & enhance
+    "tools/apple-intelligence-route": "route-enhance",
+    "tools/tg-redirect": "route-enhance",
+    "tools/url-tracking-clean": "route-enhance",
+    "tools/google-rewrite": "route-enhance",
+    "tools/network-auto-switch": "route-enhance",
+    "tools/siri-llm": "route-enhance",
+}
+
+def resolve_subgroup(rel_sub: str, cat: str, zero_js: bool) -> str:
+    if rel_sub in PLUGIN_SUBGROUP_MAP:
+        return PLUGIN_SUBGROUP_MAP[rel_sub]
+    if cat == "adblock":
+        return "zerojs-clean" if zero_js else "deep-clean"
+    if cat == "checkin":
+        return "commerce-life"
+    return "route-enhance"
+
 SUPERSEDED_BY_PANEL: dict[str, str] = {
     "tools/edge-preflight": "已整合进「随身全能网管台 (loon-panel)」，仅需独立长按单测时选用",
     "tools/ippure-check": "出口纯净度探测已内置于「随身全能网管台 (loon-panel)」，仅需单测 IPPure 时选用",
@@ -155,6 +224,7 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
     pos_hosts = [h for h in hosts if not h.startswith("-")]
     zero_js = not has_script
     weight = 1 if (zero_js and len(pos_hosts) == 0) else (2 if zero_js else (3 if len(pos_hosts) == 0 else 4))
+    sub_group = resolve_subgroup(rel_sub, cat, zero_js)
     git_date, git_msg = git_last_modified(path, root)
     updated_at = git_date or meta.get("date") or ""
 
@@ -162,6 +232,9 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
         "id": rel_sub,
         "category": cat,
         "categoryLabel": CATEGORY_LABELS.get(cat, cat),
+        "subGroup": sub_group,
+        "subGroupLabel": SUBGROUP_LABEL.get(sub_group, CATEGORY_LABELS.get(cat, cat)),
+        "subGroupRank": SUBGROUP_RANK.get(sub_group, 99),
         "name": name,
         "desc": meta.get("desc") or "",
         "author": meta.get("author") or "",
@@ -198,6 +271,7 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
     items.sort(key=lambda x: (
         bool(x["supersededNote"]),
         cat_rank.get(str(x["category"]), 9),
+        int(x.get("subGroupRank", 99)),
         int(x.get("weight", 2)),
         str(x["name"]).casefold(),
         str(x["id"]),
@@ -578,6 +652,13 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
 .badge-ok{font-size:11.5px;font-weight:600;color:var(--green);flex-shrink:0}
 
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:64px 16px;font-size:15px}
+.group-hdr{
+  grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;
+  padding:12px 2px 4px;margin-top:4px;border-bottom:.5px solid var(--sep);
+}
+.group-hdr:first-child{margin-top:0;padding-top:2px}
+.group-title{font-size:13px;font-weight:700;color:var(--ink-2);letter-spacing:-.01em}
+.group-cnt{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .foot{
   margin-top:44px;padding-top:20px;border-top:.5px solid var(--sep);
   display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
@@ -723,7 +804,8 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
     <div class="box" id="stackConflicts"></div>
     <div id="stackList"></div>
     <div class="btn-grid" style="margin-top:12px;margin-bottom:0">
-      <button class="btn" onclick="copyStackUrls()">复制已选链接清单</button>
+      <button class="btn primary" onclick="copyStackLoonSnippet()">复制 Loon [Plugin] 片段</button>
+      <button class="btn" onclick="copyStackUrls()">复制纯链接清单</button>
       <button class="btn" onclick="clearStack()">清空设备栈</button>
     </div>
   </div>
@@ -970,6 +1052,7 @@ function renderTabs(c){
     ['checkin', `签到 (${c.checkin})`],
     ['adblock', `去广告 (${c.adblock})`],
     ['tools', `工具 (${c.tools})`],
+    ['stack', STATE.stack.size ? `设备栈 (${STATE.stack.size})` : `设备栈`],
     ['zerojs', `零 JS`],
     ['nomitm', `免 MITM`],
   ];
@@ -1009,14 +1092,16 @@ function render(){
   renderTabs(CATALOG.counts);
   const q = STATE.q.trim().toLowerCase();
   const matched = CATALOG.plugins.filter(p => {
+    if (STATE.tab === 'stack' && !STATE.stack.has(p.id)) return false;
     if (STATE.tab === 'zerojs' && !p.zeroJs) return false;
     if (STATE.tab === 'nomitm' && !p.noMitm) return false;
     if (['checkin','adblock','tools'].includes(STATE.tab) && p.category !== STATE.tab) return false;
     if (!q) return true;
-    return [p.name, p.desc, p.id, p.tag, ...(p.mitmHosts || [])].join(' ').toLowerCase().includes(q);
+    return [p.name, p.desc, p.id, p.tag, p.subGroupLabel || '', ...(p.mitmHosts || [])].join(' ').toLowerCase().includes(q);
   });
   const activeList = matched.filter(p => !p.supersededNote).sort((a, b) =>
     (CAT_RANK[a.category] ?? 9) - (CAT_RANK[b.category] ?? 9)
+    || (a.subGroupRank ?? 99) - (b.subGroupRank ?? 99)
     || (a.weight ?? 2) - (b.weight ?? 2)
     || cmpName(a.name, b.name)
     || a.id.localeCompare(b.id)
@@ -1029,7 +1114,25 @@ function render(){
 
   document.getElementById('countLabel').textContent = `显示 ${activeList.length} 项现役插件 · ${STATE.client === 'qx' ? 'Quantumult X' : 'Loon'} 模式`;
   const grid = document.getElementById('grid');
-  grid.innerHTML = activeList.length ? activeList.map(cardHtml).join('') : '<div class="empty">没有找到匹配的现役插件</div>';
+  if (!activeList.length) {
+    grid.innerHTML = `<div class="empty">${STATE.tab === 'stack' ? '设备栈为空，点击任意插件右下角「+ 栈」加入' : '没有找到匹配的现役插件'}</div>`;
+  } else if (!q && STATE.tab !== 'stack') {
+    const groups = new Map();
+    for (const p of activeList) {
+      const key = p.subGroupLabel || p.categoryLabel || '其他';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(p);
+    }
+    const showHdr = groups.size > 1;
+    let html = '';
+    for (const [gLbl, arr] of groups.entries()) {
+      if (showHdr) html += `<div class="group-hdr"><span class="group-title">${esc(gLbl)}</span><span class="group-cnt">${arr.length} 项</span></div>`;
+      html += arr.map(cardHtml).join('');
+    }
+    grid.innerHTML = html;
+  } else {
+    grid.innerHTML = activeList.map(cardHtml).join('');
+  }
 
   const archWrap = document.getElementById('archivedWrap');
   if (archivedList.length) {
@@ -1102,6 +1205,16 @@ function copyStackUrls(){
   const isQx = STATE.client === 'qx';
   const lines = picked.map(p => (isQx && p.qxUrl ? p.qxUrl : p.loonUrl));
   copyText(lines.join('\n'), `${lines.length} 条插件链接`);
+}
+function copyStackLoonSnippet(){
+  const picked = pickedStack();
+  if (!picked.length) { toast('设备栈为空'); return; }
+  const lines = picked.map(p => {
+    const tag = String(p.name || p.id).replace(/,/g, ' ');
+    const pol = p.category === 'tools' && p.id.endsWith('loon-panel') ? 'DIRECT' : '🚀 节点选择';
+    return `${p.loonUrl},policy=${pol},tag=${tag},pin=false,enabled=true`;
+  });
+  copyText(`[Plugin]\n${lines.join('\n')}`, `${lines.length} 条 Loon [Plugin] 片段`);
 }
 function clearStack(){
   STATE.stack.clear(); saveStack(); render(); openStack(); toast('已清空设备栈');

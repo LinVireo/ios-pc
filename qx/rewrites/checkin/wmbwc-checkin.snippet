@@ -1,6 +1,6 @@
 #!name = 歪麦霸王餐自动签到与视频任务
 #!desc = 明文纯 JS AES 版：进入「我的」页面捕获凭据；定时任务请添加到 [task_local]：
-#!  15 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js, tag=歪麦霸王餐签到, enabled=true
+#!task_local = 15 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js, tag=歪麦霸王餐签到, enabled=true
 #!author = zv201413 (synced by LinVireo)
 
 ^https:\/\/wmapp-api\.waimaimingtang\.com\/api\/api\/v2\/user\/api_user_info_one url script-request-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/wmbwc-checkin.js
