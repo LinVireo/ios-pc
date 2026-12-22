@@ -1,5 +1,5 @@
 #!name = 随身全能本地控制面 (http://loon.panel)
-#!desc = 免 MITM、零密钥、三合一随身网管台：本地拦截 http://loon.panel/ 提供网页控制台（静默切模式、网页内一键三合一预检、网络时光机最近 10 次切网延迟对比）与 /menu.json 动态菜单；如需 QX 后台静默切模式/长按预检/自动时光机，可按需将同一脚本挂载至 [http_backend]（path=^/(?:api/|menu\.json|panel|$)）与 [task_local]（event-interaction / event-network）
+#!desc = 免 MITM、零密钥、v3 四路由随身驾驶舱：本地拦截 http://loon.panel/ 提供网页控制台（四大隔离业务组只读探活、每日签到脉搏条、防 CSRF 写接口、单域速诊、三合一预检与 /menu.json）；QX 运行时因无公开策略组热写 API，隔离业务组自动受控降级为只读探活 + App 内切换（已登记 tools/verify_parity.py），如需静默切模式/长按预检/自动时光机可挂载至 [http_backend] 与 [task_local]
 #!author = LinVireo
 
 ^http:\/\/loon\.panel(?:\/.*)?$ url script-echo-response https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/loon-panel.js

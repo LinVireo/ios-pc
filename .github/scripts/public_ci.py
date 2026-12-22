@@ -57,7 +57,7 @@ EXPECTED_LOON_SECTIONS = [
     "[Plugin]", "[MITM]",
 ]
 
-PUBLIC_SCAN_DIRS = ("loon", "qx", "rules", "scripts", "boxjs", "intent", "policy", "evals", ".github")
+PUBLIC_SCAN_DIRS = ("loon", "qx", "rules", "scripts", "boxjs", "intent", "policy", "evals", "memory", ".github")
 PUBLIC_SCAN_FILES = ("README.md",)
 
 PRIVACY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -68,6 +68,11 @@ PRIVACY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Private tailnet hostname", re.compile(r"(?i)tail[a-f0-9]{6,}\.ts\.net")),
     ("Private sync domain", re.compile(r"(?i)sync\.0xlin\.uk")),
     ("URnetwork hosted proxy host", re.compile(r"(?i)\.bringyour\.com\b")),
+    ("PEM private key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
+    ("OpenAI/Anthropic key", re.compile(r"\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}\b")),
+    ("GitHub PAT", re.compile(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}\b")),
+    ("NVIDIA key", re.compile(r"\bnvapi-[A-Za-z0-9_-]{20,}\b")),
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b")),
     ("Subscription token query", re.compile(r"(?i)https?://(?!example\.com\b)[^/\s]+/[^\s,]*[?&]token=[A-Za-z0-9._-]{8,}")),
 ]
 
@@ -255,6 +260,13 @@ def cmd_check() -> None:
                     fail(f"qx/baseline.conf {sec} missing local file: {rel}")
             if not re.search(r"\benabled\s*=\s*false\b", line, re.I):
                 fail(f"qx/baseline.conf {sec} must default to enabled=false: {line}")
+
+    # 5. Panel size redline gate (<= 35KB compiled)
+    panel_js = ROOT / "scripts" / "tools" / "loon-panel.js"
+    if panel_js.is_file():
+        panel_bytes = panel_js.stat().st_size
+        if panel_bytes > 35 * 1024:
+            fail(f"scripts/tools/loon-panel.js exceeds 35KB redline: {panel_bytes} bytes")
 
     print(
         f"PUBLIC CI PASS: scanned={len(scan_targets)} files, "

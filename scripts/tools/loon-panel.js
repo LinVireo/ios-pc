@@ -1,61 +1,33 @@
 /**
- * 随身全能本地控制面 v2（http://loon.panel/）
- * 一脚本三合一：本地控制面 + 三合一网络/网关预检 + 网络时光机（最近 10 次切网延迟基线）
- * 兼容：Loon（request / generic / network-changed）+ Quantumult X（script-echo-response / [http_backend] / event-interaction / event-network）
- *
- * HTTP 路由（全本地内存响应，免 MITM、零密钥、CSRF 同源拦截）：
- *   - GET /                  -> 自适应浅/深色全能网管 Web App（Safari 可「添加到主屏幕」）
- *   - GET /menu.json         -> 动态 JSON 菜单字典（供 iOS 18 控制中心 5 行万能快捷指令拉取）
- *   - GET /api/status        -> 当前平台、运行模式与 Wi-Fi SSID
- *   - GET /api/mode/<mode>   -> 后台静默切换运行模式（direct | filter | proxy，不弹 App 前台）
- *   - GET /api/preflight     -> 并发执行三合一预检（出口纯净度 + 公网 204 基线 + 内网/Tailscale + 自有 AI 网关）
- *   - GET /api/history       -> 读取网络时光机最近 10 次切网匿名指标与基线对比
- *   - GET /api/history/clear -> 清空时光机历史记录
- *
- * 非 HTTP 触发：
- *   - Loon generic / QX event-interaction（Action=preflight 或节点长按）-> 输出三合一预检卡片
- *   - Loon network-changed / QX event-network -> 静默记录最近 10 次匿名切网延迟（10 秒防抖，不弹通知、不存正文）
+ * 随身全能本地控制面 v3（http://loon.panel/）
+ * 四路由：静态HTML壳(≤18KB)+内存/api/state+按需/api/probe+防CSRF POST/api/action
+ * 红线：编译≤35KB · POST+X-Panel-Action:1 · network-changed≥60s · 私有探活零硬编码
  */
 // === SHIM:BEGIN (single source: shared/shim.js — do not hand-edit inlined copies) ===
 function createEnv(name) {
   const g = globalThis;
-  const isLoon = g.$loon !== undefined;
-  const isSurge = g.$httpClient !== undefined && !isLoon;
+  const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
   const isQX = !isLoon && !isSurge && g.$task !== undefined;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
-  let platform = "Unknown";
-  if (isLoon) platform = "Loon";
-  else if (isQX) platform = "QX";
-  else if (isSurge) platform = "Surge";
-  else if (isNode) platform = "Node";
+  const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
+  const safeDecode = (s) => { try { return decodeURIComponent(s.replace(/\+/g, " ")); } catch { return s; } };
 
-  const safeDecode = (s) => {
-    try { return decodeURIComponent(s.replace(/\+/g, " ")); } catch { return s; }
-  };
-
-  const parseArgs = () => {
+  const args = (() => {
     const rawArg = g.$argument;
-    if (rawArg === undefined || rawArg === null || rawArg === "") return {};
+    if (rawArg == null || rawArg === "") return {};
     if (typeof rawArg === "object") return rawArg;
     const raw = String(rawArg).trim();
-    if (raw.startsWith("{")) {
-      try { return JSON.parse(raw); } catch { return {}; }
-    }
+    if (raw.startsWith("{")) { try { return JSON.parse(raw); } catch { return {}; } }
     const out = {};
     for (const part of raw.split("&")) {
       const idx = part.indexOf("=");
       if (idx > 0) out[safeDecode(part.slice(0, idx))] = safeDecode(part.slice(idx + 1));
     }
     return out;
-  };
-  const args = parseArgs();
+  })();
 
-  const get = (key) => {
-    if (isQX) return $prefs.valueForKey(key);
-    if (isLoon || isSurge) return $persistentStore.read(key);
-    return key in memStore ? memStore[key] : process.env[key];
-  };
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
 
   const set = (key, val) => {
     if (val == null) {
@@ -72,78 +44,42 @@ function createEnv(name) {
     return true;
   };
 
-  // 参数降级链: Loon $argument -> KV/BoxJs 持久化 -> Node env -> 默认值
   const arg = (key, fallback = "") => {
-    if (args[key] !== undefined && args[key] !== null && args[key] !== "") return args[key];
+    if (args[key] != null && args[key] !== "") return args[key];
     const stored = get(key);
-    if (stored !== undefined && stored !== null && stored !== "") return stored;
-    return fallback;
+    return stored != null && stored !== "" ? stored : fallback;
   };
 
-  // timeout 统一使用毫秒（默认 10000ms）；内部按平台换算：Loon(毫秒，官方文档 §7.2)、Surge(秒)、QX(毫秒)、Node AbortSignal
+  // timeout 统一毫秒：Loon(ms)、Surge(s)、QX(ms+JS兜底)、Node(AbortSignal)
   const http = (opts) => {
     const base = typeof opts === "string" ? { url: opts, method: "GET" } : { method: "GET", ...opts };
     const method = String(base.method || "GET").toUpperCase();
     const timeoutMs = Number(base.timeout) > 0 ? Number(base.timeout) : 10000;
     const headers = { ...(base.headers || {}) };
     let body = base.body;
-    if (body !== undefined && body !== null && typeof body === "object" && !(body instanceof Uint8Array)) {
+    if (body != null && typeof body === "object" && !(body instanceof Uint8Array)) {
       body = JSON.stringify(body);
-      if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-type")) {
-        headers["Content-Type"] = "application/json";
-      }
+      if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-type")) headers["Content-Type"] = "application/json";
     }
     if (isQX) {
-      // 官方 sample.conf L362 / sample-task.js：QX 默认 HTTP 超时 10s 且无公开单次 timeout 字段，
-      // 此处保留 timeout 字段透传并以 JS 侧 setTimeout 兜底防止无限挂起；
-      // 注意：iOS JSC 下可能无 clearTimeout（见 bili-checkin.js 实锤），必须做 typeof 守卫，
-      // 且用 settled 锁避免超时后底层晚到 reject 引发 UnhandledPromiseRejection。
       const qxReq = { url: base.url, method, headers, timeout: timeoutMs };
-      if (body !== undefined && body !== null && method !== "GET" && method !== "HEAD") qxReq.body = body;
+      if (body != null && method !== "GET" && method !== "HEAD") qxReq.body = body;
       if (base.opts) qxReq.opts = base.opts;
       return new Promise((resolve, reject) => {
-        let settled = false;
-        let timerId = null;
-        const clear = () => {
-          if (timerId !== null && typeof clearTimeout === "function") {
-            try { clearTimeout(timerId); } catch {}
-            timerId = null;
-          }
-        };
-        if (typeof setTimeout === "function") {
-          timerId = setTimeout(() => {
-            if (settled) return;
-            settled = true;
-            reject(new Error(`QX fetch timeout after ${timeoutMs}ms`));
-          }, timeoutMs);
-        }
+        let settled = false, tid = null;
+        const clr = () => { if (tid !== null && typeof clearTimeout === "function") { try { clearTimeout(tid); } catch {} tid = null; } };
+        if (typeof setTimeout === "function") tid = setTimeout(() => { if (!settled) { settled = true; reject(new Error(`QX fetch timeout after ${timeoutMs}ms`)); } }, timeoutMs);
         $task.fetch(qxReq).then(
-          (r) => {
-            if (settled) return;
-            settled = true;
-            clear();
-            resolve({ status: r.statusCode ?? r.status ?? 0, headers: r.headers || {}, body: r.body || "" });
-          },
-          (e) => {
-            if (settled) return;
-            settled = true;
-            clear();
-            reject(e);
-          }
+          (r) => { if (!settled) { settled = true; clr(); resolve({ status: r.statusCode ?? r.status ?? 0, headers: r.headers || {}, body: r.body || "" }); } },
+          (e) => { if (!settled) { settled = true; clr(); reject(e); } }
         );
       });
     }
     if (isLoon || isSurge) {
       const fn = $httpClient[method.toLowerCase()];
-      if (typeof fn !== "function") {
-        return Promise.reject(new Error(`Unsupported HTTP method on ${platform}: ${method}`));
-      }
-      const req = {
-        url: base.url,
-        headers,
-        timeout: isLoon ? timeoutMs : Math.max(1, Math.ceil(timeoutMs / 1000)),
-      };
-      if (body !== undefined && body !== null && method !== "GET" && method !== "HEAD") req.body = body;
+      if (typeof fn !== "function") return Promise.reject(new Error(`Unsupported HTTP method on ${platform}: ${method}`));
+      const req = { url: base.url, headers, timeout: isLoon ? timeoutMs : Math.max(1, Math.ceil(timeoutMs / 1000)) };
+      if (body != null && method !== "GET" && method !== "HEAD") req.body = body;
       if (base.node) req.node = base.node;
       else if (isLoon && base.opts?.policy) req.node = base.opts.policy;
       if (base.policy) req.policy = base.policy;
@@ -157,21 +93,14 @@ function createEnv(name) {
         if (base.alpn) req.alpn = base.alpn;
       }
       return new Promise((resolve, reject) => {
-        fn.call($httpClient, req, (err, resp, respBody) => {
-          if (err) reject(err);
-          else resolve({ status: resp?.status ?? resp?.statusCode ?? 0, headers: resp?.headers || {}, body: respBody ?? resp?.body ?? "" });
-        });
+        fn.call($httpClient, req, (err, resp, respBody) => err ? reject(err) : resolve({ status: resp?.status ?? resp?.statusCode ?? 0, headers: resp?.headers || {}, body: respBody ?? resp?.body ?? "" }));
       });
     }
     if (isNode && typeof fetch === "function") {
-      const init = {
-        method,
-        headers,
-        body: method === "GET" || method === "HEAD" ? undefined : body,
+      return fetch(base.url, {
+        method, headers, body: method === "GET" || method === "HEAD" ? undefined : body,
         signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
-      };
-      return fetch(base.url, init)
-        .then(async (r) => ({ status: r.status, headers: Object.fromEntries(r.headers.entries()), body: await r.text() }));
+      }).then(async (r) => ({ status: r.status, headers: Object.fromEntries(r.headers.entries()), body: await r.text() }));
     }
     return Promise.reject(new Error(`Unsupported runtime: ${platform}`));
   };
@@ -181,954 +110,294 @@ function createEnv(name) {
       if (attach && typeof attach === "object") {
         const opt = {};
         for (const [k, v] of Object.entries(attach)) {
-          if (v === undefined || v === null || v === "") continue;
-          if (k === "openUrl") opt["open-url"] = v;
-          else if (k === "mediaUrl") opt["media-url"] = v;
-          else if (k === "clipboard") opt["update-pasteboard"] = v;
-          else opt[k] = v;
+          if (v == null || v === "") continue;
+          opt[k === "openUrl" ? "open-url" : k === "mediaUrl" ? "media-url" : k === "clipboard" ? "update-pasteboard" : k] = v;
         }
         $notify(title, subtitle, body, Object.keys(opt).length ? opt : undefined);
-      } else if (attach) {
-        $notify(title, subtitle, body, attach);
-      } else {
-        $notify(title, subtitle, body);
-      }
+      } else $notify(title, subtitle, body, attach || undefined);
     } else if (isLoon || isSurge) {
       if (attach && typeof attach === "object") {
-        const media = attach["media-url"] || attach.mediaUrl;
-        const open = attach["open-url"] || attach.openUrl;
-        const clip = attach.clipboard || attach["update-pasteboard"];
-        const opt = {};
-        if (media) opt.mediaUrl = media;
-        if (open) opt.openUrl = open;
-        if (clip) opt.clipboard = clip;
+        const opt = {}, m = attach["media-url"] || attach.mediaUrl, o = attach["open-url"] || attach.openUrl, c = attach.clipboard || attach["update-pasteboard"];
+        if (m) opt.mediaUrl = m;
+        if (o) opt.openUrl = o;
+        if (c) opt.clipboard = c;
         $notification.post(title, subtitle, body, Object.keys(opt).length ? opt : undefined);
-      } else {
-        $notification.post(title, subtitle, body);
-      }
-    } else {
-      console.log(`[NOTIFY:${name}] ${[title, subtitle, body].filter(Boolean).join(" | ")}`);
-    }
+      } else $notification.post(title, subtitle, body);
+    } else console.log(`[NOTIFY:${name}] ${[title, subtitle, body].filter(Boolean).join(" | ")}`);
   };
 
-  const done = (val = {}) => {
-    if (typeof g.$done === "function") g.$done(val);
-    else console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
+  const reportPulse = (id, status, brief = "") => {
+    try {
+      const k = "iospc.pulse.v1";
+      let data = {};
+      try { data = JSON.parse(get(k) || "{}") || {}; } catch {}
+      if (typeof data !== "object" || Array.isArray(data)) data = {};
+      data[String(id || name || "unknown").slice(0, 32)] = {
+        st: status === "warn" || status === "fail" ? status : "ok",
+        msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
+        ts: Date.now(),
+      };
+      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      if (out.length <= 4096) set(k, out);
+    } catch {}
   };
 
-  return { name, platform, isQX, isLoon, isSurge, isNode, get, set, arg, http, notify, done };
+  const caps = {
+    canReadConfig: Boolean(isLoon && g.$config && typeof g.$config.getConfig === "function"),
+    canSwitchMode: Boolean((isLoon && g.$config && typeof g.$config.setRunningModel === "function") || (isQX && g.$configuration && typeof g.$configuration.sendMessage === "function")),
+    canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
+  };
+
+  const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
 }
 
 function installQXBridge(name) {
-  const env = createEnv(name);
-  const g = globalThis;
+  const env = createEnv(name), g = globalThis;
   if (!env.isQX) {
-    g.$prefs = {
-      valueForKey: (k) => env.get(k),
-      setValueForKey: (v, k) => env.set(k, v),
-    };
+    g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = {
-      fetch: (req) => env.http(req).then(
-        (r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }),
-        (err) => Promise.reject({ error: err?.message || String(err) })
-      ),
-    };
+    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
 
-const env = createEnv("LoonPanel");
+const env=createEnv("LoonPanel"),DEF_URL="https://cp.cloudflare.com/generate_204";
+const DEF_GRP=["🤖 AI 服务","🪙 加密货币","💳 海外支付","🎵 TikTok"],MN=["全局直连","自动分流","全局代理"];
+const KH="loon_panel_net_history",KP="iospc.pulse.v1",KDS="loon_panel_direct_since",KDR="loon_panel_direct_reminded";
+const MODES={direct:[0,"all_direct","全局直连"],filter:[1,"filter","自动分流"],proxy:[2,"all_proxy","全局代理"]};
 
-const DEFAULT_DIRECT_URL = "https://cp.cloudflare.com/generate_204";
-const DEFAULT_TIMEOUT_MS = 3500;
-const HISTORY_KEY = "loon_panel_net_history";
-const HISTORY_MAX = 10;
-const HISTORY_DEBOUNCE_MS = 10000;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const msOf=v=>(+v>0&&Number.isFinite(+v)?Math.max(1500,Math.min(8000,Math.round(+v))):3500);
+const boolOf=(v,fb=false)=>v==null||v===""?fb:typeof v==="boolean"?v:/^(1|true|yes|on)$/i.test(String(v).trim())?true:/^(0|false|no|off)$/i.test(String(v).trim())?false:fb;
+const hdr=(hs,k)=>{const t=k.toLowerCase();for(const[x,v]of Object.entries(hs||{}))if(x.toLowerCase()===t)return String(v??"").trim();return""};
+const okOri=o=>!o||/^http:\/\/(?:loon\.panel|(?:127\.0\.0\.1|localhost):9999)$/i.test(o);
+const urlsOf=(r,m=3)=>String(r||"").split(/[\n,;]+/).map(s=>s.trim()).filter(s=>/^https?:\/\/\S+$/i.test(s)).slice(0,m);
+const linksOf=r=>String(r||"").split(/[\n;]+/).map(s=>{const i=s.indexOf("|");return i>0?{label:s.slice(0,i).trim(),url:s.slice(i+1).trim()}:null}).filter(x=>x?.label&&/^(?:https?|loon|quantumult-x|shortcuts):\/\/\S+$/i.test(x.url)).slice(0,8);
+const csrf=r=>String(r.method||"GET").toUpperCase()!=="POST"?[0,405,"Use POST"]:!okOri(hdr(r.headers,"Origin"))?[0,403,"Forbidden Origin"]:hdr(r.headers,"X-Panel-Action")!=="1"?[0,403,"Missing X-Panel-Action"]:[1,200,""];
 
-const MODE_MAP = {
-  direct: { loon: 0, qx: "all_direct", name: "全局直连" },
-  filter: { loon: 1, qx: "filter", name: "自动分流" },
-  proxy: { loon: 2, qx: "all_proxy", name: "全局代理" },
-};
-const LOON_MODE_NAMES = { 0: "全局直连", 1: "自动分流", 2: "全局代理" };
-
-function isAllowedOrigin(origin) {
-  if (!origin) return true;
-  return /^http:\/\/(?:loon\.panel|(?:127\.0\.0\.1|localhost):9999)$/i.test(origin);
+function parseUrl(raw,rp){
+  const s=String(raw||""),q={};
+  try{const u=new URL(s.startsWith("http")?s:`http://loon.panel${s}`);u.searchParams.forEach((v,k)=>(q[k]=v));return{path:rp?.[0]==="/"?rp.split(/[?#]/)[0]:u.pathname,query:q}}
+  catch{return{path:s.match(/^https?:\/\/[^/?#]+(\/[^?#]*)?/i)?.[1]||"/",query:q}}
 }
 
-function escapeHtml(s) {
-  return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+const maskIp=(ip,m)=>{const s=String(ip||"").trim();if(!s)return"N/A";if(!m)return s;const sp=s.includes(":")?":":".",p=s.split(sp).filter(Boolean);return p.length>=(sp===":"?3:4)?`${p.slice(0,3).join(sp)}${sp}*`:s};
+
+function safeHost(raw){
+  const t=String(raw||"").trim().toLowerCase().replace(/^https?:\/\//,"");
+  if(!t||t[0]==="["||t.includes("@"))return[0,"禁止IPv6/非法主机(防SSRF)"];
+  const h=t.split(/[/?#:]/)[0];
+  if(!h||h.length>180||!/^[a-z0-9.-]+$/.test(h)||!h.includes(".")||/^\.|\.$/.test(h))return[0,"域名非法"];
+  if(/^(localhost|loon\.panel)$|\.(local|internal|lan|home|arpa|localhost|localdomain)$/.test(h))return[0,"禁止内网域(防SSRF)"];
+  const ip=h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if(ip){const o=ip.slice(1).map(Number),[a,b]=o;if(o.some(n=>n>255))return[0,"IPv4非法"];if(!a||a===10||a===127||a>=224||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127))return[0,"禁止私网/环回IP(防SSRF)"];}
+  return[1,h];
 }
 
-function clampTimeout(raw) {
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return DEFAULT_TIMEOUT_MS;
-  return Math.max(1500, Math.min(8000, Math.round(n)));
+function readCfg(){
+  const p=(a,s,fb)=>env.arg(a,"")||env.get(s)||fb,g=String(p("FocusGroups","loon_panel_groups","")).trim();
+  return{action:String(env.arg("Action","")).trim().toLowerCase(),ms:msOf(p("TimeoutMs","loon_panel_timeout",3500)),directUrl:String(p("DirectURL","loon_panel_direct",DEF_URL)).trim(),intranet:urlsOf(p("IntranetURL","edge_preflight_intranet",""),2),gateways:urlsOf(p("GatewayURLs","edge_preflight_gateways",""),3),maskIp:boolOf(p("MaskIP","edge_preflight_mask_ip",false)),recHist:boolOf(p("RecordHistory","loon_panel_record_history",true),true),links:linksOf(p("CustomLinks","loon_panel_custom_links","")),groups:g?g.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).slice(0,6):DEF_GRP};
 }
 
-function parseBool(v, fallback = false) {
-  if (v === undefined || v === null || v === "") return fallback;
-  if (typeof v === "boolean") return v;
-  const s = String(v).trim().toLowerCase();
-  if (["1", "true", "yes", "on"].includes(s)) return true;
-  if (["0", "false", "no", "off"].includes(s)) return false;
-  return fallback;
+function snapOf(fg=DEF_GRP){
+  const c=globalThis.$config,{canWritePolicy,canSwitchMode,canReadConfig}=env.caps;
+  const fb=m=>({available:false,mode:-1,modeName:m,ssid:"",canWritePolicy,canSwitchMode,groups:fg.map(name=>({name,current:"",options:[]}))});
+  if(!canReadConfig)return fb("未知");
+  try{
+    const o=JSON.parse(c.getConfig()||"{}"),mode=typeof o.running_model==="number"?o.running_model:-1,sels=o.all_policy_groups||o.policy_groups||o.select_policy||{},cm=o.policy_select||o.select||{};
+    return{available:true,mode,modeName:MN[mode]||"未知",ssid:String(o.ssid||"").trim(),canWritePolicy,canSwitchMode,groups:fg.map(name=>{const rg=sels[name],options=(Array.isArray(rg)?rg:rg?.policies||[]).map(String).slice(0,12);return{name,current:String(c.getSelectedPolicy?.(name)||cm[name]||rg?.selected||""),options}})};
+  }catch{return fb("受限")}
 }
 
-function getHeader(headers, name) {
-  if (!headers || typeof headers !== "object") return "";
-  const target = name.toLowerCase();
-  for (const [k, v] of Object.entries(headers)) {
-    if (String(k).toLowerCase() === target) return String(v ?? "").trim();
-  }
-  return "";
+function pulseOf(){
+  let o={};try{o=JSON.parse(env.get(KP)||"{}")||{}}catch{}
+  const items=Object.entries(o).filter(([,v])=>v&&typeof v==="object").map(([id,v])=>({id,st:v.st||"ok",msg:String(v.msg||"").slice(0,64),ts:+v.ts||0})).sort((a,b)=>(a.st==="fail"?-1:b.st==="fail"?1:b.ts-a.ts));
+  return{total:items.length,okCount:items.filter(x=>x.st==="ok").length,failCount:items.filter(x=>x.st==="fail").length,items};
 }
 
-function parsePath(rawUrl, rawPath) {
-  if (typeof rawPath === "string" && rawPath.startsWith("/")) {
-    return rawPath.split("?")[0].split("#")[0];
-  }
-  const m = String(rawUrl || "").match(/^https?:\/\/[^/?#]+(\/[^?#]*)?/i);
-  return (m && m[1]) ? m[1] : "/";
-}
+const trackDirect=mk=>{env.set(KDS,mk==="direct"?(env.get(KDS)||String(Date.now())):null);env.set(KDR,null)};
 
-function parseUrlList(raw, maxItems = 3) {
-  if (!raw) return [];
-  const items = [];
-  for (const part of String(raw).split(/[\n,;]+/)) {
-    const s = part.trim();
-    if (!s) continue;
-    if (/^https?:\/\/\S+$/i.test(s)) items.push(s);
-    if (items.length >= maxItems) break;
-  }
-  return items;
-}
-
-function parseCustomLinks(raw) {
-  const out = [];
-  if (!raw) return out;
-  for (const seg of String(raw).split(/[\n;]+/)) {
-    const s = seg.trim();
-    if (!s) continue;
-    const sep = s.indexOf("|");
-    if (sep <= 0) continue;
-    const label = s.slice(0, sep).trim();
-    const url = s.slice(sep + 1).trim();
-    if (!label || !/^(?:https?|loon|quantumult-x|shortcuts):\/\/\S+$/i.test(url)) continue;
-    out.push({ label, url });
-    if (out.length >= 8) break;
-  }
-  return out;
-}
-
-function shortTargetLabel(url) {
-  const m = String(url || "").match(/^https?:\/\/([^/?#]+)(\/[^?#]*)?/i);
-  if (!m) return String(url || "").slice(0, 32);
-  const full = m[1] + (m[2] && m[2] !== "/" ? m[2] : "");
-  return full.length > 34 ? `${full.slice(0, 31)}...` : full;
-}
-
-function maskIp(ip, shouldMask) {
-  const s = String(ip || "").trim();
-  if (!s) return "N/A";
-  if (!shouldMask) return s;
-  if (s.includes(":")) {
-    const segs = s.split(":").filter(Boolean);
-    return segs.length >= 3 ? `${segs.slice(0, 3).join(":")}:*` : s;
-  }
-  const segs = s.split(".");
-  return segs.length === 4 ? `${segs[0]}.${segs[1]}.${segs[2]}.*` : s;
-}
-
-function riskBadge(score) {
-  if (typeof score !== "number" || !Number.isFinite(score)) return { level: "warn", label: "未知" };
-  if (score <= 20) return { level: "ok", label: `极佳 (${score})` };
-  if (score <= 50) return { level: "ok", label: `良好 (${score})` };
-  if (score <= 75) return { level: "warn", label: `偏高 (${score})` };
-  return { level: "bad", label: `高危 (${score})` };
-}
-
-function classifyHttpStatus(status, kind) {
-  const code = Number(status || 0);
-  if (code <= 0) return { state: "fail", label: "无响应" };
-  if (code >= 200 && code < 400) return { state: "ok", label: `HTTP ${code}` };
-  if ((kind === "gateway" || kind === "intranet") && [401, 403, 404, 405].includes(code)) {
-    return { state: "ok", label: code === 401 || code === 403 ? "在线·需鉴权" : `可达(${code})` };
-  }
-  if (code >= 500) return { state: "fail", label: `服务异常 ${code}` };
-  return { state: "warn", label: `HTTP ${code}` };
-}
-
-function localMeta(ip) {
-  const u = globalThis.$utils;
-  if (!ip || !u) return { cc: "", asn: "", aso: "" };
-  let cc = "", asn = "", aso = "";
-  try {
-    if (typeof u.geoip === "function") cc = String(u.geoip(ip) || "");
-    if (typeof u.ipasn === "function") asn = String(u.ipasn(ip) || "").replace(/^AS/i, "");
-    if (typeof u.ipaso === "function") aso = String(u.ipaso(ip) || "");
-  } catch (_e) {}
-  return { cc, asn, aso };
-}
-
-function extractPolicy(g) {
-  const rawParam = g.$environment && g.$environment.params;
-  if (typeof rawParam === "string" && rawParam.trim()) return rawParam.trim();
-  if (rawParam && typeof rawParam === "object") {
-    const cand = rawParam.node || rawParam.policy || (rawParam.nodeInfo && rawParam.nodeInfo.name) || "";
-    if (cand) return String(cand).trim();
-  }
-  return "";
-}
-
-function readSettings() {
-  const pick = (argKey, storeKey, fallback) => {
-    const v1 = env.arg(argKey, "");
-    if (v1 !== undefined && v1 !== null && String(v1).trim() !== "") return v1;
-    const v2 = env.get(storeKey);
-    if (v2 !== undefined && v2 !== null && String(v2).trim() !== "") return v2;
-    return fallback;
-  };
-  return {
-    action: String(env.arg("Action", "") || "").trim().toLowerCase(),
-    timeoutMs: clampTimeout(pick("TimeoutMs", "loon_panel_timeout", DEFAULT_TIMEOUT_MS)),
-    directUrl: String(pick("DirectURL", "loon_panel_direct", DEFAULT_DIRECT_URL) || DEFAULT_DIRECT_URL).trim(),
-    intranetUrls: parseUrlList(pick("IntranetURL", "edge_preflight_intranet", ""), 2),
-    gatewayUrls: parseUrlList(pick("GatewayURLs", "edge_preflight_gateways", ""), 3),
-    maskIp: parseBool(pick("MaskIP", "edge_preflight_mask_ip", false), false),
-    recordHistory: parseBool(pick("RecordHistory", "loon_panel_record_history", true), true),
-    customLinks: parseCustomLinks(pick("CustomLinks", "loon_panel_custom_links", "")),
-  };
-}
-
-function buildMenuDict(customLinks) {
-  const menu = {
-    "🚀 自动分流 (默认)": "loon://flowmodel=filter",
-    "💳 全局直连 (银行/刷卡)": "loon://flowmodel=direct",
-    "🛡️ 临时断 VPN (过活体检测)": "loon://off",
-    "🌐 全局代理": "loon://flowmodel=proxy",
-    "🔄 更新全部订阅与插件": "loon://update?sub=all",
-    "🎛️ 打开全能网管控制台": "http://loon.panel/",
-  };
-  for (const item of customLinks) {
-    if (!Object.prototype.hasOwnProperty.call(menu, item.label)) {
-      menu[item.label] = item.url;
+async function setMode(mk){
+  const sp=MODES[mk];if(!sp)return[400,{ok:false,message:`未知:${mk}`}];
+  try{
+    if(env.isLoon){
+      const c=globalThis.$config;if(!c?.setRunningModel)return[200,{ok:false,platform:"loon",mode:mk,message:"未开权限"}];
+      const ok=!!c.setRunningModel(sp[0]),a=snapOf(),hit=a.available?a.mode===sp[0]:ok;
+      if(ok&&hit)trackDirect(mk);
+      return[200,{ok:ok&&hit,platform:"loon",mode:mk,modeName:sp[2],message:ok&&hit?`已切:${sp[2]}`:"未生效"}];
     }
-  }
-  return menu;
-}
-
-function readLoonSnapshot() {
-  const cfg = globalThis.$config;
-  if (!env.isLoon || !cfg || typeof cfg.getConfig !== "function") {
-    return { available: false, mode: -1, modeName: "未知", ssid: "" };
-  }
-  try {
-    const obj = JSON.parse(cfg.getConfig() || "{}");
-    const mode = typeof obj.running_model === "number" ? obj.running_model : -1;
-    return {
-      available: true,
-      mode,
-      modeName: LOON_MODE_NAMES[mode] || "未知",
-      ssid: typeof obj.ssid === "string" ? obj.ssid.trim() : "",
-    };
-  } catch (_e) {
-    return { available: false, mode: -1, modeName: "读取受限", ssid: "" };
-  }
-}
-
-async function switchMode(modeKey) {
-  const spec = MODE_MAP[modeKey];
-  if (!spec) return { status: 400, payload: { ok: false, message: `未知模式: ${modeKey}` } };
-
-  if (env.isLoon) {
-    const cfg = globalThis.$config;
-    if (!cfg || typeof cfg.setRunningModel !== "function") {
-      return {
-        status: 200,
-        payload: {
-          ok: false,
-          platform: "loon",
-          mode: modeKey,
-          message: "未开启 Loon 配置权限，请到插件权限开启「访问 Loon 配置」",
-        },
-      };
+    if(env.isQX){
+      const c=globalThis.$configuration;if(!c?.sendMessage)return[200,{ok:false,platform:"qx",mode:mk,message:"需[http_backend]"}];
+      const r=await c.sendMessage({action:"set_running_mode",content:{running_mode:sp[1]}}),ok=!r||r.ret!==false;
+      if(ok)trackDirect(mk);
+      return[200,{ok,platform:"qx",mode:mk,modeName:sp[2],message:ok?`QX:${sp[2]}`:"失败"}];
     }
-    try {
-      const accepted = cfg.setRunningModel(spec.loon);
-      const after = readLoonSnapshot();
-      const matched = after.available ? after.mode === spec.loon : Boolean(accepted);
-      return {
-        status: 200,
-        payload: {
-          ok: Boolean(accepted && matched),
-          platform: "loon",
-          mode: modeKey,
-          modeName: spec.name,
-          currentMode: after.modeName,
-          message: accepted && matched
-            ? `已静默切换为：${spec.name}`
-            : `切换未生效（当前仍为 ${after.modeName}），请检查插件「访问 Loon 配置」权限`,
-        },
-      };
-    } catch (e) {
-      return { status: 200, payload: { ok: false, platform: "loon", mode: modeKey, message: String(e?.message || e) } };
-    }
+  }catch(e){return[200,{ok:false,platform:env.platform,mode:mk,message:String(e?.message||e)}]}
+  return[200,{ok:false,platform:env.platform,mode:mk,message:"不支持"}];
+}
+
+function setPolicy(g,n){
+  if(!g||!n)return[400,{ok:false,message:"缺参数"}];
+  if(!env.caps.canWritePolicy)return[200,{ok:false,degraded:true,message:"只读模式"}];
+  try{const ok=!!globalThis.$config.setSelectPolicy(String(g),String(n));return[200,{ok,group:g,node:n,message:ok?`${g}→${n}`:"失败"}]}
+  catch(e){return[200,{ok:false,message:String(e?.message||e)}]}
+}
+
+async function httpT(url,ms,policy,redir=false){
+  const t0=Date.now(),req={url,method:"GET",timeout:ms,headers:{"User-Agent":"LoonPanel/3"},"auto-redirect":redir,"auto-cookie":false};
+  if(policy){req.node=policy;req.opts={policy,redirection:redir}}else if(env.isQX)req.opts={redirection:redir};
+  try{const r=await env.http(req);return{ok:true,status:+r.status||0,body:String(r.body||"").slice(0,4096),ms:Math.max(1,Date.now()-t0)}}
+  catch(e){return{ok:false,status:0,body:"",ms:Math.max(1,Date.now()-t0),err:String(e?.message||e||"失败").slice(0,40)}}
+}
+
+const risk=s=>typeof s!=="number"||!Number.isFinite(s)?["warn","未知"]:s<=20?["ok",`极佳(${s})`]:s<=50?["ok",`良好(${s})`]:s<=75?["warn",`偏高(${s})`]:["bad",`高危(${s})`];
+const hSt=(c,k)=>c<=0?{state:"fail",label:"无响应"}:c<400?{state:"ok",label:`HTTP ${c}`}:k!=="direct"&&[401,403,404,405].includes(c)?{state:"ok",label:c<=403?"在线·鉴权":`可达(${c})`}:c>=500?{state:"fail",label:`异常${c}`}:{state:"warn",label:`HTTP ${c}`};
+
+async function pTrace(ms,policy,mask){
+  const r=await httpT("https://www.cloudflare.com/cdn-cgi/trace",Math.min(ms,2800),policy,true);
+  if(!r.ok||!r.body)return{state:"fail",ms:r.ms,ip:"不可达",loc:"-",colo:"-",err:r.err||`HTTP ${r.status}`};
+  const kv=Object.fromEntries(r.body.split("\n").map(l=>l.split("=")).filter(a=>a.length>1).map(([k,...v])=>[k.trim(),v.join("=").trim()]));
+  return{state:kv.ip?"ok":"warn",ms:r.ms,ip:maskIp(kv.ip||"-",mask),loc:kv.loc||"-",colo:kv.colo||"-"};
+}
+
+async function pExit(ms,policy,mask){
+  const r=await httpT("https://my.ippure.com/v1/info",ms,policy,true);
+  if(r.ok&&r.status>=200&&r.status<300&&r.body){
+    try{const d=JSON.parse(r.body),u=globalThis.$utils;if(d?.ip){const[rl,rt]=risk(d.fraudScore);return{state:rl==="bad"?"warn":"ok",ms:r.ms,ip:maskIp(d.ip,mask),loc:[d.countryCode||d.country||u?.geoip?.(d.ip)||"",d.city].filter(Boolean).join("·")||"未知",asn:`AS${d.asn||String(u?.ipasn?.(d.ip)||"").replace(/^AS/i,"")||"-"} ${d.asOrganization||u?.ipaso?.(d.ip)||""}`.trim(),attr:`${d.isResidential?"住宅":"机房"}·${d.isBroadcast?"广播":"原生"}`,risk:rt}}}catch{}
   }
-
-  if (env.isQX) {
-    const confApi = globalThis.$configuration;
-    if (confApi && typeof confApi.sendMessage === "function") {
-      try {
-        const res = await confApi.sendMessage({
-          action: "set_running_mode",
-          content: { running_mode: spec.qx },
-        });
-        const ok = !res || res.ret !== false;
-        return {
-          status: 200,
-          payload: {
-            ok,
-            platform: "qx",
-            mode: modeKey,
-            modeName: spec.name,
-            message: ok ? `QX 已静默切换为：${spec.name}` : "QX 模式切换返回失败",
-          },
-        };
-      } catch (e) {
-        return { status: 200, payload: { ok: false, platform: "qx", mode: modeKey, message: String(e?.message || e) } };
-      }
-    }
-    return {
-      status: 200,
-      payload: {
-        ok: false,
-        platform: "qx",
-        mode: modeKey,
-        message: "QX 静默切模式需将本脚本挂载至 [http_backend] (127.0.0.1:9999)",
-      },
-    };
-  }
-
-  return {
-    status: 200,
-    payload: { ok: true, platform: env.platform, mode: modeKey, modeName: spec.name, message: `Mock 切换为 ${spec.name}` },
-  };
+  const fb=await pTrace(ms,policy,mask);
+  return{state:fb.state==="ok"?"warn":"fail",ms:fb.ms,ip:fb.ip,loc:fb.loc,asn:fb.colo!=="-"?`CF ${fb.colo}`:"-",attr:"Trace",risk:fb.err||"未评级"};
 }
 
-// ============================================================================
-// 三合一预检引擎（复用与 edge-preflight 相同的无密钥并发探活标准）
-// ============================================================================
-
-async function timedHttp(url, timeoutMs, policy, usePolicy) {
-  const t0 = Date.now();
-  const req = {
-    url,
-    method: "GET",
-    timeout: timeoutMs,
-    headers: {
-      "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15",
-      Accept: "application/json, text/plain, */*",
-    },
-  };
-  if (usePolicy && policy) {
-    if (env.isQX) req.opts = { policy };
-    if (env.isLoon) req.node = policy;
-  }
-  try {
-    const res = await env.http(req);
-    return { ok: true, status: Number(res.status || 0), body: res.body || "", ms: Date.now() - t0 };
-  } catch (err) {
-    const msg = (err && (err.error || err.message)) ? String(err.error || err.message) : String(err);
-    return { ok: false, status: 0, body: "", ms: Date.now() - t0, err: msg.slice(0, 72) };
-  }
+async function preflight(cfg,policy=""){
+  const pu=async(u,k)=>{const r=await httpT(u,cfg.ms,""),s=r.ok?hSt(r.status,k):{state:"fail",label:r.err||"超时"};return{target:u.replace(/^https?:\/\//i,"").replace(/\/$/,"").slice(0,32),...s,ms:r.ms}};
+  const[exit,direct]=await Promise.all([pExit(cfg.ms,policy,cfg.maskIp),pu(cfg.directUrl,"direct")]);
+  const[intranet,gateways]=await Promise.all([Promise.all(cfg.intranet.map(u=>pu(u,"intranet"))),Promise.all(cfg.gateways.map(u=>pu(u,"gateway")))]);
+  const f=exit.state==="fail",w=[direct,...intranet,...gateways].some(x=>x.state==="fail")||exit.state==="warn";
+  return{checkedAt:Date.now(),policy,verdict:f?{level:"fail",badge:"🔴 出口不可达"}:w?{level:"warn",badge:"🟡 降级"}:{level:"ok",badge:"🟢 通畅"},exit,direct,intranet,gateways};
 }
 
-async function probeExit(timeoutMs, policy, shouldMask) {
-  const main = await timedHttp("https://my.ippure.com/v1/info", timeoutMs, policy, true);
-  if (main.ok && main.status >= 200 && main.status < 300) {
-    try {
-      const d = JSON.parse(main.body || "{}");
-      if (d && d.ip) {
-        const offline = localMeta(d.ip);
-        const loc = [d.countryCode || d.country || offline.cc, d.region, d.city].filter(Boolean).join("·") || "未知地区";
-        const asn = d.asn || offline.asn || "-";
-        const org = d.asOrganization || offline.aso || "";
-        const netType = d.isResidential ? "住宅" : "机房";
-        const origin = d.isBroadcast ? "广播" : "原生";
-        const risk = riskBadge(d.fraudScore);
-        return {
-          state: risk.level === "bad" ? "warn" : "ok",
-          ms: main.ms,
-          ip: maskIp(d.ip, shouldMask),
-          loc,
-          asn: `AS${asn}${org ? ` ${org}` : ""}`,
-          attr: `${netType}·${origin}`,
-          risk: risk.label,
-        };
-      }
-    } catch (_e) {}
-  }
-
-  const fb = await timedHttp("https://1.1.1.1/cdn-cgi/trace", Math.min(timeoutMs, 2500), policy, true);
-  if (fb.ok && fb.body) {
-    const kv = {};
-    for (const line of String(fb.body).split("\n")) {
-      const i = line.indexOf("=");
-      if (i > 0) kv[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-    }
-    if (kv.ip) {
-      const m = localMeta(kv.ip);
-      return {
-        state: "warn",
-        ms: fb.ms,
-        ip: maskIp(kv.ip, shouldMask),
-        loc: `${m.cc || kv.loc || "未知"}·CF-${kv.colo || "-"}`,
-        asn: m.asn ? `AS${m.asn}${m.aso ? ` ${m.aso}` : ""}` : "离线降级",
-        attr: "Trace降级",
-        risk: "未评分",
-      };
-    }
-  }
-
-  return { state: "fail", ms: main.ms, ip: "不可达", loc: "-", asn: "-", attr: "-", risk: "-", err: main.err || `HTTP ${main.status}` };
+async function diagHost(raw,ms){
+  const[ok,host]=safeHost(raw);if(!ok)return[400,{ok:false,message:host}];
+  const u=`https://${host}/`,t=Math.min(ms,3000),[d,p]=await Promise.all([httpT(u,t,"DIRECT"),httpT(u,t,"🚀 节点选择")]);
+  const verdict=!d.ok&&p.ok?"直连受阻,代理正常":d.ok&&!p.ok?"直连正常,代理异常":!d.ok&&!p.ok?"双路不可达":p.status===403&&d.status<400?"代理403,直连正常":"双路均通";
+  const pk=({ok,status,ms,err=""})=>({ok,status,ms,err});
+  return[200,{ok:true,host,direct:pk(d),proxy:pk(p),verdict}];
 }
 
-async function probeEndpoint(url, kind, timeoutMs) {
-  const r = await timedHttp(url, timeoutMs, "", false);
-  const label = shortTargetLabel(url);
-  if (!r.ok) return { kind, label, state: "fail", detail: r.err || "超时", ms: r.ms };
-  const cls = classifyHttpStatus(r.status, kind);
-  return { kind, label, state: cls.state, detail: cls.label, ms: r.ms };
+const rHist=()=>{try{const a=JSON.parse(env.get(KH)||"[]");return Array.isArray(a)?a.slice(0,10):[]}catch{return[]}};
+const sHist=a=>env.set(KH,JSON.stringify(a.slice(0,10)));
+const hSum=items=>{const a=items[0],b=items.slice(1).find(x=>x?.ok);return{count:items.length,comparison:!a?"暂无基线(≥60s)":!a.ok?`${a.net}异常`:b?`${a.net}(${a.ms}ms) vs ${b.ms}ms(${a.ms>=b.ms?"+":""}${a.ms-b.ms}ms)`:`${a.net}正常(${a.ms}ms)`,items}};
+
+async function onNet(cfg){
+  const snap=snapOf(cfg.groups);
+  if(snap.available&&snap.mode===0){const s=+env.get(KDS)||0;if(s>0&&Date.now()-s>=1800000&&!env.get(KDR)){env.set(KDR,"1");env.notify("代理控制台","仍处全局直连","超30m,点此切回分流",{openUrl:"http://loon.panel/"})}}
+  else if(snap.available)trackDirect("filter");
+  if(!cfg.recHist)return{recorded:false,reason:"disabled"};
+  const now=Date.now(),list=rHist();if(list[0]&&now-(+list[0].ts||0)<60000)return{recorded:false,reason:"debounced"};
+  const d=new Date(now),p2=n=>String(n).padStart(2,"0"),net=snap.ssid?`Wi-Fi:${snap.ssid}`:(env.isLoon?"蜂窝":env.platform);
+  const r=await httpT(cfg.directUrl,Math.min(cfg.ms,2500),"");
+  const entry={ts:now,time:`${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`,net:net.slice(0,28),mode:snap.available?snap.modeName:env.platform,ok:r.ok&&r.status>=200&&r.status<400,status:r.status||0,ms:r.ms};
+  sHist([entry,...list]);
+  return{recorded:true,entry};
 }
 
-async function runPreflight(cfg, policy = "") {
-  const [exitRes, directRes, intranetList, gatewayList] = await Promise.all([
-    probeExit(cfg.timeoutMs, policy, cfg.maskIp),
-    probeEndpoint(cfg.directUrl, "direct", cfg.timeoutMs),
-    Promise.all(cfg.intranetUrls.map((u) => probeEndpoint(u, "intranet", cfg.timeoutMs))),
-    Promise.all(cfg.gatewayUrls.map((u) => probeEndpoint(u, "gateway", cfg.timeoutMs))),
-  ]);
+const stateOf=cfg=>({ok:true,platform:env.platform,...snapOf(cfg.groups),pulse:pulseOf(),history:hSum(rHist()),directSince:+env.get(KDS)||0,links:cfg.links,probes:{i:cfg.intranet.join(","),g:cfg.gateways.join(",")}});
+const menuOf=links=>Object.assign({"🚀 自动分流 (默认)":"loon://flowmodel=filter","💳 全局直连 (银行/刷卡)":"loon://flowmodel=direct","🛡️ 临时断 VPN (过活体检测)":"loon://off","🌐 全局代理":"loon://flowmodel=proxy","🔄 更新全部订阅与插件":"loon://update?sub=all","🎛️ 打开全能网管控制台":"http://loon.panel/"},Object.fromEntries(links.map(x=>[x.label,x.url])));
 
-  let level = "ok", icon = "checkmark.shield.fill", color = "#34C759", badge = "🟢 全部就绪";
-  if (exitRes.state === "fail") {
-    level = "bad"; icon = "xmark.octagon.fill"; color = "#FF3B30"; badge = "🔴 出口不可达";
-  } else {
-    const checks = [directRes, ...intranetList, ...gatewayList];
-    if (checks.some((c) => c.state === "fail")) {
-      level = "warn"; icon = "exclamationmark.triangle.fill"; color = "#FF9500"; badge = "🟡 部分异常";
-    } else if (exitRes.state === "warn" || checks.some((c) => c.state === "warn")) {
-      level = "warn"; icon = "info.circle.fill"; color = "#FF9500"; badge = "🟡 可用但降级";
-    }
-  }
-  return {
-    checkedAt: Date.now(),
-    policy,
-    verdict: { level, icon, color, badge },
-    exit: exitRes,
-    direct: directRes,
-    intranet: intranetList,
-    gateways: gatewayList,
-  };
-}
-
-function formatPreflightText(pf) {
-  const dot = (s) => (s === "ok" ? "🟢" : s === "warn" ? "🟡" : "🔴");
-  const lines = [
-    `状态: ${pf.verdict.badge}`,
-    `出口: ${dot(pf.exit.state)} ${pf.exit.ip} (${pf.exit.ms}ms)`,
-  ];
-  if (pf.exit.state !== "fail") {
-    lines.push(`归属: ${pf.exit.loc} | ${pf.exit.attr} | 风险 ${pf.exit.risk}`);
-    lines.push(`ASN: ${pf.exit.asn}`);
-  } else if (pf.exit.err) {
-    lines.push(`原因: ${pf.exit.err}`);
-  }
-  lines.push(`基线: ${dot(pf.direct.state)} ${pf.direct.detail} (${pf.direct.ms}ms)`);
-  if (pf.intranet.length) {
-    for (const it of pf.intranet) lines.push(`内网: ${dot(it.state)} ${it.label} · ${it.detail} (${it.ms}ms)`);
-  }
-  if (pf.gateways.length) {
-    for (const it of pf.gateways) lines.push(`网关: ${dot(it.state)} ${it.label} · ${it.detail} (${it.ms}ms)`);
-  }
-  return lines.join("\n");
-}
-
-// ============================================================================
-// 网络时光机（最近 10 次切网匿名指标环形缓存，不存正文/敏感值）
-// ============================================================================
-
-function readHistory() {
-  const raw = env.get(HISTORY_KEY);
-  if (!raw) return [];
-  try {
-    const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr.slice(0, HISTORY_MAX) : [];
-  } catch (_e) {
-    return [];
-  }
-}
-
-function saveHistory(items) {
-  const trimmed = Array.isArray(items) ? items.slice(0, HISTORY_MAX) : [];
-  env.set(HISTORY_KEY, JSON.stringify(trimmed));
-  return trimmed;
-}
-
-function formatClock(ts) {
-  const d = new Date(Number(ts || Date.now()));
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
-function buildHistorySummary(items) {
-  const latest = items[0] || null;
-  const prevOk = items.slice(1).find((x) => x && x.ok) || null;
-  let comparison = "暂无足够对比基线（切网后将自动记录最近 10 条）";
-  if (latest && !latest.ok) {
-    comparison = prevOk
-      ? `最近切网(${latest.net})连通异常，上一次正常基线为 ${prevOk.net} (${prevOk.ms}ms)`
-      : `最近切网(${latest.net})连通异常，请先点上方「立即体检」排查出口`;
-  } else if (latest && prevOk) {
-    const diff = latest.ms - prevOk.ms;
-    const sign = diff >= 0 ? `+${diff}` : `${diff}`;
-    comparison = `最近 ${latest.net} (${latest.ms}ms) vs 上次正常 ${prevOk.net} (${prevOk.ms}ms)：${sign}ms`;
-  } else if (latest) {
-    comparison = `最近切网 ${latest.net} 正常 (${latest.ms}ms)`;
-  }
-  return { count: items.length, comparison, items };
-}
-
-async function recordNetworkSnapshot(cfg) {
-  if (!cfg.recordHistory) return { recorded: false, reason: "disabled" };
-  const now = Date.now();
-  const list = readHistory();
-  if (list[0] && now - Number(list[0].ts || 0) < HISTORY_DEBOUNCE_MS) {
-    return { recorded: false, reason: "debounced" };
-  }
-  const snap = readLoonSnapshot();
-  const net = snap.ssid ? `Wi-Fi:${snap.ssid}` : (env.isLoon ? "蜂窝/无SSID" : env.platform.toUpperCase());
-  const probe = await timedHttp(cfg.directUrl, Math.min(cfg.timeoutMs, 3000), "", false);
-  const entry = {
-    ts: now,
-    time: formatClock(now),
-    net: net.slice(0, 32),
-    mode: snap.available ? snap.modeName : env.platform.toUpperCase(),
-    ok: Boolean(probe.ok && probe.status >= 200 && probe.status < 400),
-    status: probe.status || 0,
-    ms: probe.ms,
-  };
-  saveHistory([entry, ...list]);
-  return { recorded: true, entry };
-}
-
-// ============================================================================
-// HTML 全能网管界面（Apple 原生控制 App × Things 3 极简质感 · 零外链依赖 · 跟随系统昼夜）
-// ============================================================================
-
-function buildHtml(snap, customLinks, historySummary) {
-  const activeMode = snap.available ? (snap.mode === 0 ? "direct" : snap.mode === 1 ? "filter" : snap.mode === 2 ? "proxy" : "") : "";
-  const netLabel = snap.available
-    ? `${snap.modeName}${snap.ssid ? ` · Wi-Fi ${snap.ssid}` : " · 蜂窝网络"}`
-    : `${env.platform.toUpperCase()} 本地控制面`;
-
-  const customHtml = customLinks.length
-    ? `<div class="sec"><span>自定义快捷入口</span></div><div class="list-card">${customLinks
-        .map((it) => `<a class="lrow" href="${escapeHtml(it.url)}"><span class="lrow-t">${escapeHtml(it.label)}</span><span class="lrow-sub">打开 ›</span></a>`)
-        .join("")}</div>`
-    : "";
-
-  const historyRowsHtml = historySummary.items.length
-    ? historySummary.items
-        .map(
-          (it) =>
-            `<div class="hrow"><span class="dot ${it.ok ? "ok" : "bad"}"></span><span class="ht mono">${escapeHtml(it.time)}</span><span class="hn">${escapeHtml(it.net)} · ${escapeHtml(it.mode)}</span><span class="hm mono ${it.ok ? "" : "bad-txt"}">${it.ok ? `${escapeHtml(it.ms)} ms` : "异常"}</span></div>`
-        )
-        .join("")
-    : `<div class="empty">暂无切网记录（切换 Wi-Fi / 5G 时自动静默采集最近 10 条基线）</div>`;
-
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Loon Panel">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F5F7">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%231D1D1F'/%3E%3Crect x='20' y='39' width='88' height='50' rx='25' fill='%23F5F5F7'/%3E%3Ccircle cx='83' cy='64' r='20.5' fill='%230071E3'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/apple-touch-icon.png">
-<title>随身代理控制台</title>
-<style>
-:root{
-  color-scheme:light;
-  --bg:#F5F5F7;
-  --surface:#FFFFFF;
-  --surface-2:#F2F2F7;
-  --ink:#1D1D1F;
-  --ink-2:#6E6E73;
-  --muted:#86868B;
-  --sep:rgba(0,0,0,.08);
-  --blue:#0071E3;
-  --ok:#248A3D;
-  --warn:#B25000;
-  --bad:#D70015;
-  --shadow:0 1px 2px rgba(0,0,0,.04), 0 8px 24px -16px rgba(0,0,0,.12);
-}
-html[data-theme="dark"]{
-  color-scheme:dark;
-  --bg:#000000;
-  --surface:#1C1C1E;
-  --surface-2:#2C2C2E;
-  --ink:#F5F5F7;
-  --ink-2:#A1A1A6;
-  --muted:#787880;
-  --sep:rgba(255,255,255,.10);
-  --blue:#0A84FF;
-  --ok:#30D158;
-  --warn:#FF9F0A;
-  --bad:#FF453A;
-  --shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 10px 28px -18px rgba(0,0,0,.78);
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--ink)}
-body{
-  padding:max(18px,env(safe-area-inset-top)) 16px max(44px,env(safe-area-inset-bottom));
-  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC",sans-serif;
-  font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;
-}
-.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
-.wrap{max-width:520px;margin:0 auto}
-
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
-.top-l h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
-.top-sub{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:13px;color:var(--ink-2)}
-.live-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
-.top-r{display:flex;gap:8px}
-.icon-btn{
-  width:36px;height:36px;border-radius:50%;border:none;
-  background:var(--surface);color:var(--ink);box-shadow:var(--shadow);
-  display:grid;place-items:center;cursor:pointer;transition:transform .14s;
-}
-.icon-btn:active{transform:scale(.92)}
-
-.sec{
-  display:flex;justify-content:space-between;align-items:center;
-  font-size:12px;font-weight:600;color:var(--muted);
-  letter-spacing:.01em;margin:18px 6px 8px;
-}
-
-.mode-seg{
-  display:grid;grid-template-columns:repeat(3,1fr);gap:3px;
-  padding:3px;border-radius:13px;background:var(--surface-2);
-  margin-bottom:6px;
-}
-.seg-btn{
-  border:none;background:transparent;color:var(--ink-2);
-  padding:10px 6px;border-radius:10px;cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;gap:2px;
-  transition:background .16s,color .16s,box-shadow .16s,transform .12s;
-}
-.seg-btn b{font-size:14px;font-weight:600}
-.seg-btn small{font-size:11px;color:var(--muted)}
-.seg-btn:active{transform:scale(.97)}
-.seg-btn.active{
-  background:var(--surface);color:var(--ink);
-  box-shadow:0 1px 4px rgba(0,0,0,.12), 0 .5px 1px rgba(0,0,0,.06);
-}
-.seg-btn.active b{color:var(--blue)}
-
-.card{
-  background:var(--surface);border-radius:16px;padding:14px 16px;
-  box-shadow:var(--shadow);
-}
-.cta{
-  width:100%;height:44px;border-radius:12px;border:none;
-  background:var(--blue);color:#FFFFFF;font-size:15px;font-weight:600;
-  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;
-  transition:opacity .15s,transform .12s;
-}
-.cta:disabled{opacity:.6;cursor:wait}
-.cta:active{transform:scale(.98)}
-.cta svg{width:16px;height:16px}
-
-.pf-row{
-  display:flex;justify-content:space-between;align-items:center;gap:10px;
-  padding:9px 0;border-bottom:.5px solid var(--sep);font-size:13px;
-}
-.pf-row:last-child{border-bottom:none}
-.pf-k{display:inline-flex;align-items:center;gap:7px;color:var(--ink-2);flex:none}
-.pf-v{text-align:right;color:var(--ink);word-break:break-all}
-
-.cmp{
-  font-size:12px;color:var(--ink-2);background:var(--surface-2);
-  border-radius:10px;padding:8px 11px;margin-bottom:8px;
-}
-.hrow{
-  display:flex;align-items:center;gap:8px;padding:8px 0;
-  border-bottom:.5px solid var(--sep);font-size:12.5px;
-}
-.hrow:last-child{border-bottom:none}
-.dot{width:7px;height:7px;border-radius:50%;flex:none}
-.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
-.ht{color:var(--muted);flex:none;font-size:11.5px}
-.hn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
-.hm{font-weight:600;color:var(--ink);flex:none}
-.hm.bad-txt{color:var(--bad)}
-.empty{font-size:13px;color:var(--muted);padding:6px 0}
-
-.list-card{
-  background:var(--surface);border-radius:16px;overflow:hidden;
-  box-shadow:var(--shadow);
-}
-.lrow{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:13px 16px;text-decoration:none;color:var(--ink);
-  border-bottom:.5px solid var(--sep);transition:background .12s;
-}
-.lrow:last-child{border-bottom:none}
-.lrow:active{background:var(--surface-2)}
-.lrow-t{font-size:15px;font-weight:500}
-.lrow-sub{font-size:13px;color:var(--muted)}
-.lrow.danger .lrow-t{color:var(--bad)}
-.lrow.ok .lrow-t{color:var(--ok)}
-
-.mini{
-  border:none;background:transparent;color:var(--blue);
-  font-size:12.5px;font-weight:500;cursor:pointer;padding:2px 6px;
-}
-
-.toast{
-  position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));
-  transform:translate(-50%,12px);background:var(--ink);color:var(--bg);
-  padding:10px 18px;border-radius:999px;font-size:13.5px;font-weight:600;
-  opacity:0;transition:all .2s cubic-bezier(.22,1,.36,1);pointer-events:none;
-  box-shadow:0 8px 24px rgba(0,0,0,.22);
-}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.foot{margin-top:22px;font-size:12px;color:var(--muted);text-align:center;line-height:1.6}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header class="top">
-    <div class="top-l">
-      <h1>代理控制台</h1>
-      <div class="top-sub"><span class="live-dot"></span><span id="status">${escapeHtml(netLabel)}</span></div>
-    </div>
-    <div class="top-r">
-      <button class="icon-btn" onclick="refreshStatus()" aria-label="刷新状态" title="刷新状态">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
-      </button>
-      <button class="icon-btn" id="themeBtn" aria-label="切换外观" title="切换外观"></button>
-    </div>
-  </header>
-
-  <div class="sec"><span>运行模式 · 后台静默切换</span></div>
-  <div class="mode-seg" role="group" aria-label="运行模式">
-    <button class="seg-btn ${activeMode === "filter" ? "active" : ""}" data-mode="filter" onclick="setMode('filter')">
-      <b>自动分流</b>
-      <small>日常规则</small>
-    </button>
-    <button class="seg-btn ${activeMode === "direct" ? "active" : ""}" data-mode="direct" onclick="setMode('direct')">
-      <b>全局直连</b>
-      <small>银行 / 支付</small>
-    </button>
-    <button class="seg-btn ${activeMode === "proxy" ? "active" : ""}" data-mode="proxy" onclick="setMode('proxy')">
-      <b>全局代理</b>
-      <small>主力出口</small>
-    </button>
-  </div>
-
-  <div class="sec"><span>三合一并发预检</span></div>
-  <div class="card">
-    <button class="cta" id="pfBtn" onclick="runPreflight()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-      <span>一键并发体检</span>
-    </button>
-    <div id="pfBox" style="margin-top:10px"><div class="empty">并发核验代理出口纯净度、公网延迟、内网与 AI 网关</div></div>
-  </div>
-
-  <div class="sec">
-    <span>网络时光机 · 最近 10 次</span>
-    <span><button class="mini" onclick="loadHistory()">刷新</button><button class="mini" onclick="clearHistory()">清空</button></span>
-  </div>
-  <div class="card">
-    <div class="cmp mono" id="hCmp">${escapeHtml(historySummary.comparison)}</div>
-    <div id="hList">${historyRowsHtml}</div>
-  </div>
-
-  <div class="sec"><span>快捷操作</span></div>
-  <div class="list-card">
-    <a class="lrow danger" href="loon://off"><span class="lrow-t">临时断开 VPN</span><span class="lrow-sub">过活体 / 风控检测 ›</span></a>
-    <a class="lrow ok" href="loon://on"><span class="lrow-t">恢复开启 VPN</span><span class="lrow-sub">拉起代理隧道 ›</span></a>
-    <a class="lrow" href="loon://update?sub=all"><span class="lrow-t">更新全部远程资源</span><span class="lrow-sub">订阅 · 规则 · 插件 ›</span></a>
-    <a class="lrow" href="loon://editconfig"><span class="lrow-t">编辑配置文件</span><span class="lrow-sub">打开 Loon ›</span></a>
-  </div>
-  ${customHtml}
-  <div class="foot">本地内存响应 · 零外网流量 · 免 MITM<br>Safari「添加到主屏幕」即可当作原生 App</div>
-</div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+const SHELL=init=>`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>代理控制台</title><style>
+:root{color-scheme:light;--bg:#F5F5F7;--s:#FFF;--s2:#F2F2F7;--i:#1D1D1F;--m:#86868B;--sp:#0001;--b:#0071E3;--bt:#0071E31C;--ok:#248A3D;--bad:#D70015}
+[data-theme=dark]{color-scheme:dark;--bg:#000;--s:#1C1C1E;--s2:#2C2C2E;--i:#F5F5F7;--m:#8E8E93;--sp:#FFF2;--b:#0A84FF;--bt:#0A84FF29;--ok:#30D158;--bad:#FF453A}
+*{box-sizing:border-box}html,body{margin:0;max-width:100%;overflow-x:clip;background:var(--bg);color:var(--i);font:15px/1.4 -apple-system,sans-serif}
+body{padding:max(14px,env(safe-area-inset-top)) 14px 28px}.w{max-width:520px;margin:0 auto}.m{font-family:ui-monospace,monospace}
+.fx,.r,.lr,.sc,summary{display:flex;justify-content:space-between;align-items:center;gap:8px}.g,.cs{display:flex;gap:6px;align-items:center}
+h1{margin:0;font-size:22px}small{color:var(--m);font-size:12px}.d{width:7px;height:7px;border-radius:50%;background:var(--m);flex:none}.d.ok{background:var(--ok)}.d.bad{background:var(--bad)}
+.sc{font:600 12px/1 inherit;color:var(--m);margin:12px 4px 5px}.cd,.pb{background:var(--s);border-radius:14px;padding:10px 13px}.pb{cursor:pointer}.pb.w{border:1px solid var(--bad)}
+.sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border-radius:11px;background:var(--s2)}
+.sb{border:0;background:none;color:var(--m);padding:7px 2px;border-radius:9px;cursor:pointer}.sb.on{background:var(--s);color:var(--b);font-weight:600}
+.cs{overflow-x:auto;padding-top:6px;scrollbar-width:none}.cs::-webkit-scrollbar{display:none}
+.p{border:0;border-radius:999px;font-size:12px;cursor:pointer;padding:5px 10px;background:var(--s2);color:var(--i);flex:none}.p.on,.mi{background:var(--bt);color:var(--b);font-weight:600}
+.gr,.r,.lr{padding:8px 0;border-bottom:.5px solid var(--sp)}.gr:last-child,.r:last-child,.lr:last-child{border-bottom:0}
+.gn{font:600 14px/1.3 inherit;min-width:0;flex:1}.n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+input{flex:1;min-width:0;height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--sp);background:var(--s2);color:var(--i);font-size:16px;width:100%}
+.cta,.btn{height:38px;padding:0 13px;border-radius:10px;border:0;background:var(--b);color:#FFF;font:600 14px/1 inherit;cursor:pointer}.cta{width:100%}
+.lr{text-decoration:none;color:var(--i);font-size:14px}.bt{color:var(--bad)}.ok{color:var(--ok)}summary{list-style:none;cursor:pointer;font:600 13.5px/1.3 inherit}
+.to{position:fixed;left:50%;bottom:20px;transform:translate(-50%,10px);background:var(--i);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:12.5px;opacity:0;pointer-events:none;transition:.18s}.to.on{opacity:1;transform:translate(-50%,0)}
+</style></head><body><div class="w">
+<header class="fx" style="margin-bottom:10px"><div><h1>代理控制台</h1><div class="g"><i class="d ok"></i><small id="st"></small></div></div><div class="g"><button class="p" onclick="rf()">↻</button><button class="p" id="tb">◐</button></div></header>
+<div id="pB"></div><div class="cd" id="pl" style="margin-top:6px;display:none"></div>
+<div class="sc">运行模式</div><div class="sg" id="md"></div><div class="g" id="mc" style="margin-top:8px;flex-wrap:wrap"></div><div id="dw"></div>
+<div class="sc"><span>隔离业务组</span><button class="p mi" onclick="prAll()">全组速查</button></div><div class="cd" id="gb"></div>
+<div class="sc">单域速诊</div><div class="cd"><div class="g"><input id="dh" placeholder="api.openai.com"><button class="btn" onclick="diag()">诊断</button></div><div id="do"></div></div>
+<div class="sc">三合一预检</div><div class="cd"><button class="cta" id="pfb" onclick="pf()">一键体检</button><div id="pfo"></div></div>
+<div class="sc">时光机与设置</div><div class="cd" style="margin-bottom:8px">
+<details><summary><span>网络时光机</span><button class="p mi" onclick="event.preventDefault();act({type:'clear_history'})">清空</button></summary><small class="m" id="hc"></small><div id="hl"></div></details>
+<details style="margin-top:8px;padding-top:8px;border-top:.5px solid var(--sp)"><summary><span>私有探活(KV)</span><small>›</small></summary><div style="margin-top:7px;display:grid;gap:7px"><input id="si" placeholder="内网URL"><input id="sg" placeholder="AI网关URL"><button class="cta" onclick="act({type:'save_probes',intranetUrls:$('si').value,gatewayUrls:$('sg').value})">保存KV</button></div></details>
+</div><div class="cd" id="sL"></div><div id="cl"></div></div><div class="to" id="to"></div>
 <script>
-var ICONS={
-  sun:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>',
-  moon:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>',
-  pulse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>'
-};
-function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function sysTheme(){return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
-function applyTheme(t){
-  document.documentElement.setAttribute('data-theme',t);
-  document.getElementById('themeBtn').innerHTML=t==='dark'?ICONS.sun:ICONS.moon;
+const H={'Content-Type':'application/json','X-Panel-Action':'1'},$=i=>document.getElementById(i),Q=s=>[...document.querySelectorAll(s)],E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),J=(u,o)=>fetch(u,o).then(r=>r.json()),R=(k,v)=>'<div class="r"><small>'+E(k)+'</small><span class="n" style="text-align:right">'+E(v)+'</span></div>',D=c=>'<i class="d '+c+'"></i>',S=JSON.stringify,DE=document.documentElement;
+const st=t=>DE.setAttribute('data-theme',t),tg=i=>{const e=$(i);e.style.display=e.style.display==='none'?'block':'none'},toast=m=>{const t=$('to');t.textContent=m;t.classList.add('on');clearTimeout(window._t);window._t=setTimeout(()=>t.classList.remove('on'),1500)};
+st(localStorage.getItem('lp_t')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
+$('tb').onclick=()=>{const n=DE.getAttribute('data-theme')==='dark'?'light':'dark';localStorage.setItem('lp_t',n);st(n)};
+$('md').innerHTML=[['filter','自动分流'],['direct','全局直连'],['proxy','全局代理']].map(([k,a])=>'<button class="sb" data-m="'+k+'" onclick=act({type:"mode",mode:"'+k+'"})>'+a+'</button>').join('');
+$('mc').innerHTML=[['work','💼分流'],['pay','💳直连30m'],['proxy','🌐代理']].map(([k,l])=>'<button class="p" onclick=act({type:"macro",name:"'+k+'"})>'+l+'</button>').join('');
+$('sL').innerHTML=[['loon://off','断开VPN','bt'],['loon://on','开启VPN','ok'],['loon://update?sub=all','更新资源',''],['loon://editconfig','编辑配置','']].map(([u,a,c])=>'<a class="lr" href="'+u+'"><span class="'+c+'">'+a+'</span><small>›</small></a>').join('');
+function render(d){
+  $('st').textContent=(d.available?d.modeName:d.platform)+(d.ssid?'·'+d.ssid:'');
+  const mk=['direct','filter','proxy'][d.mode]||'',p=d.pulse||{total:0,okCount:0,failCount:0,items:[]};
+  Q('.sb').forEach(x=>x.classList.toggle('on',x.dataset.m===mk));
+  $('dw').innerHTML=mk==='direct'&&d.directSince?'<small class="bt">直连守护(30m)</small>':'';
+  $('pB').innerHTML='<div class="pb fx '+(p.failCount?'w':'')+'"'+(p.total?' onclick=tg("pl")':'')+'><span class="g">'+D(!p.total?'':p.failCount?'bad':'ok')+(!p.total?'签到脉搏待上报':p.failCount?'异常'+p.failCount+'项':'签到'+p.okCount+'/'+p.total)+'</span><small>›</small></div>';
+  $('pl').innerHTML=p.items.map(x=>'<div class="r">'+D(x.st==='ok'?'ok':'bad')+'<span class="n">'+E(x.id)+'</span><small>'+E(x.msg||x.st)+'</small></div>').join('')||'<small>暂无</small>';
+  if(p.failCount)$('pl').style.display='block';
+  $('gb').innerHTML=(d.groups||[]).map(g=>'<div class="gr" data-g="'+E(g.name)+'"><div class="fx"><div class="gn">'+E(g.name)+'<small class="n" style="display:block">'+E(g.current||(d.canWritePolicy?'未读':'只读'))+'</small></div><div class="g"><small class="m gs"></small><button class="p mi" onclick=pr('+S(g.name)+',"ippure",this)>体检</button></div></div>'+(d.canWritePolicy&&g.options.length?'<div class="cs">'+g.options.map(o=>'<button class="p '+(o===g.current?'on':'')+'" onclick=pk('+S(g.name)+','+S(o)+')>'+E(o)+'</button>').join('')+'</div>':'')+'</div>').join('');
+  if(d.history){$('hc').textContent=d.history.comparison||'';$('hl').innerHTML=(d.history.items||[]).map(x=>'<div class="r">'+D(x.ok?'ok':'bad')+'<small class="m">'+E(x.time)+'</small><span class="n">'+E(x.net)+'</span><span class="m '+(x.ok?'':'bt')+'">'+(x.ok?x.ms+'ms':'异常')+'</span></div>').join('')||'<small>暂无</small>';}
+  if(d.probes){$('si').value=d.probes.i||'';$('sg').value=d.probes.g||'';}
+  if(d.links?.length)$('cl').innerHTML='<div class="sc">自定义</div><div class="cd">'+d.links.map(x=>'<a class="lr" href="'+E(x.url)+'"><span>'+E(x.label)+'</span><small>›</small></a>').join('')+'</div>';
 }
-applyTheme((function(){try{return localStorage.getItem('lp_theme')||sysTheme();}catch(e){return sysTheme();}})());
-document.getElementById('themeBtn').onclick=function(){
-  var next=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
-  try{localStorage.setItem('lp_theme',next);}catch(e){}
-  applyTheme(next);
-};
+const act=async b=>{try{const d=await J('/api/action',{method:'POST',headers:H,body:S(b)});toast(d.message||(d.ok?'OK':'失败'));if(d.ok)rf()}catch{toast('失败')}},pk=async(g,n)=>{await act({type:'policy',group:g,node:n});pr(g,'trace')},rf=async()=>{try{render(await J('/api/state'))}catch{}};
+async function pr(g,m,b){const s=Q('.gr').find(x=>x.dataset.g===g)?.querySelector('.gs');if(s)s.textContent='...';if(b)b.disabled=1;try{const d=await J('/api/probe?mode='+(m||'trace')+'&group='+encodeURIComponent(g));if(s)s.textContent=d.state==='fail'?'不可达':(m==='ippure'?[d.loc,d.risk,d.ms+'ms']:[d.loc,d.colo,d.ms+'ms']).join('·')}catch{if(s)s.textContent='超时'}finally{if(b)b.disabled=0}}
+const prAll=async()=>{const gs=Q('.gr').map(x=>x.dataset.g);let i=0;const w=async()=>{while(i<gs.length)await pr(gs[i++],'trace')};await Promise.all([w(),w(),w()])};
+async function diag(){const h=$('dh').value.trim();if(!h)return toast('输入域名');$('do').innerHTML='<small>...</small>';try{const d=await J('/api/probe?mode=diag&host='+encodeURIComponent(h));$('do').innerHTML=!d.ok?'<small class="bt">'+E(d.message)+'</small>':R('直连',d.direct.ok?d.direct.status+'·'+d.direct.ms+'ms':'失败')+R('代理',d.proxy.ok?d.proxy.status+'·'+d.proxy.ms+'ms':'失败')+'<small>'+E(d.verdict)+'</small>'}catch{$('do').innerHTML='<small class="bt">超时</small>'}}
+async function pf(){const b=$('pfb');b.disabled=1;try{const d=await J('/api/preflight');$('pfo').innerHTML=[['结论',d.verdict.badge],['出口',d.exit.ip+'·'+d.exit.loc+'·'+d.exit.risk],['基线',d.direct.label+'·'+d.direct.ms+'ms'],...d.intranet.map(x=>['内网',x.target+'·'+x.label]),...d.gateways.map(x=>['网关',x.target+'·'+x.label])].map(([k,v])=>R(k,v)).join('')}catch{$('pfo').innerHTML='<small class="bt">失败</small>'}finally{b.disabled=0}}
+render(${JSON.stringify(init).replace(/</g,"\\u003c")});
+</script></body></html>`;
 
-function showToast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(function(){t.classList.remove('show')},2200);}
-function markMode(mode){document.querySelectorAll('.seg-btn').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-mode')===mode);});}
-async function setMode(m){
-  try{var r=await fetch('/api/mode/'+m);var d=await r.json();showToast(d.message||('结果: '+d.ok));if(d.ok){markMode(m);refreshStatus();}}
-  catch(e){showToast('切换失败: '+e);}
-}
-async function refreshStatus(){
-  try{
-    var r=await fetch('/api/status');var d=await r.json();
-    document.getElementById('status').textContent=(d.modeName||d.platform)+(d.ssid?' · Wi-Fi '+d.ssid:' · 蜂窝网络');
-    if(d.mode===0)markMode('direct');else if(d.mode===1)markMode('filter');else if(d.mode===2)markMode('proxy');
-  }catch(e){}
-}
-function dotCls(s){return s==='ok'?'ok':s==='warn'?'warn':'bad';}
-async function runPreflight(){
-  var btn=document.getElementById('pfBtn'),box=document.getElementById('pfBox');
-  btn.disabled=true;btn.innerHTML=ICONS.pulse+'<span>并发体检中...</span>';
-  try{
-    var r=await fetch('/api/preflight');var d=await r.json();
-    var rows=[];
-    rows.push('<div class="pf-row"><b style="color:var(--ink)">总体判定</b><span class="pf-v" style="font-weight:600">'+esc(d.verdict.badge)+'</span></div>');
-    rows.push('<div class="pf-row"><span class="pf-k"><span class="dot '+dotCls(d.exit.state)+'"></span>代理出口</span><span class="pf-v mono">'+esc(d.exit.ip)+' · '+esc(d.exit.loc)+' ('+esc(d.exit.ms)+'ms)</span></div>');
-    if(d.exit.state!=='fail')rows.push('<div class="pf-row"><span class="pf-k">属性与风险</span><span class="pf-v">'+esc(d.exit.attr)+' · '+esc(d.exit.risk)+' · '+esc(d.exit.asn)+'</span></div>');
-    rows.push('<div class="pf-row"><span class="pf-k"><span class="dot '+dotCls(d.direct.state)+'"></span>公网基线</span><span class="pf-v mono">'+esc(d.direct.detail)+' ('+esc(d.direct.ms)+'ms)</span></div>');
-    (d.intranet||[]).forEach(function(it){rows.push('<div class="pf-row"><span class="pf-k"><span class="dot '+dotCls(it.state)+'"></span>内网 '+esc(it.label)+'</span><span class="pf-v mono">'+esc(it.detail)+' ('+esc(it.ms)+'ms)</span></div>');});
-    (d.gateways||[]).forEach(function(it){rows.push('<div class="pf-row"><span class="pf-k"><span class="dot '+dotCls(it.state)+'"></span>网关 '+esc(it.label)+'</span><span class="pf-v mono">'+esc(it.detail)+' ('+esc(it.ms)+'ms)</span></div>');});
-    box.innerHTML=rows.join('');
-  }catch(e){box.innerHTML='<div class="empty">体检失败: '+esc(e)+'</div>';}
-  finally{btn.disabled=false;btn.innerHTML=ICONS.pulse+'<span>重新并发体检</span>';}
-}
-async function loadHistory(){
-  try{
-    var r=await fetch('/api/history');var d=await r.json();
-    document.getElementById('hCmp').textContent=d.comparison||'';
-    var h=document.getElementById('hList');
-    if(!d.items||!d.items.length){h.innerHTML='<div class="empty">暂无切网记录</div>';return;}
-    h.innerHTML=d.items.map(function(it){return '<div class="hrow"><span class="dot '+(it.ok?'ok':'bad')+'"></span><span class="ht mono">'+esc(it.time)+'</span><span class="hn">'+esc(it.net)+' · '+esc(it.mode)+'</span><span class="hm mono '+(it.ok?'':'bad-txt')+'">'+(it.ok?esc(it.ms)+' ms':'异常')+'</span></div>';}).join('');
-  }catch(e){}
-}
-async function clearHistory(){try{await fetch('/api/history/clear');showToast('已清空时光机记录');loadHistory();}catch(e){}}
-</script>
-</body>
-</html>`;
-}
+const respond=(st,ct,body)=>{const headers={"Content-Type":ct,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};env.isQX?env.done({status:`HTTP/1.1 ${st} ${{200:"OK",400:"Bad Request",403:"Forbidden",404:"Not Found",405:"Method Not Allowed"}[st]||"OK"}`,headers,body}):env.done({response:{status:st,headers,body}})};
+const jRes=(st,o)=>respond(st,"application/json; charset=utf-8",JSON.stringify(o));
 
-function respond(statusCode, contentType, body) {
-  const statusText = statusCode === 200 ? "OK" : statusCode === 403 ? "Forbidden" : statusCode === 404 ? "Not Found" : "Bad Request";
-  const headers = {
-    "Content-Type": contentType,
-    "Cache-Control": "no-store, max-age=0",
-  };
-  if (env.isQX) return env.done({ status: `HTTP/1.1 ${statusCode} ${statusText}`, headers, body });
-  if (env.isLoon) return env.done({ response: { status: statusCode, headers, body } });
-  return env.done({ status: statusCode, headers, body });
-}
-
-async function main() {
-  const g = globalThis;
-  const cfg = readSettings();
-  const isHttpReq = typeof $request !== "undefined" && $request && Boolean($request.url || $request.path);
-
-  // 非 HTTP 请求：区分「长按/手动预检」与「network-changed / event-network 时光机」
-  // 注：Loon Script v2 对象参数只允许引用 [Argument] 变量，不能写字面量字段；
-  // 因此通过 $script.type / $script.name / 参数集合(是否传了 GatewayURLs) / policy 自动区分入口。
-  if (!isHttpReq) {
-    const scriptType = String((g.$script && g.$script.type) || "").toLowerCase();
-    const scriptName = String((g.$script && g.$script.name) || "");
-    const policy = extractPolicy(g);
-    const hasPreflightArg = typeof g.$argument === "object" && g.$argument !== null
-      && Object.prototype.hasOwnProperty.call(g.$argument, "GatewayURLs");
-    const isNetworkEvent = cfg.action === "history"
-      || scriptType === "network-changed"
-      || /时光机/.test(scriptName);
-    const isPreflightEvent = !isNetworkEvent && (
-      cfg.action === "preflight"
-      || scriptType === "generic"
-      || /预检/.test(scriptName)
-      || Boolean(policy)
-      || hasPreflightArg
-    );
-    if (isPreflightEvent) {
-      const pf = await runPreflight(cfg, policy);
-      const title = policy ? `全能预检 · ${policy}` : "随身全能预检";
-      const content = formatPreflightText(pf);
-      if (env.isQX) return env.done({ title, content });
-      if (env.isLoon) return env.done({ title, content, icon: pf.verdict.icon, "icon-color": pf.verdict.color });
-      return env.done({ title, content, verdict: pf.verdict.level });
-    }
-    const rec = await recordNetworkSnapshot(cfg);
-    return env.done(rec);
+async function main(){
+  const cfg=readCfg(),req=globalThis.$request,st=String(globalThis.$script?.type||"").toLowerCase();
+  if(!req||st==="generic"||st==="network-changed"||cfg.action==="preflight"){
+    if(st==="network-changed")return env.done(await onNet(cfg));
+    const pf=await preflight(cfg,String(globalThis.$environment?.params?.node||"")),msg=`${pf.verdict.badge}\n出口:${pf.exit.ip}(${pf.exit.loc}·${pf.exit.risk})\n基线:${pf.direct.label}(${pf.direct.ms}ms)`;
+    return env.done(env.isQX?{title:"三合一预检",htmlMessage:`<p>${esc(msg).replace(/\n/g,"<br>")}</p>`}:{title:"三合一预检",content:msg,icon:pf.verdict.level==="ok"?"checkmark.seal.fill":"exclamationmark.triangle.fill","icon-color":pf.verdict.level==="ok"?"#248A3D":"#FF9500"});
   }
-
-  const req = $request;
-  const route = parsePath(req.url, req.path);
-  const origin = getHeader(req.headers, "Origin");
-
-  if (route === "/menu.json") {
-    return respond(200, "application/json; charset=utf-8", JSON.stringify(buildMenuDict(cfg.customLinks), null, 2));
-  }
-
-  if (route.startsWith("/api/")) {
-    if (!isAllowedOrigin(origin)) {
-      return respond(403, "application/json; charset=utf-8", JSON.stringify({ ok: false, message: "Forbidden Origin" }));
-    }
-    if (route === "/api/status") {
-      const snap = readLoonSnapshot();
-      return respond(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, platform: env.platform, ...snap }));
-    }
-    if (route === "/api/preflight") {
-      const pf = await runPreflight(cfg, "");
-      return respond(200, "application/json; charset=utf-8", JSON.stringify(pf));
-    }
-    if (route === "/api/history") {
-      return respond(200, "application/json; charset=utf-8", JSON.stringify(buildHistorySummary(readHistory())));
-    }
-    if (route === "/api/history/clear") {
-      saveHistory([]);
-      return respond(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, count: 0 }));
-    }
-    const modeMatch = route.match(/^\/api\/mode\/([a-z]+)\/?$/i);
-    if (modeMatch) {
-      const out = await switchMode(modeMatch[1].toLowerCase());
-      return respond(out.status, "application/json; charset=utf-8", JSON.stringify(out.payload));
+  const{path:route,query}=parseUrl(req.url,req.path);
+  if(route==="/menu.json")return respond(200,"application/json; charset=utf-8",JSON.stringify(menuOf(cfg.links),null,2));
+  if(route.startsWith("/api/")){
+    if(!okOri(hdr(req.headers,"Origin")))return jRes(403,{ok:false,message:"Forbidden Origin"});
+    if(route==="/api/state"||route==="/api/status")return jRes(200,stateOf(cfg));
+    if(route==="/api/preflight")return jRes(200,await preflight(cfg,query.group||""));
+    if(route==="/api/probe")return query.mode==="diag"?jRes(...await diagHost(query.host||"",cfg.ms)):jRes(200,query.mode==="ippure"?await pExit(cfg.ms,query.group||"",cfg.maskIp):await pTrace(cfg.ms,query.group||"",cfg.maskIp));
+    if(route==="/api/history")return jRes(200,{ok:true,...hSum(rHist())});
+    if(route==="/api/action"||route.startsWith("/api/mode/")||route==="/api/history/clear"){
+      const[ok,code,msg]=csrf(req);if(!ok)return jRes(code,{ok:false,message:msg});
+      if(route==="/api/history/clear"){sHist([]);return jRes(200,{ok:true,count:0})}
+      if(route.startsWith("/api/mode/")){const m=route.match(/^\/api\/mode\/([a-z]+)\/?$/i);return m?jRes(...await setMode(m[1].toLowerCase())):jRes(404,{ok:false})}
+      let b={};try{b=req.body?JSON.parse(String(req.body)):{}}catch{return jRes(400,{ok:false,message:"Invalid JSON"})}
+      const acts={
+        mode:()=>setMode(String(b.mode||"").toLowerCase()),
+        policy:()=>setPolicy(b.group,b.node),
+        macro:()=>setMode({pay:"direct",direct:"direct",proxy:"proxy"}[String(b.name||"").toLowerCase()]||"filter"),
+        save_probes:()=>{const i=urlsOf(b.intranetUrls,2),g=urlsOf(b.gatewayUrls,3);env.set("edge_preflight_intranet",i.join(","));env.set("edge_preflight_gateways",g.join(","));return[200,{ok:true,intranetCount:i.length,gatewayCount:g.length,message:`已保存(${i.length}/${g.length})`}]},
+        clear_history:()=>{sHist([]);return[200,{ok:true,count:0,message:"已清空"}]},
+      };
+      return acts[b.type]?jRes(...await acts[b.type]()):jRes(400,{ok:false,message:"Unknown action"});
     }
   }
-
-  if (route === "/" || route === "/index.html" || route === "/panel" || route === "/panel/") {
-    const snap = readLoonSnapshot();
-    const historySummary = buildHistorySummary(readHistory());
-    return respond(200, "text/html; charset=utf-8", buildHtml(snap, cfg.customLinks, historySummary));
-  }
-
-  return respond(404, "application/json; charset=utf-8", JSON.stringify({ ok: false, message: "Not Found", route }));
+  return["/","/index.html","/panel","/panel/"].includes(route)?respond(200,"text/html; charset=utf-8",SHELL(stateOf(cfg))):jRes(404,{ok:false,message:"Not Found",route});
 }
-
 main();

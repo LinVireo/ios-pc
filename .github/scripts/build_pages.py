@@ -14,7 +14,9 @@ import argparse
 import json
 import re
 import shutil
+import subprocess
 import urllib.parse
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -31,6 +33,50 @@ SUPERSEDED_BY_PANEL: dict[str, str] = {
     "tools/edge-preflight": "已整合进「随身全能网管台 (loon-panel)」，仅需独立长按单测时选用",
     "tools/ippure-check": "出口纯净度探测已内置于「随身全能网管台 (loon-panel)」，仅需单测 IPPure 时选用",
 }
+
+
+def git_last_modified(path: Path, root: Path = ROOT) -> tuple[str, str]:
+    """构建期查询该插件文件最近一次 git 提交日期与摘要（无 git 或浅克隆时安全回退）。"""
+    try:
+        rel = path.relative_to(root).as_posix()
+        proc = subprocess.run(
+            ["git", "log", "-n", "1", "--format=%cs\t%s", "--", rel],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+        )
+        if proc.returncode == 0 and "\t" in proc.stdout.strip():
+            dt, subj = proc.stdout.strip().split("\t", 1)
+            return dt.strip(), subj.strip()[:80]
+    except Exception:
+        pass
+    return "", ""
+
+
+def git_recent_commits(root: Path = ROOT, limit: int = 8) -> list[dict[str, str]]:
+    """构建期读取最近公开提交摘要，供 Pages「更新雷达」静默展示。"""
+    out: list[dict[str, str]] = []
+    try:
+        proc = subprocess.run(
+            ["git", "log", f"-n{limit}", "--format=%h\t%cs\t%s"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+        )
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                parts = line.split("\t", 2)
+                if len(parts) == 3:
+                    out.append({"sha": parts[0], "date": parts[1], "subject": parts[2][:96]})
+    except Exception:
+        pass
+    return out
 
 
 def qx_add_resource_url(snippet_raw: str, tag: str, *, universal: bool = False) -> str:
@@ -107,6 +153,10 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
     name = meta.get("name") or path.stem
     qx_tag = re.sub(r"[,\s]+", "", name)[:24] or path.stem
     pos_hosts = [h for h in hosts if not h.startswith("-")]
+    zero_js = not has_script
+    weight = 1 if (zero_js and len(pos_hosts) == 0) else (2 if zero_js else (3 if len(pos_hosts) == 0 else 4))
+    git_date, git_msg = git_last_modified(path, root)
+    updated_at = git_date or meta.get("date") or ""
 
     return {
         "id": rel_sub,
@@ -118,6 +168,10 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
         "icon": meta.get("icon") or "",
         "tag": meta.get("tag") or "",
         "date": meta.get("date") or "",
+        "updatedAt": updated_at,
+        "lastCommit": git_msg,
+        "weight": weight,
+        "supersededBy": "tools/loon-panel" if rel_sub in SUPERSEDED_BY_PANEL else "",
         "loonUrl": loon_raw,
         "loonWebImportUrl": f"https://www.nsloon.com/openloon/import?plugin={urllib.parse.quote(loon_raw, safe='')}",
         "loonSchemeUrl": f"loon://import?plugin={urllib.parse.quote(loon_raw, safe='')}",
@@ -126,7 +180,7 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
         "qxSchemeUrl": qx_add_resource_url(qx_raw, qx_tag, universal=False) if (qx_raw and qx_is_rewrite) else None,
         "qxTaskOnly": bool(qx_raw and not qx_is_rewrite),
         "supersededNote": SUPERSEDED_BY_PANEL.get(rel_sub, ""),
-        "zeroJs": not has_script,
+        "zeroJs": zero_js,
         "noMitm": len(pos_hosts) == 0,
         "hasCaptureSwitch": "capture" in args,
         "args": args,
@@ -151,6 +205,8 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
 
     return {
         "repo": f"https://github.com/{REPO_SLUG}",
+        "builtAt": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "recentCommits": git_recent_commits(root, limit=8),
         "loonConfUrl": loon_conf_url,
         "loonConfImportUrl": f"https://www.nsloon.com/openloon/import?sub={urllib.parse.quote(loon_conf_url, safe='')}",
         "qxConfUrl": qx_conf_url,
@@ -160,6 +216,8 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
         "boxjsUrl": boxjs_url,
         "counts": {
             "total": len(items),
+            "active": sum(1 for x in items if not x["supersededNote"]),
+            "archived": sum(1 for x in items if x["supersededNote"]),
             "zeroJs": sum(1 for x in items if x["zeroJs"]),
             "noMitm": sum(1 for x in items if x["noMitm"]),
             "adblock": sum(1 for x in items if x["category"] == "adblock"),
@@ -282,20 +340,28 @@ body{
   display:grid;place-items:center;cursor:pointer;transition:transform .14s,background .15s;
 }
 .icon-btn:active{transform:scale(.92)}
+.nav-pill{
+  height:32px;padding:0 11px;border-radius:999px;border:none;
+  background:var(--pill-bg);color:var(--ink);font-size:12.5px;font-weight:600;
+  cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  transition:background .15s,transform .12s;
+}
+.nav-pill:active{transform:scale(.95)}
+.nav-pill.has-n{background:var(--blue-tint);color:var(--blue)}
 
 /* Main Container */
-.wrap{max-width:980px;margin:0 auto;padding:28px 20px max(72px,env(safe-area-inset-bottom))}
+.wrap{max-width:980px;margin:0 auto;padding:24px 20px max(72px,env(safe-area-inset-bottom))}
 
 /* Large Editorial Title (Apple App Store / Things 3 header) */
 .header{
   display:flex;align-items:flex-end;justify-content:space-between;gap:20px;
-  margin-bottom:22px;
+  margin-bottom:18px;
 }
 .header h1{
   margin:0;font-size:clamp(28px,5vw,38px);font-weight:700;
   letter-spacing:-.035em;line-height:1.1;color:var(--ink);
 }
-.header p{margin:6px 0 0;font-size:15px;color:var(--ink-2);letter-spacing:-.01em}
+.header p{margin:6px 0 0;font-size:14.5px;color:var(--ink-2);letter-spacing:-.01em}
 .header-meta{
   display:flex;gap:18px;flex-shrink:0;padding-bottom:3px;
 }
@@ -303,28 +369,34 @@ body{
 .metric b{display:block;font-size:20px;font-weight:650;letter-spacing:-.03em;line-height:1.15}
 .metric span{font-size:12px;color:var(--muted)}
 
-/* Featured Quick Actions — Tactile Grouped Surface */
-.quick-strip{
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
-  margin-bottom:26px;
+/* Quiet What's New & Device Stack Strip */
+.quiet-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:10px 14px;border-radius:13px;background:var(--surface);box-shadow:var(--shadow-card);
+  margin-bottom:16px;font-size:13px;color:var(--ink-2);
 }
-.qcard{
-  display:flex;align-items:center;gap:11px;min-width:0;
-  padding:13px 14px;border-radius:14px;border:none;text-align:left;
-  background:var(--surface);color:var(--ink);text-decoration:none;cursor:pointer;
-  box-shadow:var(--shadow-card);
-  transition:transform .16s cubic-bezier(.22,1,.36,1),background .15s;
+.quiet-bar b{color:var(--ink);font-weight:600}
+.quiet-link{
+  border:none;background:transparent;color:var(--blue);font-size:12.5px;font-weight:600;
+  cursor:pointer;padding:2px 0;white-space:nowrap;
 }
-.qcard>div:last-child{min-width:0;flex:1}
-.qcard:hover{background:var(--surface-hover)}
-.qcard:active{transform:scale(.975)}
-.qico{
-  width:36px;height:36px;border-radius:10px;flex-shrink:0;
-  display:grid;place-items:center;background:var(--surface-2);color:var(--ink);
+.stack-btn{
+  border:none;background:var(--pill-bg);color:var(--ink-2);font-size:11.5px;font-weight:600;
+  padding:3px 9px;border-radius:999px;cursor:pointer;transition:background .14s,color .14s;
 }
-.qcard.accent .qico{background:var(--blue);color:#FFFFFF}
-.qtitle{font-size:13.5px;font-weight:600;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qsub{font-size:11.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stack-btn.on{background:var(--blue-tint);color:var(--blue)}
+.archived-wrap{margin-top:20px;background:var(--surface);border-radius:16px;padding:12px 16px;box-shadow:var(--shadow-card)}
+.archived-wrap summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--ink-2)}
+.archived-wrap .grid{margin-top:12px}
+.danger-note{
+  padding:10px 12px;border-radius:11px;background:rgba(215,0,21,.08);color:#C41E3A;
+  font-size:12.5px;line-height:1.5;margin-bottom:12px;
+}
+html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF6961}
+.budget-bar{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:8px 0 4px}
+.budget-fill{height:100%;border-radius:99px;background:var(--green);transition:width .2s}
+.budget-fill.warn{background:var(--amber)}
+.budget-fill.bad{background:#D70015}
 
 /* Search + Category Row */
 .toolbar{
@@ -375,7 +447,7 @@ body{
   background:var(--surface);border-radius:16px;padding:15px 16px;min-width:0;max-width:100%;
   box-shadow:var(--shadow-card);
   display:flex;align-items:flex-start;gap:13px;
-  transition:transform .16s cubic-bezier(.22,1,.36,1),background .15s;
+  transition:transform .16s cubic-bezier(.22,1,.36,1),background .08s;
 }
 .row-card:hover{background:var(--surface-hover)}
 .row-card.dim{opacity:.56}
@@ -523,19 +595,21 @@ body{
   .handle{display:none}
 }
 @media(max-width:760px){
-  .wrap{padding:22px 16px max(72px,env(safe-area-inset-bottom))}
-  .nav-in{padding:max(10px,env(safe-area-inset-top)) 16px 10px}
-  .header{flex-direction:column;align-items:flex-start;gap:12px}
-  .header-meta{gap:20px}
+  .wrap{padding:18px 14px max(72px,env(safe-area-inset-bottom))}
+  .nav-in{padding:max(10px,env(safe-area-inset-top)) 14px 10px;gap:8px}
+  .nav-r{gap:6px}
+  .nav-pill{padding:0 9px;font-size:12px}
+  .seg button{padding:5px 10px;font-size:12.5px}
+  .header{flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:14px}
+  .header-meta{gap:18px}
   .metric{text-align:left}
-  .quick-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
   .toolbar{flex-direction:column;align-items:stretch;gap:10px}
   .search{flex:none;width:100%}
   .tabs{width:100%}
   .grid{grid-template-columns:minmax(0,1fr)}
   .row-card{padding:13px 14px;gap:11px}
   .app-ico{width:44px;height:44px;border-radius:11px}
-  .get-btn{min-width:60px;padding:0 12px;font-size:12.5px}
+  .get-btn{min-width:58px;padding:0 12px;font-size:12.5px}
   .btn-grid,.field-2{grid-template-columns:1fr}
 }
 </style>
@@ -553,6 +627,9 @@ body{
         <button class="cs-btn" data-client="loon">Loon</button>
         <button class="cs-btn" data-client="qx">QX</button>
       </div>
+      <button class="nav-pill" id="stackNavBtn" onclick="openStack()">设备栈</button>
+      <button class="nav-pill" onclick="openSetup()">配置</button>
+      <button class="nav-pill" onclick="openStudio('jq')">工坊</button>
       <button class="icon-btn" id="themeBtn" aria-label="切换浅色或深色外观" title="切换外观">
         <svg id="themeIco" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       </button>
@@ -569,7 +646,7 @@ body{
     <div class="header-meta" id="metrics"></div>
   </header>
 
-  <section class="quick-strip" id="dock"></section>
+  <section class="quiet-bar" id="whatsNewBar"></section>
 
   <section class="toolbar">
     <div class="search">
@@ -582,10 +659,11 @@ body{
 
   <div class="section-bar">
     <span id="countLabel"></span>
-    <span class="hint-r">点卡片看源码</span>
+    <span class="hint-r">点卡片看源码 · 右下加进设备栈</span>
   </div>
 
   <section class="grid" id="grid"></section>
+  <section id="archivedWrap"></section>
 
   <footer class="foot">
     <span>LinVireo/ios-pc · 纯明文规则与脚本</span>
@@ -596,6 +674,53 @@ body{
     </span>
   </footer>
 </main>
+
+<!-- Setup / Rescue Sheet (Cold-start configs & high-risk full conf moved off fold) -->
+<div class="backdrop" id="setupBackdrop" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <div class="handle"></div>
+    <div class="sheet-head">
+      <div style="min-width:0;flex:1">
+        <div class="sheet-title" id="setupTitle">首次配置与救砖</div>
+        <div class="sheet-sub">低频初始化动作统一收纳 · 日常请直接刷新单个插件</div>
+      </div>
+      <button class="icon-btn" id="setupClose" aria-label="关闭配置">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="danger-note">
+      <strong>高危提醒：</strong>全量导入 <code>loon.conf</code> 会覆盖真机插件/CA 并导致 Loon 3.5.4+ 内置 Tailscale 登录态重置。<strong>仅限新机初始化或救砖时使用</strong>，日常更新请直接在下方单选插件或 Loon 内点「更新远程资源」。
+    </div>
+    <div class="btn-grid" id="setupActions"></div>
+    <div class="box" style="margin-bottom:0">
+      <div class="box-head"><span>近期更新雷达（构建期 Git 摘要）</span></div>
+      <div id="commitRadar"></div>
+    </div>
+  </div>
+</div>
+
+<!-- My Device Stack Sheet (NE ~50MB budget & selected-only MitM conflict radar) -->
+<div class="backdrop" id="stackBackdrop" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="stackTitle">
+    <div class="handle"></div>
+    <div class="sheet-head">
+      <div style="min-width:0;flex:1">
+        <div class="sheet-title" id="stackTitle">我的设备栈</div>
+        <div class="sheet-sub">仅保存在本机浏览器 localStorage · 估算 NE 50MB 负载与已选 MitM 重叠</div>
+      </div>
+      <button class="icon-btn" id="stackClose" aria-label="关闭设备栈">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="box" id="stackBudget"></div>
+    <div class="box" id="stackConflicts"></div>
+    <div id="stackList"></div>
+    <div class="btn-grid" style="margin-top:12px;margin-bottom:0">
+      <button class="btn" onclick="copyStackUrls()">复制已选链接清单</button>
+      <button class="btn" onclick="clearStack()">清空设备栈</button>
+    </div>
+  </div>
+</div>
 
 <!-- Detail Sheet -->
 <div class="backdrop" id="backdrop" aria-hidden="true">
@@ -711,7 +836,27 @@ const STATE = {
   tab: 'all',
   q: '',
   client: localStorage.getItem('iospc_client') || 'loon',
+  stack: new Set((() => { try { const a = JSON.parse(localStorage.getItem('iospc_stack') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })()),
 };
+
+function saveStack(){
+  try { localStorage.setItem('iospc_stack', JSON.stringify([...STATE.stack])); } catch {}
+  updateStackBadge();
+}
+function updateStackBadge(){
+  const btn = document.getElementById('stackNavBtn');
+  if (!btn) return;
+  const n = STATE.stack.size;
+  btn.textContent = n ? `设备栈 (${n})` : '设备栈';
+  btn.classList.toggle('has-n', n > 0);
+}
+function toggleStack(id, ev){
+  if (ev) ev.stopPropagation();
+  if (STATE.stack.has(id)) { STATE.stack.delete(id); toast('已移出设备栈'); }
+  else { STATE.stack.add(id); toast('已加入设备栈'); }
+  saveStack();
+  render();
+}
 
 const SVG = {
   dl: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>',
@@ -756,7 +901,7 @@ function applyClient(c){
   STATE.client = c === 'qx' ? 'qx' : 'loon';
   localStorage.setItem('iospc_client', STATE.client);
   document.querySelectorAll('.cs-btn').forEach(b => b.classList.toggle('active', b.dataset.client === STATE.client));
-  renderDock();
+  renderWhatsNew();
   render();
 }
 
@@ -786,26 +931,20 @@ function metaLineHtml(p){
 function renderMetrics(){
   const c = CATALOG.counts;
   document.getElementById('metrics').innerHTML = `
-    <div class="metric"><b class="num">${c.total}</b><span>插件</span></div>
+    <div class="metric"><b class="num">${c.active ?? c.total}</b><span>现役插件</span></div>
     <div class="metric"><b class="num">${c.zeroJs}</b><span>零 JS</span></div>
     <div class="metric"><b class="num">${c.noMitm}</b><span>免 MITM</span></div>
   `;
 }
 
-function renderDock(){
-  const isQx = STATE.client === 'qx';
-  const cards = isQx ? [
-    CATALOG.qxGalleryImportUrl ? `<a class="qcard accent" href="${esc(CATALOG.qxGalleryImportUrl)}"><div class="qico">${SVG.dl}</div><div><div class="qtitle">QX 任务库</div><div class="qsub">29 项一键导入</div></div></a>` : '',
-    `<button class="qcard" onclick='copyText(${JSON.stringify(CATALOG.qxConfUrl)}, "QX 基线")'><div class="qico">${SVG.cp}</div><div><div class="qtitle">QX 基线配置</div><div class="qsub">复制 Raw 订阅</div></div></button>`,
-    CATALOG.boxjsUrl ? `<button class="qcard" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'><div class="qico">${SVG.key}</div><div><div class="qtitle">BoxJs 凭据</div><div class="qsub">复制订阅地址</div></div></button>` : '',
-    `<button class="qcard" onclick="openStudio('jq')"><div class="qico">${SVG.wand}</div><div><div class="qtitle">离线工坊</div><div class="qsub">零 JS 生成 · 雷达</div></div></button>`,
-  ] : [
-    `<a class="qcard accent" href="${esc(CATALOG.loonConfImportUrl)}"><div class="qico">${SVG.dl}</div><div><div class="qtitle">Loon 主配置</div><div class="qsub">首次装机导入</div></div></a>`,
-    CATALOG.boxjsUrl ? `<button class="qcard" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'><div class="qico">${SVG.key}</div><div><div class="qtitle">BoxJs 凭据</div><div class="qsub">复制订阅地址</div></div></button>` : '',
-    CATALOG.qxGalleryImportUrl ? `<a class="qcard" href="${esc(CATALOG.qxGalleryImportUrl)}"><div class="qico">${SVG.grid}</div><div><div class="qtitle">QX 任务库</div><div class="qsub">29 项一键导入</div></div></a>` : '',
-    `<button class="qcard" onclick="openStudio('jq')"><div class="qico">${SVG.wand}</div><div><div class="qtitle">离线工坊</div><div class="qsub">零 JS 生成 · 雷达</div></div></button>`,
-  ];
-  document.getElementById('dock').innerHTML = cards.filter(Boolean).join('');
+function renderWhatsNew(){
+  const el = document.getElementById('whatsNewBar');
+  const latest = (CATALOG.recentCommits || [])[0];
+  const latestPlugin = [...CATALOG.plugins].filter(p => !p.supersededNote && p.updatedAt).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    const text = latest
+      ? `<span><b>更新雷达</b> · ${esc(latest.date)} ${esc(latest.subject.length > 52 ? latest.subject.slice(0, 52) + '…' : latest.subject)}</span>`
+      : (latestPlugin ? `<span><b>最近更新</b> · ${esc(latestPlugin.name)} (${esc(latestPlugin.updatedAt)})</span>` : `<span><b>构建日期</b> · ${esc(CATALOG.builtAt || '')}</span>`);
+  el.innerHTML = `${text}<button class="quiet-link" onclick="openSetup()">查看更新与配置 ›</button>`;
 }
 
 function renderTabs(c){
@@ -824,53 +963,116 @@ function renderTabs(c){
 }
 
 function cardActionHtml(p){
+  const inStack = STATE.stack.has(p.id);
+  const stackBtn = `<button class="stack-btn ${inStack ? 'on' : ''}" onclick='toggleStack(${JSON.stringify(p.id)}, event)'>${inStack ? '✓ 已选' : '+ 栈'}</button>`;
   if (STATE.client === 'qx') {
-    if (p.qxImportUrl) {
-      return `<a class="get-btn" href="${esc(p.qxImportUrl)}">导入</a>
-              <button class="more-link" onclick='openDetail(${JSON.stringify(p.id)})'>源码</button>`;
-    }
-    if (p.qxTaskOnly && CATALOG.qxGalleryImportUrl) {
-      return `<a class="get-btn" href="${esc(CATALOG.qxGalleryImportUrl)}">任务库</a>
-              <button class="more-link" onclick='openDetail(${JSON.stringify(p.id)})'>源码</button>`;
-    }
-    return `<a class="get-btn" href="${esc(p.loonWebImportUrl)}">Loon</a>
-            <button class="more-link" onclick='openDetail(${JSON.stringify(p.id)})'>源码</button>`;
+    if (p.qxImportUrl) return `<a class="get-btn" href="${esc(p.qxImportUrl)}">导入</a>${stackBtn}`;
+    if (p.qxTaskOnly && CATALOG.qxGalleryImportUrl) return `<a class="get-btn" href="${esc(CATALOG.qxGalleryImportUrl)}">任务库</a>${stackBtn}`;
+    return `<a class="get-btn" href="${esc(p.loonWebImportUrl)}">Loon</a>${stackBtn}`;
   }
-  return `<a class="get-btn" href="${esc(p.loonWebImportUrl)}">获取</a>
-          <button class="more-link" onclick='openDetail(${JSON.stringify(p.id)})'>源码</button>`;
+  return `<a class="get-btn" href="${esc(p.loonWebImportUrl)}">获取</a>${stackBtn}`;
+}
+
+function cardHtml(p){
+  return `
+    <article class="row-card ${p.supersededNote ? 'dim' : ''}">
+      ${iconHtml(p)}
+      <div class="row-body" onclick='openDetail(${JSON.stringify(p.id)})'>
+        <div class="row-top"><div class="app-name">${esc(p.name)}</div></div>
+        <div class="app-desc">${esc(p.desc)}</div>
+        <div class="app-meta">${metaLineHtml(p)}</div>
+      </div>
+      <div class="row-act">${cardActionHtml(p)}</div>
+    </article>`;
 }
 
 function render(){
   renderTabs(CATALOG.counts);
   const q = STATE.q.trim().toLowerCase();
-  const list = CATALOG.plugins.filter(p => {
+  const matched = CATALOG.plugins.filter(p => {
     if (STATE.tab === 'zerojs' && !p.zeroJs) return false;
     if (STATE.tab === 'nomitm' && !p.noMitm) return false;
     if (['checkin','adblock','tools'].includes(STATE.tab) && p.category !== STATE.tab) return false;
     if (!q) return true;
     return [p.name, p.desc, p.id, p.tag, ...(p.mitmHosts || [])].join(' ').toLowerCase().includes(q);
   });
+  const activeList = matched.filter(p => !p.supersededNote);
+  const archivedList = matched.filter(p => Boolean(p.supersededNote));
 
-  document.getElementById('countLabel').textContent = `显示 ${list.length} / ${CATALOG.counts.total} 项 · ${STATE.client === 'qx' ? 'Quantumult X' : 'Loon'} 模式`;
+  document.getElementById('countLabel').textContent = `显示 ${activeList.length} 项现役插件 · ${STATE.client === 'qx' ? 'Quantumult X' : 'Loon'} 模式`;
   const grid = document.getElementById('grid');
-  if (!list.length) {
-    grid.innerHTML = '<div class="empty">没有找到匹配的插件</div>';
-    return;
-  }
+  grid.innerHTML = activeList.length ? activeList.map(cardHtml).join('') : '<div class="empty">没有找到匹配的现役插件</div>';
 
-  grid.innerHTML = list.map(p => `
-    <article class="row-card ${p.supersededNote ? 'dim' : ''}">
-      ${iconHtml(p)}
-      <div class="row-body" onclick='openDetail(${JSON.stringify(p.id)})'>
-        <div class="row-top">
-          <div class="app-name">${esc(p.name)}</div>
-        </div>
-        <div class="app-desc">${esc(p.desc)}</div>
-        <div class="app-meta">${metaLineHtml(p)}</div>
-      </div>
-      <div class="row-act">${cardActionHtml(p)}</div>
-    </article>
-  `).join('');
+  const archWrap = document.getElementById('archivedWrap');
+  if (archivedList.length) {
+    archWrap.innerHTML = `<details class="archived-wrap"><summary><span>已归档 / 已被全能面板整合（${archivedList.length}）</span><span>展开 ›</span></summary><div class="grid">${archivedList.map(cardHtml).join('')}</div></details>`;
+  } else {
+    archWrap.innerHTML = '';
+  }
+}
+
+function openSetup(){
+  const isQx = STATE.client === 'qx';
+  const btns = [
+    `<a class="btn ${isQx ? '' : 'primary'}" href="${esc(CATALOG.loonConfImportUrl)}">Loon 主配置（仅新机）</a>`,
+    `<button class="btn" onclick='copyText(${JSON.stringify(CATALOG.qxConfUrl)}, "QX 基线")'>复制 QX 基线 Raw</button>`,
+    CATALOG.qxGalleryImportUrl ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(CATALOG.qxGalleryImportUrl)}">一键导入 QX 任务库</a>` : '',
+    CATALOG.boxjsUrl ? `<button class="btn" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'>复制 BoxJs 订阅</button>` : '',
+  ].filter(Boolean).join('');
+  document.getElementById('setupActions').innerHTML = btns;
+  const commits = CATALOG.recentCommits || [];
+  document.getElementById('commitRadar').innerHTML = commits.length
+    ? commits.map(c => `<div class="radar-row"><div><div class="radar-host">${esc(c.subject)}</div><div class="radar-sub mono">${esc(c.date)} · ${esc(c.sha)}</div></div></div>`).join('')
+    : '<div class="radar-sub">暂无构建期提交摘要</div>';
+  const bd = document.getElementById('setupBackdrop');
+  bd.classList.add('open'); bd.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
+}
+function closeSetup(){
+  const bd = document.getElementById('setupBackdrop');
+  bd.classList.remove('open'); bd.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
+}
+
+function openStack(){
+  const picked = CATALOG.plugins.filter(p => STATE.stack.has(p.id));
+  const totalWeight = picked.reduce((s, p) => s + (p.weight || 2), 0);
+  const pct = Math.min(100, Math.round((totalWeight / 36) * 100));
+  const cls = totalWeight > 36 ? 'bad' : totalWeight > 24 ? 'warn' : '';
+  const jsCount = picked.filter(p => !p.zeroJs).length;
+  const mitmSet = new Map();
+  for (const p of picked) {
+    for (const h of (p.mitmHosts || [])) {
+      const k = h.replace(/^-/, '').toLowerCase();
+      if (!mitmSet.has(k)) mitmSet.set(k, []);
+      mitmSet.get(k).push(p.name);
+    }
+  }
+  const overlaps = [...mitmSet.entries()].filter(([, arr]) => arr.length > 1);
+  document.getElementById('stackBudget').innerHTML = `
+    <div class="box-head"><span>iOS NE ~50MB 负载预算</span><span class="mono">${picked.length} 插件 · ${jsCount} JS · ${mitmSet.size} MitM 域</span></div>
+    <div class="budget-bar"><div class="budget-fill ${cls}" style="width:${pct}%"></div></div>
+    <div class="radar-sub">${totalWeight <= 24 ? '负载充裕（绿色区间）' : totalWeight <= 36 ? '负载适中，建议优先保留零 JS 版本' : '负载偏高，请精简不常用 JS/MitM 插件防 OOM'}</div>`;
+  document.getElementById('stackConflicts').innerHTML = `
+    <div class="box-head"><span>已选插件 MitM 重叠检测</span><span class="${overlaps.length ? 'badge-n' : 'badge-ok'}">${overlaps.length ? overlaps.length + ' 项重叠' : 'CLEAN'}</span></div>` +
+    (overlaps.length ? overlaps.map(([h, arr]) => `<div class="radar-row"><div><div class="radar-host mono">${esc(h)}</div><div class="radar-sub">${esc(arr.join(' · '))}</div></div></div>`).join('') : '<div class="radar-sub">仅检测你勾选进设备栈的插件，零假阳性。</div>');
+  document.getElementById('stackList').innerHTML = picked.length
+    ? picked.map(p => `<div class="radar-row"><div><div class="radar-host">${esc(p.name)}</div><div class="radar-sub">${p.zeroJs ? '零 JS' : 'JS'} · ${p.noMitm ? '免 MITM' : 'MITM ' + p.mitmHosts.length}</div></div><button class="stack-btn on" onclick='toggleStack(${JSON.stringify(p.id)}, event);openStack()'>移除</button></div>`).join('')
+    : '<div class="radar-sub" style="text-align:center;padding:12px 0">尚未勾选插件，点击卡片右下角「+ 栈」即可加入。</div>';
+  const bd = document.getElementById('stackBackdrop');
+  bd.classList.add('open'); bd.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
+}
+function closeStack(){
+  const bd = document.getElementById('stackBackdrop');
+  bd.classList.remove('open'); bd.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
+}
+function copyStackUrls(){
+  const picked = CATALOG.plugins.filter(p => STATE.stack.has(p.id));
+  if (!picked.length) { toast('设备栈为空'); return; }
+  const isQx = STATE.client === 'qx';
+  const lines = picked.map(p => (isQx && p.qxUrl ? p.qxUrl : p.loonUrl));
+  copyText(lines.join('\n'), `${lines.length} 条插件链接`);
+}
+function clearStack(){
+  STATE.stack.clear(); saveStack(); render(); openStack(); toast('已清空设备栈');
 }
 
 const SRC_CACHE = new Map();
@@ -1110,12 +1312,17 @@ document.getElementById('sheetClose').onclick = closeDetail;
 document.getElementById('backdrop').addEventListener('click', e => { if (e.target.id === 'backdrop') closeDetail(); });
 document.getElementById('studioClose').onclick = closeStudio;
 document.getElementById('studioBackdrop').addEventListener('click', e => { if (e.target.id === 'studioBackdrop') closeStudio(); });
+document.getElementById('setupClose').onclick = closeSetup;
+document.getElementById('setupBackdrop').addEventListener('click', e => { if (e.target.id === 'setupBackdrop') closeSetup(); });
+document.getElementById('stackClose').onclick = closeStack;
+document.getElementById('stackBackdrop').addEventListener('click', e => { if (e.target.id === 'stackBackdrop') closeStack(); });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeDetail(); closeStudio(); }
-  if (e.key === '/' && document.activeElement !== qEl && !document.getElementById('studioBackdrop').classList.contains('open')) { e.preventDefault(); qEl.focus(); }
+  if (e.key === 'Escape') { closeDetail(); closeStudio(); closeSetup(); closeStack(); }
+  if (e.key === '/' && document.activeElement !== qEl && !document.querySelector('.backdrop.open')) { e.preventDefault(); qEl.focus(); }
 });
 
 renderMetrics();
+updateStackBadge();
 applyClient(STATE.client);
 </script>
 </body>
