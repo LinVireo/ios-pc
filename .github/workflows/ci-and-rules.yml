@@ -1,4 +1,4 @@
-name: Public CI & Rules Sync
+name: Public CI & Rules Check
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ci-and-rules-${{ github.ref }}
@@ -28,17 +28,5 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Sync rules/src/*.txt -> Loon & QX (push/manual on main)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: |
-          python3 .github/scripts/public_ci.py sync
-          if [ -n "$(git status --porcelain loon/rules qx/rules)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add loon/rules qx/rules
-            git commit -m "chore(rules): auto-sync Loon & QX rules from rules/src [skip ci]"
-            git push
-          fi
-
-      - name: Run public CI guardrails (privacy + rules + Loon/QX gates)
+      - name: Run public CI guardrails (privacy + rules sync + Loon/QX gates)
         run: python3 .github/scripts/public_ci.py check
