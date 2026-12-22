@@ -1,9 +1,12 @@
 /**
- * 手机运行脉冲定时回传（零快捷指令 · 免 MITM · 跨 Loon / QX）
+ * 手机运行脉冲定时回传（零快捷指令 · 免手动粘贴 · 跨 Loon / QX）
  *
- * 读取 shared/shim.js reportPulse() 写入本机存储的最近 24 条脚本运行状态，
- * 严格按白名单仅提取 {id, st, ts}（绝不外传 msg/昵称/Cookie/内网探针），
- * 仅在检测到新时间戳（或强制手动触发）时 POST 到私有 GitHub 仓库的专用 Issue 评论。
+ * 1) 定时 / 手动模式：读取 shared/shim.js reportPulse() 写入本机存储的最近 24 条脚本状态，
+ *    严格按白名单仅提取 {id, st, ts}（绝不外传 msg/昵称/Cookie/内网探针），
+ *    仅在检测到新时间戳（或手动触发）时 POST 到私有 GitHub 仓库的专用 Issue 评论。
+ * 2) 一键配对模式（http://loon.pulse/pair?src=http://<Tailscale或局域网IP>:<port>/pair/<nonce>）：
+ *    从电脑临时一次性配对服务拉取 {repo, issue, token} 直接写入本机持久化存储并立刻试传一次，
+ *    全程免在手机上复制粘贴 PAT；配对地址严格限定私网/Tailscale CGNAT IPv4，拒绝公网域防 SSRF。
  */
 // === SHIM:BEGIN (single source: shared/shim.js — do not hand-edit inlined copies) ===
 function createEnv(name) {
@@ -205,42 +208,75 @@ function installQXBridge(name) {
     return /^(1|true|yes|on)$/i.test(String(v).trim());
   }
 
-  async function main() {
-    const repo = String(env.arg("Repo", "") || env.get("pulse_uploader_repo") || "").trim();
-    const issue = Number(env.arg("Issue", "") || env.get("pulse_uploader_issue") || 1);
-    const token = String(env.arg("Token", "") || env.get("pulse_uploader_token") || "").trim();
-    const watch = String(env.arg("WatchAssets", "") || env.get("pulse_uploader_watch") || "").trim();
-    const force = boolArg("ForceUpload", false);
-    const notifyOk = boolArg("NotifyOnSuccess", false);
-    const isManual = String(globalThis.$script?.type || "").toLowerCase() === "generic";
+  function isPrivateOrTailscaleUrl(rawUrl) {
+    const m = /^http:\/\/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{2,5})(\/pair\/[A-Za-z0-9_-]{16,128})$/.exec(
+      String(rawUrl || "").trim()
+    );
+    if (!m) return false;
+    const o = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+    const port = Number(m[5]);
+    if (o.some((x) => x < 0 || x > 255) || port < 1024 || port > 65535) return false;
+    // 仅允许 Tailscale CGNAT (100.64.0.0/10) 或 RFC1918 局域网 IP
+    const isTailscale = o[0] === 100 && o[1] >= 64 && o[1] <= 127;
+    const isLan =
+      o[0] === 10 ||
+      (o[0] === 192 && o[1] === 168) ||
+      (o[0] === 172 && o[1] >= 16 && o[1] <= 31);
+    return isTailscale || isLan;
+  }
 
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function htmlResp(status, title, lines, ok) {
+    const color = ok ? "#16a34a" : "#dc2626";
+    const body =
+      `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+      `<title>${escHtml(title)}</title><style>body{font-family:-apple-system,sans-serif;padding:24px;background:#0f172a;color:#e2e8f0;line-height:1.6}` +
+      `.card{max-width:460px;margin:16px auto;padding:20px;border-radius:16px;background:#1e293b;border:1px solid #334155}` +
+      `h1{margin:0 0 12px;font-size:20px;color:${color}}p{margin:8px 0;font-size:15px}code{background:#0f172a;padding:2px 6px;border-radius:6px}</style>` +
+      `<div class="card"><h1>${escHtml(title)}</h1>${lines.map((x) => `<p>${escHtml(x)}</p>`).join("")}</div>`;
+    return env.done({
+      response: {
+        status,
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        body,
+      },
+    });
+  }
+
+  function queryParam(url, key) {
+    const idx = url.indexOf("?");
+    if (idx < 0) return "";
+    for (const part of url.slice(idx + 1).split("&")) {
+      const eq = part.indexOf("=");
+      const k = decodeURIComponent((eq >= 0 ? part.slice(0, eq) : part).replace(/\+/g, " "));
+      if (k === key) return decodeURIComponent((eq >= 0 ? part.slice(eq + 1) : "").replace(/\+/g, " "));
+    }
+    return "";
+  }
+
+  async function uploadPulse({ repo, issue, token, watch, force, notifyOk, isManual }) {
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
-      const msg = "未配置有效私有仓 Repo（格式 owner/repo）";
-      env.notify("运行脉冲回传", "配置缺失", msg);
-      return env.done({ title: "运行脉冲回传", content: msg });
+      return { ok: false, stage: "config", msg: "未配置有效私有仓 Repo（格式 owner/repo）" };
     }
     if (!Number.isInteger(issue) || issue <= 0) {
-      const msg = "Issue 编号必须为正整数";
-      env.notify("运行脉冲回传", "配置缺失", msg);
-      return env.done({ title: "运行脉冲回传", content: msg });
+      return { ok: false, stage: "config", msg: "Issue 编号必须为正整数" };
     }
     if (!token) {
-      const msg = "未填写最小权限 GitHub PAT（仅授权私有单仓 Issues 写）";
-      env.notify("运行脉冲回传", "配置缺失", msg);
-      return env.done({ title: "运行脉冲回传", content: msg });
+      return { ok: false, stage: "config", msg: "未配置最小权限 GitHub PAT（可扫码一键配对免手动粘贴）" };
     }
 
     const items = readMinimalItems(watch);
     if (!items.length) {
-      const msg = "本机暂无可上报脉冲（请确认插件已开「持久化存储」且至少有 1 个签到跑过）";
-      if (isManual) env.notify("运行脉冲回传", "暂无数据", msg);
-      return env.done({ title: "运行脉冲回传", content: msg });
+      return { ok: true, stage: "empty", msg: "凭据已就绪，但本机暂无可上报脉冲（请先跑任意一个签到脚本，明天 09:30 将自动上报）" };
     }
 
     const sig = items.map((x) => `${x.id}:${x.st}:${x.ts}`).join("|");
     const lastSig = String(env.get(LAST_SIG_KEY) || "");
     if (!force && !isManual && sig === lastSig) {
-      return env.done({ title: "运行脉冲回传", content: `无新脉冲变化（${items.length} 条），已跳过重复上传` });
+      return { ok: true, stage: "skip", msg: `无新脉冲变化（${items.length} 条），已跳过重复上传` };
     }
 
     const payload = {
@@ -253,17 +289,16 @@ function installQXBridge(name) {
       items,
     };
 
-    const url = `https://api.github.com/repos/${repo}/issues/${issue}/comments`;
     const resp = await env.http({
       method: "POST",
-      url,
+      url: `https://api.github.com/repos/${repo}/issues/${issue}/comments`,
       timeout: 15000,
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
-        "User-Agent": "ios-pc-pulse-uploader/1.0",
+        "User-Agent": "ios-pc-pulse-uploader/1.1",
       },
       body: JSON.stringify({ body: JSON.stringify(payload) }),
     });
@@ -272,16 +307,102 @@ function installQXBridge(name) {
       env.set(LAST_SIG_KEY, sig);
       const summary = `已上传 ${items.length} 条最小脉冲（ok=${payload.okCount}, 非ok=${payload.failCount}）`;
       if (notifyOk || isManual) env.notify("运行脉冲回传", "上传成功", summary);
-      return env.done({ title: "运行脉冲回传", content: summary });
+      return { ok: true, stage: "uploaded", msg: summary };
     }
 
-    const errMsg = `GitHub API HTTP ${resp.status}（请核对单仓 Issues 写 PAT 与私有仓名）`;
-    env.notify("运行脉冲回传", "上传失败", errMsg);
-    return env.done({ title: "运行脉冲回传", content: errMsg });
+    return { ok: false, stage: "http", msg: `GitHub API HTTP ${resp.status}（请核对单仓 Issues 写 PAT 与私有仓名）` };
+  }
+
+  async function handlePairRequest(reqUrl) {
+    if (!/^http:\/\/loon\.pulse\/pair(?:\?|$)/i.test(reqUrl)) {
+      const savedRepo = String(env.get("pulse_uploader_repo") || "");
+      const hasToken = Boolean(String(env.get("pulse_uploader_token") || "").trim());
+      return htmlResp(
+        200,
+        "运行脉冲回传 · 状态",
+        [
+          `私有仓：${savedRepo || "未配对"}`,
+          `Issue：#${Number(env.get("pulse_uploader_issue") || 1)}`,
+          `凭据状态：${hasToken ? "已保存在本机持久化存储" : "未写入"}`,
+        ],
+        hasToken
+      );
+    }
+
+    const src = queryParam(reqUrl, "src");
+    if (!isPrivateOrTailscaleUrl(src)) {
+      return htmlResp(400, "配对被安全拦截", ["仅允许从本机 Tailscale / 局域网一次性配对地址拉取凭据。", "请重新扫描电脑端生成的二维码。"], false);
+    }
+
+    const resp = await env.http({ method: "GET", url: src, timeout: 10000 });
+    if (resp.status < 200 || resp.status >= 300) {
+      return htmlResp(resp.status || 502, "配对链接已失效", [`电脑配对服务返回 HTTP ${resp.status}（一次性链接用完即焚或已超时）。`, "请让电脑重新生成配对二维码。"], false);
+    }
+
+    let data = null;
+    try {
+      data = JSON.parse(resp.body || "{}");
+    } catch {
+      data = null;
+    }
+    const repo = String(data?.repo || "").trim();
+    const issue = Number(data?.issue || 1);
+    const token = String(data?.token || "").trim();
+    const watch = String(data?.watch || "").trim();
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !Number.isInteger(issue) || issue <= 0 || !token) {
+      return htmlResp(400, "配对数据不完整", ["收到的配置缺少有效 repo / issue / token。"], false);
+    }
+
+    const okRepo = env.set("pulse_uploader_repo", repo);
+    const okIssue = env.set("pulse_uploader_issue", String(issue));
+    const okTok = env.set("pulse_uploader_token", token);
+    if (watch) env.set("pulse_uploader_watch", watch);
+    if (!okRepo || !okIssue || !okTok) {
+      return htmlResp(500, "写入本机存储失败", ["请在 Loon 插件详情页开启「持久化存储」后再重新扫码。"], false);
+    }
+
+    const testRes = await uploadPulse({ repo, issue, token, watch, force: true, notifyOk: true, isManual: true });
+    return htmlResp(
+      testRes.ok ? 200 : 502,
+      testRes.ok ? "✅ 一键配对成功" : "⚠️ 凭据已存，首次试传失败",
+      [
+        `目标仓库：${repo} #${issue}`,
+        `PAT 已安全写入本机 Loon 持久化存储（页面不回显明文）`,
+        `首次试传结果：${testRes.msg}`,
+        "之后每天 09:30 自动上报，无需任何手动操作，可关闭本页面。",
+      ],
+      testRes.ok
+    );
+  }
+
+  async function main() {
+    const reqUrl = String(globalThis.$request?.url || "");
+    if (reqUrl && /^http:\/\/loon\.pulse(?:\/|$)/i.test(reqUrl)) {
+      return handlePairRequest(reqUrl);
+    }
+
+    const repo = String(env.arg("Repo", "") || env.get("pulse_uploader_repo") || "").trim();
+    const issue = Number(env.arg("Issue", "") || env.get("pulse_uploader_issue") || 1);
+    const token = String(env.arg("Token", "") || env.get("pulse_uploader_token") || "").trim();
+    const watch = String(env.arg("WatchAssets", "") || env.get("pulse_uploader_watch") || "").trim();
+    const force = boolArg("ForceUpload", false);
+    const notifyOk = boolArg("NotifyOnSuccess", false);
+    const isManual = String(globalThis.$script?.type || "").toLowerCase() === "generic";
+
+    const res = await uploadPulse({ repo, issue, token, watch, force, notifyOk, isManual });
+    if (!res.ok) {
+      env.notify("运行脉冲回传", res.stage === "config" ? "配置缺失" : "上传失败", res.msg);
+    } else if (res.stage === "empty" && isManual) {
+      env.notify("运行脉冲回传", "暂无数据", res.msg);
+    }
+    return env.done({ title: "运行脉冲回传", content: res.msg });
   }
 
   main().catch((err) => {
     const m = String((err && err.message) || err).slice(0, 120);
+    if (globalThis.$request?.url) {
+      return htmlResp(500, "配对运行异常", [m], false);
+    }
     env.notify("运行脉冲回传", "运行异常", m);
     env.done({ title: "运行脉冲回传", content: m });
   });
