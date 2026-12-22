@@ -1023,9 +1023,10 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
     </div>
 
     <div class="seg" style="margin-bottom:16px" role="tablist">
-      <button class="active" data-stab="jq" onclick="switchStudioTab('jq')">去广告生成</button>
-      <button data-stab="checkin" onclick="switchStudioTab('checkin')">抓包转签到</button>
-      <button data-stab="radar" onclick="switchStudioTab('radar')">MitM 雷达</button>
+      <button class="active" data-stab="jq" onclick="switchStudioTab('jq')">去广告</button>
+      <button data-stab="checkin" onclick="switchStudioTab('checkin')">抓包签到</button>
+      <button data-stab="audit" onclick="switchStudioTab('audit')">配置体检</button>
+      <button data-stab="radar" onclick="switchStudioTab('radar')">MitM</button>
     </div>
 
     <div id="stab-jq">
@@ -1078,6 +1079,26 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
         <div class="box-head"><span>云端 Forge 脱敏参数</span></div>
         <pre class="code mono" id="ckOut">粘贴 URL / curl 后点击解析...</pre>
       </div>
+    </div>
+
+    <div id="stab-audit" hidden>
+      <div class="box">
+        <div class="box-head"><span>纯本地 .conf 体检台（100% 浏览器内存解析）</span></div>
+        <div class="radar-sub" style="margin-top:0">导入你手机导出的 Loon / QX <code>.conf</code>，离线盘点已启用插件（含全部外部社区插件）、揪出重复/互斥项与高负载项。<strong>绝不上传任何字节到网络，关闭页面即清空。</strong></div>
+      </div>
+      <div class="field">
+        <label>选择本地 .conf 文件（手机「文件」或电脑直选）</label>
+        <input id="confFile" type="file" accept=".conf,.txt" onchange="loadConfFile(this)">
+      </div>
+      <div class="field">
+        <label>或直接粘贴 .conf 中的 [Plugin] / [rewrite_remote] 片段</label>
+        <textarea id="confRaw" placeholder="粘贴 Loon [Plugin] 或完整 .conf 内容..."></textarea>
+      </div>
+      <div class="btn-grid">
+        <button class="btn primary" onclick="runConfAudit()">开始本机离线体检</button>
+        <button class="btn" id="confSyncBtn" onclick="syncAuditedToStack()" disabled>将已启用本仓项同步到方案</button>
+      </div>
+      <div id="confAuditOut"></div>
     </div>
 
     <div id="stab-radar" hidden>
@@ -1523,8 +1544,9 @@ function closeStudio(){
   document.body.style.overflow = '';
 }
 function switchStudioTab(tab){
-  ['jq','checkin','radar'].forEach(k => {
-    document.getElementById('stab-' + k).hidden = (k !== tab);
+  ['jq','checkin','audit','radar'].forEach(k => {
+    const el = document.getElementById('stab-' + k);
+    if (el) el.hidden = (k !== tab);
     document.querySelectorAll('[data-stab]').forEach(b => b.classList.toggle('active', b.dataset.stab === tab));
   });
   if (tab === 'radar') renderMitmRadar();
@@ -1658,6 +1680,111 @@ function renderMitmRadar(){
     ).join('');
   }
   box.innerHTML = html;
+}
+
+let LAST_AUDIT_OWN_IDS = [];
+function loadConfFile(input){
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('confRaw').value = String(reader.result || '');
+    runConfAudit();
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function runConfAudit(){
+  const raw = (document.getElementById('confRaw').value || '').trim();
+  if (!raw) { toast('请先选择 .conf 文件或粘贴配置内容'); return; }
+  const lines = raw.split(/\r?\n/);
+  let sec = '';
+  const items = [];
+  for (const l of lines) {
+    const s = l.trim();
+    if (!s || s.startsWith('#') || s.startsWith(';')) continue;
+    if (s.startsWith('[') && s.endsWith(']')) { sec = s.slice(1, -1).trim().toLowerCase(); continue; }
+    if (sec === 'plugin' || sec === 'rewrite_remote' || (!sec && /^https?:\/\//i.test(s))) {
+      const url = s.split(',')[0].trim();
+      if (!/^https?:\/\//i.test(url)) continue;
+      const enabled = sec === 'rewrite_remote'
+        ? !/\benabled\s*=\s*false\b/i.test(s)
+        : /\benabled\s*=\s*true\b/i.test(s);
+      const tagM = s.match(/\btag\s*=\s*([^,]+)/i);
+      const tag = tagM ? tagM[1].trim() : (url.split('/').pop() || url);
+      const ownM = url.match(/LinVireo\/ios-pc\/(?:refs\/heads\/)?main\/(?:loon\/plugins|qx\/rewrites)\/([^\s,]+?)\.(?:lpx|snippet)/i);
+      items.push({ url, tag, enabled, ownId: ownM ? ownM[1] : '' });
+    }
+  }
+  const enabledItems = items.filter(x => x.enabled);
+  const ownEnabled = enabledItems.filter(x => x.ownId && ACTIVE_BY_ID.has(x.ownId));
+  const extEnabled = enabledItems.filter(x => !x.ownId);
+  LAST_AUDIT_OWN_IDS = [...new Set(ownEnabled.map(x => x.ownId))];
+  const syncBtn = document.getElementById('confSyncBtn');
+  if (syncBtn) syncBtn.disabled = LAST_AUDIT_OWN_IDS.length === 0;
+
+  // 检测高价值瘦身/互斥/重复提示
+  const hints = [];
+  const hasEnabled = rx => enabledItems.some(x => rx.test(x.url) || rx.test(x.tag));
+  if (hasEnabled(/ippure-check|edge-preflight|Node_detection_tool|NodeLinkCheck/i)) {
+    hints.push({ lv: 'warn', title: '检测到可合并的旧检测工具', desc: 'ippure-check / edge-preflight / Node_detection_tool / NodeLinkCheck 可统一收口为 1 个 loon-panel.lpx，立省常驻槽位。' });
+  }
+  const heavyTools = ['BoxJs', 'Script-Hub', 'Sub-Store'].filter(k => hasEnabled(new RegExp(k, 'i')));
+  if (heavyTools.length >= 2) {
+    hints.push({ lv: 'warn', title: `重型工具箱同开 (${heavyTools.join(' + ')})`, desc: 'BoxJs / Script-Hub / Sub-Store 完整版较吃 NE 内存，建议平时仅按需开启。' });
+  }
+  if (hasEnabled(/YouTube_remove_ads/i) && hasEnabled(/DualSubs\.YouTube/i)) {
+    hints.push({ lv: 'bad', title: 'YouTube 去广告与 DualSubs.YouTube 冲突', desc: '两者同抢 /youtubei/v1/player 响应体，请二选一关闭。' });
+  }
+  if (hasEnabled(/Loon\.plugin/i) && hasEnabled(/Loon-parser\.plugin/i)) {
+    hints.push({ lv: 'warn', title: 'Sub-Store 完整版与轻量解析器重复开启', desc: '两者二选一即可。' });
+  }
+  if (enabledItems.length >= 55) {
+    hints.push({ lv: 'warn', title: `已启用插件偏多 (${enabledItems.length} 项)`, desc: 'iOS NetworkExtension 有 ~50MB 内存红线，建议停用低频外部 App 去广告插件以降低切网断连概率。' });
+  }
+
+  // 本仓已启用项统计与正向 MITM 同域
+  const ownObjs = LAST_AUDIT_OWN_IDS.map(id => ACTIVE_BY_ID.get(id)).filter(Boolean);
+  const hotCnt = ownObjs.filter(p => p.hasHotReq).length;
+  const mitmMap = new Map();
+  for (const p of ownObjs) {
+    for (const h of (p.mitmHosts || [])) {
+      const r = String(h || '').trim();
+      if (!r || r.startsWith('-')) continue;
+      const k = r.toLowerCase();
+      if (!mitmMap.has(k)) mitmMap.set(k, []);
+      mitmMap.get(k).push(p.name);
+    }
+  }
+  const overlaps = [...mitmMap.entries()].filter(([, a]) => a.length > 1);
+
+  let html = `
+    <div class="box">
+      <div class="box-head"><span>离线体检摘要</span><span class="mono">${enabledItems.length} 启用 / ${items.length} 总计</span></div>
+      <div class="radar-sub" style="margin-top:0">本仓现役 ${ownObjs.length} 项（含 ${hotCnt} 项常驻请求）· 外部社区 ${extEnabled.length} 项 · 本仓正向 MITM ${mitmMap.size} 域</div>
+    </div>`;
+  if (hints.length) {
+    html += `<div class="box"><div class="box-head"><span>瘦身与冲突建议 (${hints.length})</span></div>` +
+      hints.map(h => `<div class="radar-row"><div><div class="radar-host">${esc(h.title)}</div><div class="radar-sub">${esc(h.desc)}</div></div><span class="badge-n">${h.lv === 'bad' ? '冲突' : '建议'}</span></div>`).join('') +
+      `</div>`;
+  } else {
+    html += `<div class="box"><div class="box-head"><span>瘦身与冲突建议</span><span class="badge-ok">CLEAN</span></div><div class="radar-sub" style="margin-top:0">未发现常见互斥或重复检测工具冲突。</div></div>`;
+  }
+  if (overlaps.length) {
+    html += `<div class="box"><div class="box-head"><span>本仓已启用插件 MITM 同域 (${overlaps.length})</span></div>` +
+      overlaps.map(([h, arr]) => `<div class="radar-row"><div><div class="radar-host mono">${esc(h)}</div><div class="radar-sub">${esc(arr.join(' · '))}</div></div></div>`).join('') +
+      `</div>`;
+  }
+  document.getElementById('confAuditOut').innerHTML = html;
+  toast(`离线体检完成：检出 ${enabledItems.length} 项已启用插件`);
+}
+
+function syncAuditedToStack(){
+  if (!LAST_AUDIT_OWN_IDS.length) { toast('没有可同步的本仓已启用插件'); return; }
+  STATE.stack = new Set(LAST_AUDIT_OWN_IDS);
+  saveStack();
+  render();
+  toast(`已将 ${LAST_AUDIT_OWN_IDS.length} 项本仓已启用插件同步到方案草案`);
 }
 
 // Init: follow system appearance unless user explicitly toggles
