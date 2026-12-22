@@ -6,7 +6,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -26,7 +26,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -136,7 +136,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -147,8 +149,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -156,12 +159,12 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
-installQXBridge("hongze");
+const __hzEnv = installQXBridge("hongze");
 
 (function () {
 const ckKey = "hongze_accounts";
@@ -218,6 +221,7 @@ if (globalThis.$request) {
   const uids = Object.keys(accounts);
 
   if (uids.length === 0) {
+    __hzEnv.reportPulse("hongze-checkin", "warn", "未抓包");
     $notify("洪泽论坛签到", "⚠️ 未获取到账号", "请先打开App进入「我的」页面触发获取");
     console.log("【洪泽论坛】无账号，无法执行签到");
     $done();
@@ -241,36 +245,45 @@ if (globalThis.$request) {
 
     return new Promise(resolve => {
       $task.fetch(request).then(res => {
-        console.log(`【洪泽论坛】账号${uid} 响应：${res.statusCode}\n${res.body}`);
-        let line;
+        console.log(`【洪泽论坛】账号${uid.slice(0, 6)}… HTTP ${res.statusCode}`);
+        let line, ok = false;
         try {
           const data = JSON.parse(res.body);
           if (data.success === true || data.code === 100 || data.code === 0) {
             const des = data.data?.des || "签到成功";
             const cont = data.data?.continue_des || "";
             line = `✅ ${uid.slice(0, 6)}… ${des}${cont ? ` | ${cont}` : ""}`;
+            ok = true;
           } else {
-            line = `⚠️ ${uid.slice(0, 6)}… ${data.msg || "失败"}`;
+            line = `⚠️ ${uid.slice(0, 6)}… ${String(data.msg || "失败").slice(0, 60)}`;
           }
         } catch (e) {
           line = `⚠️ ${uid.slice(0, 6)}… 解析失败，Cookie可能失效`;
         }
-        resolve(line);
+        resolve({ line, ok });
       }, err => {
-        console.log(`【洪泽论坛】账号${uid} 请求失败：${err.error}`);
-        resolve(`⚠️ ${uid.slice(0, 6)}… 请求失败 ${err.error || ""}`);
+        const em = String(err?.error || err?.message || err).slice(0, 60);
+        console.log(`【洪泽论坛】账号${uid.slice(0, 6)}… 请求失败：${em}`);
+        resolve({ line: `⚠️ ${uid.slice(0, 6)}… 请求失败 ${em}`, ok: false });
       });
     });
   }
 
   (async () => {
     const results = [];
+    let okCount = 0;
     for (const uid of uids) {
-      results.push(await signIn(uid, accounts[uid]));
+      const r = await signIn(uid, accounts[uid]);
+      results.push(r.line);
+      if (r.ok) okCount++;
     }
+    __hzEnv.reportPulse("hongze-checkin", okCount === uids.length ? "ok" : (okCount > 0 ? "warn" : "fail"), `${okCount}/${uids.length}成功`);
     $notify("洪泽论坛签到完成", `共 ${uids.length} 个账号`, results.join("\n"));
     console.log(`【洪泽论坛】全部完成：\n${results.join("\n")}`);
-    $done();
-  })();
+  })().catch(e => {
+    const em = String(e?.error || e?.message || e).slice(0, 80);
+    __hzEnv.reportPulse("hongze-checkin", "fail", em.slice(0, 60));
+    $notify("洪泽论坛签到", "运行异常", em);
+  }).finally(() => $done());
 }
 })();

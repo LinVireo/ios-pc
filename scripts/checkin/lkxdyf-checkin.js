@@ -6,7 +6,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -26,7 +26,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -136,7 +136,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -147,8 +149,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -156,12 +159,12 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
-installQXBridge("LKXDYF");
+const __lkxEnv = installQXBridge("LKXDYF");
 
 (function () {
 const key = "lbx_signin_data";
@@ -181,12 +184,21 @@ if (globalThis.$request) {
 } else {
   const saved = $prefs.valueForKey(key);
   if (!saved) {
+    __lkxEnv.reportPulse("lkxdyf-checkin", "warn", "未抓包");
     $notify("老百姓大药房", "❌ 参数未获取", "请先手动打开App签到触发请求");
     $done();
     return;
   }
 
-  const info = JSON.parse(saved);
+  let info;
+  try {
+    info = JSON.parse(saved);
+  } catch (e) {
+    __lkxEnv.reportPulse("lkxdyf-checkin", "fail", "本地凭据损坏");
+    $notify("老百姓大药房", "❌ 本地参数损坏", "请重新开启抓包手动签到一次");
+    $done();
+    return;
+  }
   const request = {
     url: signUrl,
     method: "POST",
@@ -200,20 +212,26 @@ if (globalThis.$request) {
       if (obj.code === 0) {
         const days = obj.data?.consecutiveDay ?? "未知";
         const bonus = obj.data?.bonus ?? "未知";
+        __lkxEnv.reportPulse("lkxdyf-checkin", "ok", `连签${days}天+${bonus}`);
         $notify("老百姓大药房签到成功", "", `已签到${days}天，获得积分：${bonus}`);
       } else if (obj.message) {
-        $notify("老百姓大药房签到失败", "", obj.message);
+        __lkxEnv.reportPulse("lkxdyf-checkin", "fail", String(obj.message).slice(0, 60));
+        $notify("老百姓大药房签到失败", "", String(obj.message).slice(0, 120));
       } else {
-        $notify("老百姓大药房签到返回异常", "", response.body);
+        __lkxEnv.reportPulse("lkxdyf-checkin", "fail", `HTTP ${response.statusCode || 0}`);
+        $notify("老百姓大药房签到返回异常", "", `HTTP ${response.statusCode || 0}（详见脚本日志）`);
       }
     } catch (e) {
       console.log("解析失败: " + e);
-      $notify("老百姓大药房签到异常", "", response.body);
+      __lkxEnv.reportPulse("lkxdyf-checkin", "fail", "响应解析失败");
+      $notify("老百姓大药房签到异常", "", `HTTP ${response.statusCode || 0} 响应格式异常`);
     }
     $done();
   }, err => {
-    console.log("请求异常: " + JSON.stringify(err));
-    $notify("老百姓大药房签到失败", "网络异常", JSON.stringify(err));
+    const em = String(err?.error || err?.message || err).slice(0, 120);
+    console.log("请求异常: " + em);
+    __lkxEnv.reportPulse("lkxdyf-checkin", "fail", em.slice(0, 60));
+    $notify("老百姓大药房签到失败", "网络异常", em);
     $done();
   });
 }

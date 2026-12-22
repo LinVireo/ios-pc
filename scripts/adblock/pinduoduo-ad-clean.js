@@ -4,6 +4,9 @@
  */
 const url = (typeof $request !== "undefined" && $request && $request.url) || "";
 let body = (typeof $response !== "undefined" && $response && $response.body) || "";
+if (!url || !body) {
+  $done({});
+} else {
 
 const keepTabs = ["index.html", "chat_list.html", "personal.html"];
 
@@ -91,7 +94,12 @@ try {
       return o && typeof o === "object" && o.valid_data !== false ? '{"valid_data":false}' : null;
     });
   }
-  if (out !== null) body = out;
-} catch (_e) {}
-
-$done({ body });
+  if (out !== null) {
+    $done({ body: out });
+  } else {
+    $done({});
+  }
+} catch (_e) {
+  $done({});
+}
+}

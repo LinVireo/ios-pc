@@ -450,14 +450,17 @@ async function getCookie() {
                 }
             }
             // 发送消息
-            const message = $.store?.appId ? `🎉 获取${$.store.name}活动id成功!` : `❌ 获取${$.store.name}活动id失败!`;
+            const message = $.store?.appId ? `🎉 获取${$.store?.name || ""}活动id成功!` : `❌ 获取${$.store?.name || "未知门店"}活动id失败!`;
             $.msg($.name, message, "");
         } else {
             const body = $.toObj($response?.body) ?? "";
             if (!body) throw new Error("Surge用户: 手动运行请切换到Cron环境");
-            const { store: { id: storeId, name }, user: { mobile }, token } = body?.data
-
-            if (!mobile) throw new Error(`获取ck失败，请先登录并绑定手机号`);
+            const dataObj = body?.data;
+            const storeId = dataObj?.store?.id;
+            const name = dataObj?.store?.name;
+            const mobile = dataObj?.user?.mobile;
+            const token = dataObj?.token;
+            if (!storeId || !mobile || !token) throw new Error(`获取ck失败，请先登录并绑定手机号`);
 
             const newData = {
                 "userId": mobile,

@@ -55,6 +55,9 @@ def generate_public_checkin(
     slug = slug.strip().lower()
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,40}", slug):
         raise ValueError(f"非法 slug（仅允许小写字母/数字/连字符）: {slug!r}")
+    title = (title or "").strip()
+    if not title or len(title) > 40 or re.search(r"[\r\n\t\x00-\x1f\"'\\\[\],;#=]", title):
+        raise ValueError(f"非法 title（非空且≤40字符，禁止换行/控制字符/引号/配置分隔符）: {title!r}")
     method = method.strip().upper()
     if method not in ("GET", "POST"):
         raise ValueError(f"仅支持 GET 或 POST: {method!r}")

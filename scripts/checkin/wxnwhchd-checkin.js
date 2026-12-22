@@ -6,7 +6,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -26,7 +26,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -136,7 +136,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -147,8 +149,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -156,12 +159,12 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
-installQXBridge("wxnwhchd");
+const __wxnEnv = installQXBridge("wxnwhchd");
 
 (function () {
 const WXN_HOST = "https://ahzhyy.ahcce.com";
@@ -556,7 +559,8 @@ function wxnApplyAuthData(state, data) {
         if (state.rt !== data.refresh_token) changed = true;
         state.rt = data.refresh_token;
     }
-    const user = data.nick_name || data.user_name || data.phone;
+    const maskedPhone = data.phone ? String(data.phone).replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "";
+    const user = data.nick_name || data.user_name || maskedPhone;
     if (user && state.user !== String(user)) {
         state.user = String(user);
         changed = true;
@@ -693,7 +697,7 @@ async function wxnTaskProfile(profile) {
     if (!state.ck && !state.rt) {
         wxnLog(p, "未找到登录态");
         wxnNotify(p, "未获取登录态", "请打开「" + p.name + "」小程序一次，登录后会自动保存 CK");
-        return;
+        return "warn";
     }
     if (p.needsAppAuth) {
         try { await wxnEnsureAppAuth(state, p); }
@@ -712,19 +716,19 @@ async function wxnTaskProfile(profile) {
     if (!wxnApiOk(res)) {
         wxnLog(p, "签到查询失败：" + wxnErrMsg(res));
         wxnNotify(p, "签到查询失败", wxnErrMsg(res));
-        return;
+        return wxnAuthFailed(res) ? "expired" : "fail";
     }
     const info = res.inner.data || {};
     if (Number(info.status) === 1) {
         wxnLog(p, "今日已签到，连续 " + (Number(info.signInDays) || 0) + " 天");
         wxnNotify(p, "今日已签到", "已连续签到 " + (Number(info.signInDays) || 0) + " 天");
-        return;
+        return "ok";
     }
     let signed = await wxnApiAuth(state, p, base + "/daySignIn", null);
     if (!wxnApiOk(signed) || signed.inner.data !== true) {
         wxnLog(p, "签到失败：" + wxnErrMsg(signed));
         wxnNotify(p, "签到失败", wxnErrMsg(signed));
-        return;
+        return wxnAuthFailed(signed) ? "expired" : "fail";
     }
     wxnLog(p, "daySignIn 成功");
     let after = info;
@@ -740,17 +744,22 @@ async function wxnTaskProfile(profile) {
     } catch (e) {}
     wxnLog(p, "签到成功，连续 " + (Number(after.signInDays) || 0) + " 天" + (after.points !== undefined && after.points !== null ? "，本次 +" + after.points + " 积分" : ""));
     wxnNotify(p, "签到成功", lines.join("\n"));
+    return "ok";
 }
 
 async function wxnTaskRun() {
+    const sts = [];
     for (let i = 0; i < WXN_PROFILE_LIST.length; i++) {
         const p = WXN_PROFILE_LIST[i];
-        try { await wxnTaskProfile(p); }
+        try { sts.push(await wxnTaskProfile(p)); }
         catch (e) {
+            sts.push("fail");
             wxnLog(p, "任务异常：" + wxnError(e));
             wxnNotify(p, "任务异常", wxnError(e));
         }
     }
+    const overall = sts.includes("expired") ? "expired" : sts.includes("fail") ? "fail" : sts.every(s => s === "ok") ? "ok" : "warn";
+    __wxnEnv.reportPulse("wxnwhchd-checkin", overall, sts.join("/"));
 }
 
 function wxnCaptureRequest() {

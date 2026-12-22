@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **55 项**默认关闭插件（32 项上游精选 + 12 项去广告与 11 项工具；独立轻版 `edge-preflight` 已整合进全能控制面，按需单装） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
 | [QX 基线配置](qx/baseline.conf) | Quantumult X 1.9.1+ 低内存高稳基线（与 Loon 同源同步六大核心规则、IPv6 兜底、双 IP-DoH、**17 项**默认关闭本仓重写与 4 项交互诊断注释位） | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/baseline.conf) |
-| [QX 任务库 (Gallery)](qx/gallery.json) | 收录全部 26 项签到与节点交互诊断任务，支持 Quantumult X 1.0.29+ 官方一键导入 Task Gallery（自动关联抓包 addons） | [QX 一键导入](https://quantumult.app/x/open-app/ui?module=gallery&type=task&action=add&content=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Fqx%2Fgallery.json%22%5D) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/gallery.json) |
+| [QX 任务库 (Gallery)](qx/gallery.json) | 收录全部 32 项任务（26 项签到 + 6 项工具与节点交互诊断），支持 Quantumult X 1.0.29+ 官方一键导入 Task Gallery（自动关联抓包 addons） | [QX 一键导入](https://quantumult.app/x/open-app/ui?module=gallery&type=task&action=add&content=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Fqx%2Fgallery.json%22%5D) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/gallery.json) |
 | 随身装机商店 (GitHub Pages) | 24 小时免电脑手机一键搜索/看源码，支持 Loon 与 QX 双端一键导入 | [打开装机站](https://linvireo.github.io/ios-pc/) |
 | [BoxJs 凭据订阅](boxjs/ios-pc.boxjs.json) | 手机端直接查看、备份或一键清空 6 套抓包重放签到的已存请求，免电脑重置凭据 | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/boxjs/ios-pc.boxjs.json) |
 
@@ -41,7 +41,7 @@
 
 ## 网络诊断与工具（13）
 
-> 以下插件均已预置在 `loon/loon.conf`（默认关闭）。
+> 以下 13 项工具中，11 项已预置在 `loon/loon.conf`（默认关闭）；`edge-preflight`（已整合进全能控制面）与 `pulse-uploader`（手机脉冲回传）为独立单装项。
 
 | 插件 | 说明 | 导入 |
 | --- | --- | --- |
