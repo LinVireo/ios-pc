@@ -194,7 +194,14 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
     if plugins_dir.is_dir():
         for p in sorted(plugins_dir.rglob("*.lpx")):
             items.append(parse_lpx(p, root))
-    items.sort(key=lambda x: (bool(x["supersededNote"]), str(x["category"]), str(x["name"]).lower()))
+    cat_rank = {"checkin": 0, "adblock": 1, "tools": 2}
+    items.sort(key=lambda x: (
+        bool(x["supersededNote"]),
+        cat_rank.get(str(x["category"]), 9),
+        int(x.get("weight", 2)),
+        str(x["name"]).casefold(),
+        str(x["id"]),
+    ))
 
     boxjs_rel = "boxjs/ios-pc.boxjs.json"
     boxjs_url = f"{RAW_PREFIX}{boxjs_rel}" if (root / boxjs_rel).is_file() else None
@@ -832,11 +839,18 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
 
 <script>
 const CATALOG = __CATALOG_JSON__;
+const CAT_RANK = { checkin: 0, adblock: 1, tools: 2 };
+const ZH_COLLATOR = (typeof Intl !== 'undefined' && Intl.Collator)
+  ? new Intl.Collator('zh-Hans-CN-u-co-pinyin', { numeric: true, sensitivity: 'base' })
+  : null;
+const cmpName = (a, b) => ZH_COLLATOR ? ZH_COLLATOR.compare(a || '', b || '') : String(a || '').localeCompare(String(b || ''));
+const ACTIVE_BY_ID = new Map(CATALOG.plugins.filter(p => !p.supersededNote).map(p => [p.id, p]));
+
 const STATE = {
   tab: 'all',
   q: '',
   client: localStorage.getItem('iospc_client') || 'loon',
-  stack: new Set((() => { try { const a = JSON.parse(localStorage.getItem('iospc_stack') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })()),
+  stack: new Set((() => { try { const a = JSON.parse(localStorage.getItem('iospc_stack') || '[]'); return Array.isArray(a) ? a.filter(id => ACTIVE_BY_ID.has(id)) : []; } catch { return []; } })()),
 };
 
 function saveStack(){
@@ -852,6 +866,7 @@ function updateStackBadge(){
 }
 function toggleStack(id, ev){
   if (ev) ev.stopPropagation();
+  if (!ACTIVE_BY_ID.has(id)) { toast('已归档插件不可加入设备栈'); return; }
   if (STATE.stack.has(id)) { STATE.stack.delete(id); toast('已移出设备栈'); }
   else { STATE.stack.add(id); toast('已加入设备栈'); }
   saveStack();
@@ -940,10 +955,12 @@ function renderMetrics(){
 function renderWhatsNew(){
   const el = document.getElementById('whatsNewBar');
   const latest = (CATALOG.recentCommits || [])[0];
-  const latestPlugin = [...CATALOG.plugins].filter(p => !p.supersededNote && p.updatedAt).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-    const text = latest
-      ? `<span><b>更新雷达</b> · ${esc(latest.date)} ${esc(latest.subject.length > 52 ? latest.subject.slice(0, 52) + '…' : latest.subject)}</span>`
-      : (latestPlugin ? `<span><b>最近更新</b> · ${esc(latestPlugin.name)} (${esc(latestPlugin.updatedAt)})</span>` : `<span><b>构建日期</b> · ${esc(CATALOG.builtAt || '')}</span>`);
+  const latestPlugin = [...CATALOG.plugins]
+    .filter(p => !p.supersededNote && p.updatedAt)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))[0];
+  const text = latest
+    ? `<span><b>更新雷达</b> · ${esc(latest.date)} ${esc(latest.subject.length > 52 ? latest.subject.slice(0, 52) + '…' : latest.subject)}</span>`
+    : (latestPlugin ? `<span><b>最近更新</b> · ${esc(latestPlugin.name)} (${esc(latestPlugin.updatedAt)})</span>` : `<span><b>构建日期</b> · ${esc(CATALOG.builtAt || '')}</span>`);
   el.innerHTML = `${text}<button class="quiet-link" onclick="openSetup()">查看更新与配置 ›</button>`;
 }
 
@@ -964,7 +981,9 @@ function renderTabs(c){
 
 function cardActionHtml(p){
   const inStack = STATE.stack.has(p.id);
-  const stackBtn = `<button class="stack-btn ${inStack ? 'on' : ''}" onclick='toggleStack(${JSON.stringify(p.id)}, event)'>${inStack ? '✓ 已选' : '+ 栈'}</button>`;
+  const stackBtn = p.supersededNote
+    ? ''
+    : `<button class="stack-btn ${inStack ? 'on' : ''}" onclick='toggleStack(${JSON.stringify(p.id)}, event)'>${inStack ? '✓ 已选' : '+ 栈'}</button>`;
   if (STATE.client === 'qx') {
     if (p.qxImportUrl) return `<a class="get-btn" href="${esc(p.qxImportUrl)}">导入</a>${stackBtn}`;
     if (p.qxTaskOnly && CATALOG.qxGalleryImportUrl) return `<a class="get-btn" href="${esc(CATALOG.qxGalleryImportUrl)}">任务库</a>${stackBtn}`;
@@ -996,8 +1015,17 @@ function render(){
     if (!q) return true;
     return [p.name, p.desc, p.id, p.tag, ...(p.mitmHosts || [])].join(' ').toLowerCase().includes(q);
   });
-  const activeList = matched.filter(p => !p.supersededNote);
-  const archivedList = matched.filter(p => Boolean(p.supersededNote));
+  const activeList = matched.filter(p => !p.supersededNote).sort((a, b) =>
+    (CAT_RANK[a.category] ?? 9) - (CAT_RANK[b.category] ?? 9)
+    || (a.weight ?? 2) - (b.weight ?? 2)
+    || cmpName(a.name, b.name)
+    || a.id.localeCompare(b.id)
+  );
+  const archivedList = matched.filter(p => Boolean(p.supersededNote)).sort((a, b) =>
+    String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+    || cmpName(a.name, b.name)
+    || a.id.localeCompare(b.id)
+  );
 
   document.getElementById('countLabel').textContent = `显示 ${activeList.length} 项现役插件 · ${STATE.client === 'qx' ? 'Quantumult X' : 'Loon'} 模式`;
   const grid = document.getElementById('grid');
@@ -1032,8 +1060,12 @@ function closeSetup(){
   bd.classList.remove('open'); bd.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
 }
 
+function pickedStack(){
+  return [...STATE.stack].map(id => ACTIVE_BY_ID.get(id)).filter(Boolean);
+}
+
 function openStack(){
-  const picked = CATALOG.plugins.filter(p => STATE.stack.has(p.id));
+  const picked = pickedStack();
   const totalWeight = picked.reduce((s, p) => s + (p.weight || 2), 0);
   const pct = Math.min(100, Math.round((totalWeight / 36) * 100));
   const cls = totalWeight > 36 ? 'bad' : totalWeight > 24 ? 'warn' : '';
@@ -1046,16 +1078,16 @@ function openStack(){
       mitmSet.get(k).push(p.name);
     }
   }
-  const overlaps = [...mitmSet.entries()].filter(([, arr]) => arr.length > 1);
+  const overlaps = [...mitmSet.entries()].filter(([, arr]) => arr.length > 1).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   document.getElementById('stackBudget').innerHTML = `
     <div class="box-head"><span>iOS NE ~50MB 负载预算</span><span class="mono">${picked.length} 插件 · ${jsCount} JS · ${mitmSet.size} MitM 域</span></div>
     <div class="budget-bar"><div class="budget-fill ${cls}" style="width:${pct}%"></div></div>
-    <div class="radar-sub">${totalWeight <= 24 ? '负载充裕（绿色区间）' : totalWeight <= 36 ? '负载适中，建议优先保留零 JS 版本' : '负载偏高，请精简不常用 JS/MitM 插件防 OOM'}</div>`;
+    <div class="radar-sub">${totalWeight <= 24 ? '负载充裕（绿色区间）' : totalWeight <= 36 ? '负载适中，建议优先保留零 JS 版本' : '负载偏高，请精简高权重 JS/MitM 插件防 OOM'}</div>`;
   document.getElementById('stackConflicts').innerHTML = `
     <div class="box-head"><span>已选插件 MitM 重叠检测</span><span class="${overlaps.length ? 'badge-n' : 'badge-ok'}">${overlaps.length ? overlaps.length + ' 项重叠' : 'CLEAN'}</span></div>` +
     (overlaps.length ? overlaps.map(([h, arr]) => `<div class="radar-row"><div><div class="radar-host mono">${esc(h)}</div><div class="radar-sub">${esc(arr.join(' · '))}</div></div></div>`).join('') : '<div class="radar-sub">仅检测你勾选进设备栈的插件，零假阳性。</div>');
   document.getElementById('stackList').innerHTML = picked.length
-    ? picked.map(p => `<div class="radar-row"><div><div class="radar-host">${esc(p.name)}</div><div class="radar-sub">${p.zeroJs ? '零 JS' : 'JS'} · ${p.noMitm ? '免 MITM' : 'MITM ' + p.mitmHosts.length}</div></div><button class="stack-btn on" onclick='toggleStack(${JSON.stringify(p.id)}, event);openStack()'>移除</button></div>`).join('')
+    ? picked.map(p => `<div class="radar-row"><div><div class="radar-host">${esc(p.name)}</div><div class="radar-sub">权重 ${p.weight || 2} · ${p.zeroJs ? '零 JS' : 'JS'} · ${p.noMitm ? '免 MITM' : 'MITM ' + p.mitmHosts.length}</div></div><button class="stack-btn on" onclick='toggleStack(${JSON.stringify(p.id)}, event);openStack()'>移除</button></div>`).join('')
     : '<div class="radar-sub" style="text-align:center;padding:12px 0">尚未勾选插件，点击卡片右下角「+ 栈」即可加入。</div>';
   const bd = document.getElementById('stackBackdrop');
   bd.classList.add('open'); bd.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
@@ -1065,7 +1097,7 @@ function closeStack(){
   bd.classList.remove('open'); bd.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
 }
 function copyStackUrls(){
-  const picked = CATALOG.plugins.filter(p => STATE.stack.has(p.id));
+  const picked = pickedStack();
   if (!picked.length) { toast('设备栈为空'); return; }
   const isQx = STATE.client === 'qx';
   const lines = picked.map(p => (isQx && p.qxUrl ? p.qxUrl : p.loonUrl));

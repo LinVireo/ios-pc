@@ -6,7 +6,11 @@ on:
     paths:
       - "loon/plugins/**"
       - "loon/assets/**"
+      - "loon/rules/**"
       - "qx/rewrites/**"
+      - "qx/rules/**"
+      - "rules/src/**"
+      - "scripts/**"
       - "loon/loon.conf"
       - "qx/baseline.conf"
       - "boxjs/**"
@@ -30,6 +34,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python 3.12
         uses: actions/setup-python@v5
