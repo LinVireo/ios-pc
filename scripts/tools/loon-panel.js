@@ -1,8 +1,4 @@
-/**
- * 随身全能本地控制面 v3（http://loon.panel/）
- * 四路由：静态HTML壳(≤18KB)+内存/api/state+按需/api/probe+防CSRF POST/api/action
- * 红线：编译≤35KB · POST+X-Panel-Action:1 · network-changed≥60s · 私有探活零硬编码
- */
+// 随身本地控制面 v3 (http://loon.panel/)
 // === SHIM:BEGIN (single source: shared/shim.js — do not hand-edit inlined copies) ===
 function createEnv(name) {
   const g = globalThis;
@@ -305,7 +301,7 @@ async function onNet(cfg){
   return{recorded:true,entry};
 }
 
-const pulseMin=()=>{const p=pulseOf();return{ok:true,schema:1,ts:Date.now(),total:p.total,okCount:p.okCount,failCount:p.failCount,items:p.items.map(({id,st,ts})=>({id,st,ts}))}};
+const pulseMin=()=>{const{total,okCount,failCount,items}=pulseOf();return{ok:true,schema:1,ts:Date.now(),total,okCount,failCount,items:items.map(({id,st,ts})=>({id,st,ts}))}};
 const stateOf=cfg=>({ok:true,platform:env.platform,...snapOf(cfg.groups),pulse:pulseOf(),history:hSum(rHist()),directSince:+env.get(KDS)||0,links:cfg.links,probes:{i:cfg.intranet.join(","),g:cfg.gateways.join(",")}});
 const menuOf=links=>Object.assign({"🚀 自动分流 (默认)":"loon://flowmodel=filter","💳 全局直连 (银行/刷卡)":"loon://flowmodel=direct","🛡️ 临时断 VPN (过活体检测)":"loon://off","🌐 全局代理":"loon://flowmodel=proxy","🔄 更新全部订阅与插件":"loon://update?sub=all","🎛️ 打开全能网管控制台":"http://loon.panel/"},Object.fromEntries(links.map(x=>[x.label,x.url])));
 
