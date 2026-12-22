@@ -102,7 +102,7 @@
       "addons": "https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/rewrites/checkin/wxnwhchd-checkin.snippet"
     },
     {
-      "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/chatgpt-check.js, tag=ChatGPT可用性检测, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/ChatGPT.png, enabled=true"
+      "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/chatgpt-check.js, tag=ChatGPT可用性检测, img-url=checkmark.circle.fill.system, enabled=true"
     },
     {
       "config": "event-interaction https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/edge-preflight.js, tag=三合一网络预检, img-url=checklist.checked.system, enabled=true"

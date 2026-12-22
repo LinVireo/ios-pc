@@ -1,6 +1,6 @@
 #!name = 奶茶多合一自动签到 (企迈系)
 #!desc = 支持霸王茶姬、沪上阿姨、益禾堂、丘大叔、老娘舅等企迈小程序（已移除 eval 与第三方 MongoDB 助力外连）
-#!task_local = 10 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js, tag=奶茶多合一签到, enabled=true
+#!task_local = 10 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js, tag=奶茶多合一签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/25/9f/4f/259f4fed-a107-5be4-111d-4422a839436c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg, enabled=true
 #!author = Sliverkiss (cleaned & synced by LinVireo)
 
 ^https:\/\/(webapi|webapi2)\.qmai\.cn\/web\/seller\/(oauth\/flash-sale-login|account\/login-minp) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tea-milk-checkin.js

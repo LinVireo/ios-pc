@@ -1,6 +1,6 @@
 #!name = 莱充签到与视频分享任务
 #!desc = 自动捕获并刷新莱充小程序登录态，每日定时完成签到、视频与分享任务
-#!task_local = 45 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js, tag=莱充签到与视频分享任务, enabled=true
+#!task_local = 45 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js, tag=莱充签到与视频分享任务, img-url=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/EasyCharge.png, enabled=true
 #!author = 怎么肥事 (synced by LinVireo)
 
 ^https:\/\/saas\.laichon\.com\/api\/app\/.* url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js

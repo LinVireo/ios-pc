@@ -1,6 +1,6 @@
 #!name = 锅圈食汇签到与积分任务
 #!desc = 自动捕获锅圈食汇凭据，内置纯 JS 加解密每日定时完成签到与积分任务
-#!task_local = 20 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/gqsh-checkin.js, tag=锅圈食汇签到与积分任务, enabled=true
+#!task_local = 20 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/gqsh-checkin.js, tag=锅圈食汇签到与积分任务, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e2/b7/0a/e2b70ae0-5e8d-b5ad-5eff-841355475e9d/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/256x256bb.jpg, enabled=true
 #!author = 怎么肥事 (synced by LinVireo)
 
 ^https:\/\/apigw\.zzgqsh\.com\/mapp\/req\/customer\.(signInList|taskGroup) url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/gqsh-checkin.js

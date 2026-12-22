@@ -121,7 +121,14 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="仅检查是否与当前 qx/gallery.json 一致")
     args = ap.parse_args()
 
-    rendered = json.dumps(build_gallery(ROOT), ensure_ascii=False, indent=2) + "\n"
+    gallery = build_gallery(ROOT)
+    # 强检：全部 Gallery 任务（含 loon-panel 合成任务）必须携带非空 img-url
+    missing_icons = [t["config"] for t in gallery["task"] if not re.search(r"img-url\s*=\s*\S+", str(t.get("config", "")), re.I)]
+    if missing_icons:
+        print(f"FAIL: qx/gallery.json 存在 {len(missing_icons)} 条缺少 img-url 的任务: {missing_icons[0][:80]}", file=sys.stderr)
+        return 1
+
+    rendered = json.dumps(gallery, ensure_ascii=False, indent=2) + "\n"
     if args.check:
         if not OUT_GALLERY.is_file():
             print(f"FAIL: {OUT_GALLERY} 缺失", file=sys.stderr)
