@@ -1,5 +1,6 @@
 #!name = DNS 全景体检 (DNS Doctor)
-#!desc = 免 MITM、零外部 API：调用 Loon 原生 $dns.query 与本地 GeoIP/ASN 库，一键并发对比 Loon默认 / System / DoH / DoH3 / DoQ 的解析延迟、缓存命中、Fake-IP 与 IP 归属，辅助决定本地是否启用 DoH3/DoQ，完整报告附剪贴板防刷屏。
+#!desc = 免MITM 并发对比 DoH/DoQ/System DNS延迟
+# 说明: 免 MITM、零外部 API：调用 Loon 原生 $dns.query 与本地 GeoIP/ASN 库，一键并发对比 Loon默认 / System / DoH / DoH3 / DoQ 的解析延迟、缓存命中、Fake-IP 与 IP 归属，辅助决定本地是否启用 DoH3/DoQ，完整报告附剪贴板防刷屏。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/luestr/IconResource/main/Other_icon/120px/HTTPDNS.png

@@ -1,5 +1,6 @@
 #!name = 洪泽论坛多账号签到
-#!desc = 进入我的页面自动保存/更新多账号 Cookie，每日定时批量签到
+#!desc = 洪泽论坛多账号自动抓包与每日签到
+# 说明: 进入我的页面自动保存/更新多账号 Cookie，每日定时批量签到
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/5c/60/77/5c607735-d993-7e1c-1b3f-bd95cd20ed86/AppIcon-0-0-1x_U007emarketing-0-5-0-sRGB-85-220.png/256x256bb.jpg

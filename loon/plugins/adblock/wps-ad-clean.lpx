@@ -1,5 +1,6 @@
 #!name = WPS 去推广
-#!desc = 移除 WPS 营销活动与稻壳推广（仅解密 tiance/docer-api 推广域，严守最小解密面，不触碰账号/VIP/购买接口）。
+#!desc = 去除 WPS 稻壳与活动推广（最小解密）
+# 说明: 移除 WPS 营销活动与稻壳推广（仅解密 tiance/docer-api 推广域，严守最小解密面，不触碰账号/VIP/购买接口）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e6/b0/c7/e6b0c74b-847f-4a03-b92d-2cc68ca9f1fb/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-0-0-85-220.png/256x256bb.jpg

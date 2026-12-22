@@ -1,5 +1,6 @@
 #!name = 夸克扫描王每日签到
-#!desc = 开启抓包开关后在夸克扫描王手动签一次（精准过滤 product=welfare_create 的 POST 请求），抓完即关；此后每日定时直连自动签到。
+#!desc = 夸克扫描王抓包后每日直连自动签到
+# 说明: 开启抓包开关后在夸克扫描王手动签一次（精准过滤 product=welfare_create 的 POST 请求），抓完即关；此后每日定时直连自动签到。
 #!author = Nono (cross-platform port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0d/fe/52/0dfe524d-8496-b79b-fe38-f6506f581d03/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg

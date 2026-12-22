@@ -1,5 +1,6 @@
 #!name = Siri 大模型 (SiriLLM)
-#!desc = 接管国行 iOS 26+ Apple Intelligence（千问扩展）的 Siri 问答、画图、写作工具与视觉智能，改走自定义 OpenAI 兼容中转或官方大模型（Claude/GPT/Gemini/DeepSeek/Grok）。支持「iOS 设置 → 千问 → 反馈与申诉」打开可视化设置页。
+#!desc = 国行 iOS26+ Siri 接管为自定义大模型
+# 说明: 接管国行 iOS 26+ Apple Intelligence（千问扩展）的 Siri 问答、画图、写作工具与视觉智能，改走自定义 OpenAI 兼容中转或官方大模型（Claude/GPT/Gemini/DeepSeek/Grok）。支持「iOS 设置 → 千问 → 反馈与申诉」打开可视化设置页。
 #!author = baby (上游 Rabbit-Spec/Surge v1.6.0, Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/icons/siri-llm.png

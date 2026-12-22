@@ -1,5 +1,6 @@
 #!name = 滴滴出行精简
-#!desc = 零 JS 纯重写（Rewrite v2）：首页仅保留叫车服务，我的页去除营销卡与会员推广，移除开屏弹窗并拦截广告埋点（源自 Surge didi.sgmodule）。
+#!desc = 零JS 精简滴滴首页与我的页营销卡
+# 说明: 零 JS 纯重写（Rewrite v2）：首页仅保留叫车服务，我的页去除营销卡与会员推广，移除开屏弹窗并拦截广告埋点（源自 Surge didi.sgmodule）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/bf/48/11/bf481140-f21a-9e90-a7fb-ad91708c6626/AppIcon_default-0-0-1x_U007emarketing-0-6-0-0-85-220.png/256x256bb.jpg

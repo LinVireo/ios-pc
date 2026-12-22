@@ -1,5 +1,6 @@
 #!name = Keep 净化
-#!desc = 零 JS 纯重写（Rewrite v2）：移除 Keep 广告、未读红点与搜索热词，并可独立开关精简个人页与底栏。
+#!desc = 零JS 去除 Keep 广告、红点与搜索热词
+# 说明: 零 JS 纯重写（Rewrite v2）：移除 Keep 广告、未读红点与搜索热词，并可独立开关精简个人页与底栏。
 #!author = 怎么肥事 (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/aa/e7/77/aae77737-6a63-3835-a577-e4389f81ae76/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/256x256bb.jpg

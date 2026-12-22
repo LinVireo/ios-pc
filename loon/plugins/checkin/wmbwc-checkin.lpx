@@ -1,5 +1,6 @@
 #!name = 歪麦霸王餐自动签到与视频任务
-#!desc = 进入「我的」页面自动保存多账号，每日定时自动签到并完成视频任务。
+#!desc = 歪麦霸王餐多账号每日签到与视频任务
+# 说明: 进入「我的」页面自动保存多账号，每日定时自动签到并完成视频任务。
 #!author = zv201413 (ported by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/79/48/a4/7948a4cb-299a-1df3-314a-f80a254d402e/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/256x256bb.jpg

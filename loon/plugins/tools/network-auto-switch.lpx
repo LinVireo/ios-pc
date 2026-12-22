@@ -1,5 +1,6 @@
 #!name = 智能网络环境联动
-#!desc = 免 MITM：监听 Wi-Fi / 蜂窝网络切换，按 SSID 自动切全局直连或恢复分流、联动调整策略组，并支持切网后主力策略组探活与自动 Failover（三态防误切 + 切网就绪延迟 + 回调竞态保护 + 手动状态自检）。
+#!desc = 免MITM 按 Wi-Fi/蜂窝 自动切直连或分流
+# 说明: 免 MITM：监听 Wi-Fi / 蜂窝网络切换，按 SSID 自动切全局直连或恢复分流、联动调整策略组，并支持切网后主力策略组探活与自动 Failover（三态防误切 + 切网就绪延迟 + 回调竞态保护 + 手动状态自检）。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/WiFi.png

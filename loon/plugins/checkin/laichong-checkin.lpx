@@ -1,5 +1,6 @@
 #!name = 莱充签到与视频分享任务
-#!desc = 自动捕获并刷新莱充小程序登录态，每日定时完成签到、视频与分享任务
+#!desc = 莱充小程序每日签到与视频分享任务
+# 说明: 自动捕获并刷新莱充小程序登录态，每日定时完成签到、视频与分享任务
 #!author = 怎么肥事 (Loon port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/EasyCharge.png

@@ -1,5 +1,6 @@
 #!name = 分享链接隐私去追踪 (零JS)
-#!desc = 零 JS 纯重写：在浏览器/App 打开或转发 B站、YouTube、X(Twitter)、知乎、小红书、淘宝/天猫与网易云音乐链接时，本地 302 静默剥离 spm/vd_source/si/utm_*/userid 等追踪指纹参数，保留视频进度、分页、商品 ID 与小红书 xsec_token 防误伤；0 脚本执行、0 内存增量。
+#!desc = 零JS 静默剥离 B站/YT/X/淘宝分享追踪参数
+# 说明: 零 JS 纯重写：在浏览器/App 打开或转发 B站、YouTube、X(Twitter)、知乎、小红书、淘宝/天猫与网易云音乐链接时，本地 302 静默剥离 spm/vd_source/si/utm_*/userid 等追踪指纹参数，保留视频进度、分页、商品 ID 与小红书 xsec_token 防误伤；0 脚本执行、0 内存增量。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Lock.png

@@ -1,5 +1,6 @@
 #!name = 百度网盘精简
-#!desc = 去开屏、活动弹窗、金刚区多余入口与我的页营销卡（源自 Surge baidupan.sgmodule；10 个纯广告域升级为 Rule 拒连，MITM 由 14 域瘦身至 5 域）。
+#!desc = 去百度网盘开屏、弹窗与我的页营销卡
+# 说明: 去开屏、活动弹窗、金刚区多余入口与我的页营销卡（源自 Surge baidupan.sgmodule；10 个纯广告域升级为 Rule 拒连，MITM 由 14 域瘦身至 5 域）。
 #!author = yisaings (Loon v2 port by LinVireo)
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/6b/b6/41/6bb6418b-c0e1-9dc3-ec89-ea8ad9d80b67/AppIcon-0-0-1x_U007ephone-0-1-0-0-sRGB-85-220.png/256x256bb.jpg
