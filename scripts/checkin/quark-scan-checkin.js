@@ -192,7 +192,7 @@ function installQXBridge(name) {
   }
 
   function notifyIf(sub, body, force = false) {
-    env.reportPulse("夸克扫描王", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
+    env.reportPulse("quark-scan-checkin", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
     if (force || isNotifyEnabled()) env.notify("夸克扫描王签到", sub, body);
   }
 
@@ -309,7 +309,7 @@ function installQXBridge(name) {
     }
   })().catch((err) => {
     const m = String((err && err.message) || err);
-    env.reportPulse("夸克扫描王", "fail", m.slice(0, 60));
+    env.reportPulse("quark-scan-checkin", "fail", m.slice(0, 60));
     env.notify("夸克扫描王签到", "运行异常", m);
     env.done({});
   });

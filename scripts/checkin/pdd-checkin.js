@@ -192,7 +192,7 @@ function installQXBridge(name) {
   }
 
   function notifyIf(sub, body, force = false) {
-    env.reportPulse("拼多多", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
+    env.reportPulse("pdd-checkin", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
     if (force || isNotifyEnabled()) env.notify("拼多多打卡签到", sub, body);
   }
 
@@ -309,7 +309,7 @@ function installQXBridge(name) {
     }
   })().catch((err) => {
     const m = String((err && err.message) || err);
-    env.reportPulse("拼多多", "fail", m.slice(0, 60));
+    env.reportPulse("pdd-checkin", "fail", m.slice(0, 60));
     env.notify("拼多多打卡签到", "运行异常", m);
     env.done({});
   });

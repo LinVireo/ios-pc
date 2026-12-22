@@ -193,7 +193,7 @@ function installQXBridge(name) {
   }
 
   function notifyIf(sub, body, force = false) {
-    env.reportPulse("同程旅行", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
+    env.reportPulse("tongcheng-checkin", force ? "fail" : "ok", `${sub}${body ? " · " + body : ""}`);
     if (force || isNotifyEnabled()) env.notify("同程旅行签到", sub, body);
   }
 
@@ -330,7 +330,7 @@ function installQXBridge(name) {
     }
   })().catch((err) => {
     const m = String((err && err.message) || err);
-    env.reportPulse("同程旅行", "fail", m.slice(0, 60));
+    env.reportPulse("tongcheng-checkin", "fail", m.slice(0, 60));
     env.notify("同程旅行签到", "运行异常", m);
     env.done({});
   });

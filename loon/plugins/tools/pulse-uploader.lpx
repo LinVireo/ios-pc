@@ -1,0 +1,22 @@
+#!name = 运行脉冲定时回传（零快捷指令）
+#!desc = 免 MITM、无需配置 iPhone 快捷指令：每天定时读取本机 reportPulse() 记录并严格按白名单仅上传 {id, st, ts}（绝不外传 msg/昵称/Cookie/内网地址）至你的 GitHub 私有仓指定 Issue，无变化自动跳过，失败时才提醒。需在插件详情页确认开启「持久化存储」。
+#!author = LinVireo
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 工具
+#!date = 2026-12-22
+
+[Argument]
+EnableCron = switch, true, type=boolean, tag = 启用每日定时回传, desc = 每天按 Cron 自动把最小脱敏脉冲上传至你的私有仓 Issue（无变化自动跳过）
+Cron = input, "30 9 * * *", type=string, tag = 定时 Cron, desc = 默认每天 09:30（位于早 08-09 点签到高峰之后）
+Repo = input, "", type=string, tag = 私有仓库 (owner/repo), desc = 仅填写你的私有工程仓，如 yourname/ios-pc-private（严禁填公开仓）
+Issue = input, 1, type=number, tag = 专用 Issue 编号, desc = 私有仓里由 tools/pulse_sync.py init-issue 创建的脉冲收集 Issue 编号
+Token = input, "", type=string, tag = 单仓最小权限 PAT, desc = GitHub Fine-Grained PAT（仅选该私有仓 + 仅勾选 Issues: Read and write；仅存本机 Loon）
+WatchAssets = input, "", type=string, tag = 可选：仅上报指定脚本 ID, desc = 留空上报全部；逗号分隔如 qingxiang-checkin,linxi-checkin,bili-checkin
+NotifyOnSuccess = switch, false, type=boolean, tag = 成功时推送通知, desc = 默认成功静默，仅失败或手动触发时推送
+
+[Script]
+cron ${Cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js", {${Repo}, ${Issue}, ${Token}, ${WatchAssets}, ${NotifyOnSuccess}}) with enable=${EnableCron}, timeout=20, tag="运行脉冲定时回传", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js", {${Repo}, ${Issue}, ${Token}, ${WatchAssets}, ${NotifyOnSuccess}}) with timeout=20, tag="立即上传运行脉冲", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png"

@@ -1,0 +1,8 @@
+# 运行脉冲定时回传（零快捷指令 · 免 MITM） - Quantumult X 任务片段
+# 参数配置方式（通过 $prefs 或 BoxJs 写入以下键，严禁填公开仓）：
+#   pulse_uploader_repo   = owner/private-repo
+#   pulse_uploader_issue  = 1
+#   pulse_uploader_token  = <仅授权该私有单仓 Issues: Read and write 的 Fine-Grained PAT>
+#   pulse_uploader_watch  = 可选，留空上报全部，或填 qingxiang-checkin,linxi-checkin,bili-checkin
+
+30 9 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js, tag=运行脉冲定时回传, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png, enabled=true
