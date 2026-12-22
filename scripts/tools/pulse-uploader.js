@@ -261,24 +261,37 @@ function installQXBridge(name) {
     }
 
     const items = readMinimalItems(watch);
-    if (!items.length) {
+    const hasRealItems = items.length > 0;
+    const sendItems = hasRealItems
+      ? items
+      : isManual
+      ? [{ id: "pulse-uploader-selfcheck", st: "ok", ts: Date.now() }]
+      : [];
+
+    console.log(
+      `[PulseUploader] repo=${repo}#${issue} | token=已配置(${token.length}字符) | 本机脉冲=${items.length}条` +
+        (hasRealItems ? ` [${items.map((x) => `${x.id}:${x.st}`).join(", ")}]` : isManual ? " (手动触发：附带自检心跳)" : "")
+    );
+
+    if (!sendItems.length) {
       return { ok: true, stage: "empty", msg: "凭据已就绪，但本机暂无可上报脉冲（请先跑任意一个签到脚本，明天 09:30 将自动上报）" };
     }
 
-    const sig = items.map((x) => `${x.id}:${x.st}:${x.ts}`).join("|");
+    const sig = sendItems.map((x) => `${x.id}:${x.st}:${x.ts}`).join("|");
     const lastSig = String(env.get(LAST_SIG_KEY) || "");
     if (!force && !isManual && sig === lastSig) {
-      return { ok: true, stage: "skip", msg: `无新脉冲变化（${items.length} 条），已跳过重复上传` };
+      console.log(`[PulseUploader] 无新脉冲变化（${sendItems.length} 条），跳过重复上传`);
+      return { ok: true, stage: "skip", msg: `无新脉冲变化（${sendItems.length} 条），已跳过重复上传` };
     }
 
     const payload = {
       ok: true,
       schema: 1,
       ts: Date.now(),
-      total: items.length,
-      okCount: items.filter((x) => x.st === "ok").length,
-      failCount: items.filter((x) => x.st !== "ok").length,
-      items,
+      total: sendItems.length,
+      okCount: sendItems.filter((x) => x.st === "ok").length,
+      failCount: sendItems.filter((x) => x.st !== "ok").length,
+      items: sendItems,
     };
 
     const resp = await env.http({
@@ -290,19 +303,24 @@ function installQXBridge(name) {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
-        "User-Agent": "ios-pc-pulse-uploader/1.2",
+        "User-Agent": "ios-pc-pulse-uploader/1.3",
       },
       body: JSON.stringify({ body: JSON.stringify(payload) }),
     });
 
     if (resp.status >= 200 && resp.status < 300) {
-      env.set(LAST_SIG_KEY, sig);
-      const summary = `已上传 ${items.length} 条最小脉冲（ok=${payload.okCount}, 非ok=${payload.failCount}）`;
+      if (hasRealItems) env.set(LAST_SIG_KEY, sig);
+      const summary = hasRealItems
+        ? `已上传 ${sendItems.length} 条最小脉冲（ok=${payload.okCount}, 非ok=${payload.failCount}）`
+        : "连通性自检上传成功（本机暂无签到脉冲，已发 1 条自检心跳）";
+      console.log(`[PulseUploader] ✅ HTTP ${resp.status} · ${summary}`);
       if (notifyOk || isManual) env.notify("运行脉冲回传", "上传成功", summary);
       return { ok: true, stage: "uploaded", msg: summary };
     }
 
-    return { ok: false, stage: "http", msg: `GitHub API HTTP ${resp.status}（请核对单仓 Issues 写 PAT 与私有仓名）` };
+    const errMsg = `GitHub API HTTP ${resp.status}（请核对单仓 Issues 写 PAT 与私有仓名）`;
+    console.log(`[PulseUploader] ❌ ${errMsg}`);
+    return { ok: false, stage: "http", msg: errMsg };
   }
 
   async function handlePairResponse(reqUrl, respBody) {
@@ -359,10 +377,19 @@ function installQXBridge(name) {
     const watch = String(env.arg("WatchAssets", "") || env.get("pulse_uploader_watch") || "").trim();
     const force = boolArg("ForceUpload", false);
     const notifyOk = boolArg("NotifyOnSuccess", false);
-    const isManual = String(globalThis.$script?.type || "").toLowerCase() === "generic";
+    const scriptName = String(globalThis.$script?.name || "");
+    const scriptType = String(globalThis.$script?.type || "").toLowerCase();
+    const isManual = force || scriptType === "generic" || /立即上传|manual/i.test(scriptName);
+
+    if (!repo || !token) {
+      console.log(
+        `[PulseUploader] ❌ 缺少本机凭据: repo=${repo || "(空)"} | issue=${issue} | token=${token ? "已配置" : "(空)"}`
+      );
+    }
 
     const res = await uploadPulse({ repo, issue, token, watch, force, notifyOk, isManual });
     if (!res.ok) {
+      console.log(`[PulseUploader] 失败: ${res.msg}`);
       env.notify("运行脉冲回传", res.stage === "config" ? "配置缺失" : "上传失败", res.msg);
     } else if (res.stage === "empty" && isManual) {
       env.notify("运行脉冲回传", "暂无数据", res.msg);
