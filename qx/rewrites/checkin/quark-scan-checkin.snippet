@@ -1,6 +1,6 @@
 #!name = 夸克扫描王每日签到
 #!desc = 首次手动签到捕获 welfare_create 请求，每日 08:50 自动直连签到（与 Loon 同源同步）
-#!task_local = 50 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js, tag=夸克扫描王每日签到, enabled=true
+#!task_local = 50 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js, tag=夸克扫描王每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0d/fe/52/0dfe524d-8496-b79b-fe38-f6506f581d03/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg, enabled=true
 #!author = Nono (QX port by LinVireo)
 
 ^https:\/\/scan-order\.quark\.cn\/api\/sd6hJds8SIgn\/pOcKNmTupWelFare url script-request-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/quark-scan-checkin.js

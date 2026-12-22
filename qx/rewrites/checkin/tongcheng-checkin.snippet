@@ -1,6 +1,6 @@
 #!name = 同程旅行每日签到
 #!desc = 首次打开领福利页捕获请求头，每日 08:35 先查 todaySign 再按北京时间自动签到（与 Loon 同源同步）
-#!task_local = 35 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js, tag=同程旅行每日签到, enabled=true
+#!task_local = 35 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js, tag=同程旅行每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ba/d0/22/bad022ff-6ee5-d912-3d4f-74069c714936/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.jpg, enabled=true
 #!author = Nono (QX port by LinVireo)
 
 ^https:\/\/app\.17u\.cn\/welfarecenter\/index\/signIndex url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/tongcheng-checkin.js

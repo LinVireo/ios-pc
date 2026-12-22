@@ -1,6 +1,6 @@
 #!name = 淘宝淘金币每日签到
 #!desc = 首次手动签到捕获请求，每日 08:40 自动直连签到（mtop 签名过期时重新抓包刷新；与 Loon 同源同步）
-#!task_local = 40 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js, tag=淘宝淘金币每日签到, enabled=true
+#!task_local = 40 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js, tag=淘宝淘金币每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c3/c7/3a/c3c73a01-14c9-650a-1a47-98baecef9801/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.jpg, enabled=true
 #!author = Nono (QX port by LinVireo)
 
 ^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.coingame\.collect\.reward url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/taobao-coin-checkin.js
