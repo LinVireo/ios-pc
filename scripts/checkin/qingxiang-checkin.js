@@ -14,8 +14,8 @@
  * - 免 MITM、零验证码、无需节点/设备隔离：邮箱+密码直登，自动持久化 access_token / refresh_token 并静默续期
  * - 锦鲤 3 小时窗口卡点（北京时间 00/03/06/09/12/15/18/21 共 8 段，每段 3 名额，3% 概率）：
  *   1. 默认 cron `1 0,3,6,9,12,15,18,21,23 * * *` 覆盖全天 8 个锦鲤窗口 + 23:01 睡前抢救
- *   2. per_run 默认 auto（Loon/QX；Node/青龙默认 0 全签）= 按“剩余未签号 / 剩余锦鲤窗口数（不含 23 点抢救槽）”动态均摊，按日公平轮转
- *   3. 21:01 末窗口与 23:01 抢救窗口无视失败熔断兜底清完当日剩余未签号；网络类瞬时失败不计熔断
+ *   2. per_run 默认 auto（Loon/QX；Node/青龙默认 0 全签）= 按“剩余未签号 / 剩余锦鲤窗口数（不含 23 点抢救槽）”动态均摊，未尝试优先，按账号续跑，已满额窗口不重复执行
+ *   3. 21:01 末窗口与 23:01 抢救窗口在时间预算内处理剩余未签号；网络类瞬时失败不计熔断，429/503 或连续网络异常暂停整轮
  * - 智能余额防断签补签（auto_makeup）：
  *   1. 严禁自动消耗付费补签卡（card），自动补签仅允许使用签到所得虚拟余额（balance）
  *   2. 默认余额硬封顶 $10（auto_makeup_max_cost）且默认仅自动救昨日单日漏签（auto_makeup_max_days=1）
@@ -27,7 +27,8 @@
  * 2. Node 配置文件：--config <path> / QINGXIANG_CONFIG / local/qingxiang_accounts.json
  * 3. QX / BoxJs / Node KV 与环境变量：
  *    - qingxiang_accounts / QINGXIANG_ACCOUNTS（JSON 数组或 `email:pass;...`）
- *    - 或分项键 qingxiang_email1..100 + qingxiang_password1..100（及 QINGXIANG_EMAIL1..100）
+ *    - 分项键 qingxiang_emailN / qingxiang_passwordN 从 1 起扫描，连续 100 个空位停止；稀疏列表请用 JSON 数组
+ *    - 手机端显式 [] 停用并阻止备份回退；留空保留重导后从本地备份恢复的兼容行为
  * 4. Node / 青龙 CLI：
  *    node scripts/checkin/qingxiang-checkin.js [--config local/qingxiang_accounts.json] [--all | --per-run auto|0|N] [--flush-hour 21] [--slot 1,2] [--auto-makeup | --no-auto-makeup] [--max-makeup-cost 10] [--max-makeup-days 1] [--makeup-date YYYY-MM-DD] [--makeup-method balance|card] [--jitter 3] [--dry-run] [--force] [--no-notify]
  */
@@ -281,41 +282,29 @@ function parseNodeCli(argvList) {
   return out;
 }
 
-function parseAccountsString(raw) {
-  const text = String(raw || "").trim();
-  if (!text) return [];
-  // 1) JSON 数组格式
-  if (text.startsWith("[")) {
-    try {
-      const arr = JSON.parse(text);
-      if (Array.isArray(arr)) {
-        return arr
-          .filter((it) => it && it.email && it.password)
-          .map((it, idx) => ({
-            label: String(it.label || `账号${idx + 1}`),
-            email: String(it.email).trim(),
-            password: String(it.password),
-          }));
-      }
-    } catch (e) {
-      console.log(`[Qingxiang] accounts JSON 解析失败: ${e?.message || e}`);
-    }
+function parseAccountsString(raw, counts = {}) {
+  const text = String(raw ?? "").trim();
+  let entries;
+  const json = Array.isArray(raw) || text.startsWith("[");
+  if (json) {
+    try { entries = Array.isArray(raw) ? raw : JSON.parse(text); }
+    catch { throw new Error("账号 JSON 无效，未使用旧备份"); }
+  } else {
+    entries = text.split(/[\r\n;；]+/).map((s) => s.trim()).filter(Boolean);
   }
-  // 2) 简洁分隔格式：仅按换行或分号分隔条目（保留密码内逗号/冒号），条内支持 email:password / email|password / email 空格 password
   const out = [];
-  const entries = text.split(/[\r\n;；]+/).map((s) => s.trim()).filter(Boolean);
-  entries.forEach((entry, idx) => {
-    const m = /^([^\s:|]+@[^\s:|]+)\s*[:|\s]\s*(.+)$/.exec(entry);
-    if (m) {
-      out.push({
-        label: `账号${out.length + 1}`,
-        email: m[1].trim(),
-        password: m[2].trim(),
-      });
-    } else {
-      console.log(`[Qingxiang] 警告: 第 ${idx + 1} 条账号格式无效已跳过（若密码含分号请改用 JSON 数组格式）`);
+  counts.invalid = 0;
+  for (const entry of entries) {
+    const m = json ? null : /^([^\s:|]+@[^\s:|]+)\s*[:|\s]\s*(.+)$/.exec(entry);
+    const email = String((json ? entry?.email : m?.[1]) ?? "").trim();
+    const pass = json ? entry?.password : m?.[2]?.trim();
+    if (!/^[^\s@]+@[^\s@]+$/.test(email) || !pass) {
+      counts.invalid += 1;
+      continue;
     }
-  });
+    out.push({ label: String((json && entry.label) || `账号${out.length + 1}`), email, password: String(pass) });
+  }
+  if (!out.length && (entries.length || !json)) throw new Error("账号列表无有效条目，未使用旧备份");
   return out;
 }
 
@@ -410,60 +399,41 @@ function loadConfig({ envObj, cli, nodeRt }) {
   const dryRun = cli.dryRun || parseBool(envObj.get("QINGXIANG_DRY_RUN"), false);
   const force = cli.force || parseBool(envObj.get("QINGXIANG_FORCE"), false);
 
-  let accounts = [];
-  let accountsFromArgRaw = "";
-
-  // 1) Loon 插件 [Argument] accounts
-  const argAcc = envObj.arg("accounts", "");
-  if (argAcc) {
-    accounts = parseAccountsString(argAcc);
-    if (accounts.length) accountsFromArgRaw = String(argAcc).trim();
+  // 明确指定的列表（包括 []）优先于备份。错误输入不能触发另一组账号。
+  let source = "";
+  let raw = envObj.arg("accounts", "");
+  if (Array.isArray(raw) || raw) source = "accounts";
+  if (!source && nodeRt) {
+    try { raw = nodeRt.readAccountsFile(cli.config); }
+    catch { throw new Error("账号配置文件不可读或 JSON 无效，已停止"); }
+    if (raw != null) source = "配置文件";
   }
-
-  // 2) Node 配置文件（--config / QINGXIANG_CONFIG / local/qingxiang_accounts.json）
-  if (!accounts.length && nodeRt) {
-    try {
-      const fileArr = nodeRt.readAccountsFile(cli.config);
-      if (fileArr) {
-        accounts = fileArr
-          .filter((it) => it && it.email && it.password)
-          .map((it, idx) => ({
-            label: String(it.label || `账号${idx + 1}`),
-            email: String(it.email).trim(),
-            password: String(it.password),
-          }));
-      }
-    } catch (e) {
-      if (cli.config) throw e;
-      console.log(`[Qingxiang] 读取配置文件失败: ${e?.message || e}`);
-    }
+  if (!source) {
+    raw = envObj.arg("qingxiang_accounts", "") || envObj.get("QINGXIANG_ACCOUNTS");
+    if (Array.isArray(raw) || raw) source = "qingxiang_accounts";
   }
-
-  // 3) QX / BoxJs / Node KV 或环境变量 JSON/分隔字符串
-  if (!accounts.length) {
-    const raw = envObj.arg("qingxiang_accounts", "") || envObj.get("QINGXIANG_ACCOUNTS") || "";
-    if (raw) accounts = parseAccountsString(raw);
-  }
-
-  // 3.5) 持久化备份兜底（防止重导 Loon .conf 清空插件 [Argument] 表单导致账号丢失）
-  if (!accounts.length && !nodeRt) {
-    const bak = String(envObj.get("qx_ai_accounts_bak") || "").trim();
-    if (bak) {
-      accounts = parseAccountsString(bak);
-      if (accounts.length) {
-        console.log(`[Qingxiang] 插件 accounts 参数为空，已自动从本地持久化备份恢复 ${accounts.length} 个账号`);
-      }
-    }
-  }
-
-  // 4) 分项 KV / 环境变量兜底（支持 1~100 个账号）
-  if (!accounts.length) {
-    for (let i = 1; i <= 100; i += 1) {
+  if (!source) {
+    // $prefs 没有枚举接口。保留旧版稀疏键兼容，100 是连续空位数，不是账号总数。
+    const parts = [];
+    for (let i = 1, gap = 0; gap < 100; i += 1) {
       const email = String(envObj.arg(`qingxiang_email${i}`, "") || envObj.get(`QINGXIANG_EMAIL${i}`) || "").trim();
       const password = String(envObj.arg(`qingxiang_password${i}`, "") || envObj.get(`QINGXIANG_PASSWORD${i}`) || "");
-      if (email && password) accounts.push({ label: `账号${i}`, email, password });
+      if (!email && !password) { gap += 1; continue; }
+      gap = 0;
+      parts.push({ label: `账号${i}`, email, password });
     }
+    if (parts.length) { raw = parts; source = "分项键"; }
   }
+  if (!source && !envObj.isNode && envObj.get(STATE_KEYS.backupDisabled()) !== "1") {
+    raw = envObj.get(STATE_KEYS.accountsBackup());
+    if (raw) source = "本地备份";
+  }
+
+  const counts = {};
+  let accounts = source ? parseAccountsString(raw, counts) : [];
+  const explicitEmpty = Boolean(source && accounts.length === 0);
+  const accountsFromArgRaw = source === "accounts" && accounts.length && !counts.invalid
+    ? (Array.isArray(raw) ? JSON.stringify(raw) : String(raw).trim()) : "";
 
   accounts = accounts.map((a, idx) => ({ ...a, index: idx + 1 }));
 
@@ -476,8 +446,18 @@ function loadConfig({ envObj, cli, nodeRt }) {
     accounts = accounts.filter((a) => slotFilter.has(a.index));
   }
 
+  // 按原列表编号解析 --slot，随后按与存储键一致的身份去重，重排不会串号。
+  const unique = new Map();
+  for (const acc of accounts) {
+    const id = acc.email.toLowerCase();
+    if (!unique.has(id)) unique.set(id, acc);
+    else if (unique.get(id).password !== acc.password) throw new Error("同一账号存在冲突配置，请检查重复条目");
+  }
+  const accountStats = { source: source || "未配置", invalid: counts.invalid || 0, duplicates: accounts.length - unique.size };
   return {
-    accounts,
+    accounts: Array.from(unique.values()),
+    accountStats,
+    explicitEmpty,
     accountsFromArgRaw,
     perRun,
     perRunMode,
@@ -515,6 +495,9 @@ function keyHash(str) {
 const STATE_KEYS = {
   schema: () => "qx_ai_schema_v",
   accountsBackup: () => "qx_ai_accounts_bak",
+  backupDisabled: () => "qx_ai_backup_disabled",
+  progress: (email) => `qx_ai_progress_${keyHash(email)}`,
+  pauseUntil: () => "qx_ai_pause_until",
   token: (email) => `qx_ai_tok_${keyHash(email)}`,
   checkinDate: (email) => `qx_ai_day_${keyHash(email)}`,
   dailyFail: (email) => `qx_ai_fail_${keyHash(email)}`,
@@ -611,43 +594,64 @@ function createStore({ envObj, nodeRt, persist = true }) {
     return envObj.set(key, val) !== false;
   };
 
-  const bizSet = (key, val) => {
+  // 成功返回值和同步回读必须同时成立。只记录类别，不把键、原始值或底层异常写进日志。
+  const warnings = new Set();
+  const bizSet = (key, val, kind = "业务状态") => {
     if (!persist) return true;
-    return rawSet(key, val);
+    try {
+      if (rawSet(key, val) && (val == null || rawGet(key) === val)) return true;
+    } catch {}
+    warnings.add(kind);
+    return false;
   };
 
   const ensureSchema = () => {
     if (!persist) return;
     const target = String(STATE_SCHEMA_VERSION);
     if (String(rawGet(STATE_KEYS.schema()) || "") !== target) {
-      const ok = rawSet(STATE_KEYS.schema(), target);
-      if (!nodeRt && (!ok || String(rawGet(STATE_KEYS.schema()) || "") !== target)) {
-        console.log("[Qingxiang] 警告：本地持久化存储写入失败或不可读，请检查 Loon 3.5.4+ 插件权限「持久化存储」是否已开启");
-      }
+      bizSet(STATE_KEYS.schema(), target, "存储权限");
     }
   };
 
   const setAccountsBackup = (raw) => {
     if (!persist || nodeRt || !raw) return true;
     const text = String(raw).trim();
-    if (!text) return true;
-    if (String(rawGet(STATE_KEYS.accountsBackup()) || "") === text) return true;
-    return rawSet(STATE_KEYS.accountsBackup(), text);
+    if (rawGet(STATE_KEYS.accountsBackup()) !== text && !bizSet(STATE_KEYS.accountsBackup(), text, "列表备份")) return false;
+    if (rawGet(STATE_KEYS.backupDisabled()) === "1") return bizSet(STATE_KEYS.backupDisabled(), "0", "备份标志");
+    return true;
   };
 
+  const disableBackup = () => bizSet(STATE_KEYS.backupDisabled(), "1", "备份标志");
+
+  // 队列仅保存本地账号键下的时间/状态；不记录列表下标、邮箱或认证信息。
+  const getProgress = (email, date) => {
+    const raw = rawGet(STATE_KEYS.progress(email));
+    if (!raw) return null;
+    try {
+      const item = JSON.parse(raw);
+      if (item?.date === date && Number.isFinite(item.at)) return item;
+    } catch {}
+    return null;
+  };
+  const setProgress = (email, item) => bizSet(STATE_KEYS.progress(email), JSON.stringify(item), "调度进度");
+  const getPauseUntil = () => Number(rawGet(STATE_KEYS.pauseUntil()) || 0);
+  const setPauseUntil = (ms) => bizSet(STATE_KEYS.pauseUntil(), String(ms), "站点暂停时间");
+
   const getToken = (email) => {
-    const raw = rawGet(STATE_KEYS.token(email));
+    let raw;
+    try { raw = rawGet(STATE_KEYS.token(email)); }
+    catch { throw makeClassifiedError("登录态持久化读取失败，请检查存储权限", { category: "storage" }); }
     if (!raw) return null;
     try {
       const obj = JSON.parse(raw);
-      return obj && typeof obj === "object" ? obj : null;
-    } catch {
-      return null;
-    }
+      if (typeof obj?.access_token === "string" || typeof obj?.refresh_token === "string") return obj;
+    } catch {}
+    console.log("[Qingxiang] 持久化登录态格式异常，无法复用");
+    return null;
   };
 
   const setToken = (email, tok, nowMs = Date.now()) => {
-    if (!tok || !tok.access_token) return true;
+    if (!tok || !tok.access_token) return false;
     const expiresIn = parseFiniteNum(tok.expires_in);
     const ttl = expiresIn !== null && expiresIn > 0 ? expiresIn : 86400;
     const skew = Math.min(60, ttl / 4);
@@ -656,10 +660,10 @@ function createStore({ envObj, nodeRt, persist = true }) {
       refresh_token: tok.refresh_token || "",
       expires_at: nowMs + Math.max(1, ttl - skew) * 1000,
     };
-    return rawSet(STATE_KEYS.token(email), JSON.stringify(rec));
+    return bizSet(STATE_KEYS.token(email), JSON.stringify(rec), "登录态");
   };
 
-  const clearToken = (email) => rawSet(STATE_KEYS.token(email), null);
+  const clearToken = (email) => bizSet(STATE_KEYS.token(email), null, "登录态");
 
   const getCheckinDate = (email) => String(rawGet(STATE_KEYS.checkinDate(email)) || "").trim();
 
@@ -729,8 +733,14 @@ function createStore({ envObj, nodeRt, persist = true }) {
 
   return {
     persist,
+    warnings,
     ensureSchema,
     setAccountsBackup,
+    disableBackup,
+    getProgress,
+    setProgress,
+    getPauseUntil,
+    setPauseUntil,
     getToken,
     setToken,
     clearToken,
@@ -831,12 +841,14 @@ function isRetryableRequest(method, path) {
   return p === "/auth/login" || p === "/auth/refresh" || p === "/check-in";
 }
 
-function createApi({ httpFn, store, nowMs = () => Date.now(), baseUrl = BASE, sleepFn, retryDelayMs = 2000 }) {
+const REQUEST_TIMEOUT_MS = 15000;
+
+function createApi({ httpFn, store, nowMs = () => Date.now(), baseUrl = BASE, sleepFn, retryDelayMs = 2000, deadlineMs = Infinity }) {
   const wait = typeof sleepFn === "function"
     ? sleepFn
     : ((ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve()));
 
-  const request = async (path, { method = "GET", token = "", body, timeout = 15000 } = {}) => {
+  const request = async (path, { method = "GET", token = "", body, timeout = REQUEST_TIMEOUT_MS } = {}) => {
     const url = path.startsWith("http") ? path : `${baseUrl}${path}`;
     const headers = {
       Accept: "application/json, text/plain, */*",
@@ -847,32 +859,64 @@ function createApi({ httpFn, store, nowMs = () => Date.now(), baseUrl = BASE, sl
     const req = { url, method, headers, timeout };
     if (body !== undefined) req.body = body;
     const maxAttempts = isRetryableRequest(method, path) ? 2 : 1;
+    // 必须留足一次完整请求的时间，尤其不能在扣款请求发出后人为缩短超时。
+    const checkBudget = (start, delay = 0, cause = "") => {
+      if (start + delay + timeout > deadlineMs) {
+        throw makeClassifiedError(`${method} ${path} ${cause}剩余时间不足，暂停本轮`, { category: "budget" });
+      }
+    };
     let resp;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const startedAt = nowMs();
+      checkBudget(startedAt);
       try {
         resp = await httpFn(req);
         break;
       } catch (e) {
         const transient = isTransientNetworkError(e);
+        const endedAt = nowMs();
+        const desc = describeError(e);
+        const detail = /LNHTTPClientDomain Code=1\b.*Request timeout/i.test(desc)
+          ? `LNHTTPClientDomain Code=1 Request timeout (耗时${endedAt - startedAt}ms/限时${timeout}ms)`
+          : desc;
         if (transient && attempt < maxAttempts) {
-          console.log(`[Qingxiang] ${method} ${path} 瞬时网络异常(${describeError(e)})，${retryDelayMs}ms 后自动重试(${attempt}/${maxAttempts - 1})`);
+          checkBudget(endedAt, retryDelayMs, `${detail}；`);
+          console.log(`[Qingxiang] ${method} ${path} 瞬时网络异常(${detail})，${retryDelayMs}ms 后自动重试(${attempt}/${maxAttempts - 1})`);
           await wait(retryDelayMs);
           continue;
         }
-        throw makeClassifiedError(`${method} ${path} 请求异常: ${describeError(e)}`, {
+        throw makeClassifiedError(`${method} ${path} 请求异常: ${detail}`, {
           category: transient ? "network" : "runtime",
           transient,
         });
       }
     }
+    // 站点限流/不可用时整个队列停手，不能换下一个账号继续请求。
+    const status = Number(resp.status || 0);
+    if (status === 429 || status === 503) {
+      const err = httpFail(`${method} ${path} HTTP ${status}`, status);
+      const after = getHeaderCI(resp.headers, "retry-after").trim();
+      const until = /^\d+$/.test(after) ? nowMs() + Number(after) * 1000 : Date.parse(after);
+      err.retryAt = Number.isFinite(until) ? until : 0;
+      err.pauseSite = true;
+      throw err;
+    }
     let data = null;
     try { data = JSON.parse(resp.body || "{}"); } catch { data = null; }
     return {
-      status: Number(resp.status || 0),
+      status,
       headers: resp.headers || {},
       json: data,
       raw: resp.body || "",
     };
+  };
+
+  const authLog = (acc, msg) => console.log(`[Qingxiang] 账号${acc.index ?? ""} 登录态：${msg}`);
+  const saveToken = (acc, data, action) => {
+    const ok = store.setToken(acc.email, data, nowMs());
+    const saved = store.persist === false ? "演练不写入" : ok ? "持久化写入并回读通过" : "持久化写入或回读失败，仅本次可用";
+    authLog(acc, `${action}成功，${saved}，${data.refresh_token ? "有" : "无"}续期凭据`);
+    return data.access_token;
   };
 
   const loginAccount = async (acc) => {
@@ -881,38 +925,40 @@ function createApi({ httpFn, store, nowMs = () => Date.now(), baseUrl = BASE, sl
       body: { email: acc.email, password: acc.password },
     });
     if (res.status === 200 && res.json && res.json.code === 0 && res.json.data?.access_token) {
-      store.setToken(acc.email, res.json.data, nowMs());
-      return res.json.data.access_token;
+      return saveToken(acc, res.json.data, "登录");
     }
-    const msg = res.json?.message || res.raw.slice(0, 140) || `HTTP ${res.status}`;
-    throw httpFail(`登录失败: ${msg} (HTTP ${res.status})`, res.status);
+    throw httpFail(`登录失败 (HTTP ${res.status})`, res.status);
   };
 
   const ensureToken = async (acc, forceRefresh = false) => {
     const cached = store.getToken(acc.email);
-    if (cached && cached.access_token && !forceRefresh && nowMs() < Number(cached.expires_at || 0)) {
+    const remaining = Number(cached?.expires_at || 0) - nowMs();
+    if (cached?.access_token && !forceRefresh && remaining > 0) {
+      authLog(acc, `命中持久化缓存，距续期约 ${Math.ceil(remaining / 1000)}s`);
       return cached.access_token;
     }
-    // 先走 refresh_token 续期（即使 401 也不先丢缓存），失败再回落密码登录
+    // 断网或网关异常不代表凭据失效。请求异常直接上抛，不删缓存、不额外发送密码。
     if (cached && cached.refresh_token) {
-      try {
-        const ref = await request("/auth/refresh", {
-          method: "POST",
-          body: { refresh_token: cached.refresh_token },
-        });
-        if (ref.status === 200 && ref.json && ref.json.code === 0 && ref.json.data?.access_token) {
-          store.setToken(acc.email, {
-            access_token: ref.json.data.access_token,
-            refresh_token: ref.json.data.refresh_token || cached.refresh_token,
-            expires_in: ref.json.data.expires_in,
-          }, nowMs());
-          return ref.json.data.access_token;
-        }
-      } catch (e) {
-        console.log(`[Qingxiang] 刷新 token 异常(${describeError(e)})，回落密码登录`);
+      authLog(acc, forceRefresh ? "收到 401，使用缓存续期" : "已到续期时间，使用缓存续期");
+      const ref = await request("/auth/refresh", {
+        method: "POST",
+        body: { refresh_token: cached.refresh_token },
+      });
+      if (ref.status === 200 && ref.json?.code === 0 && ref.json.data?.access_token) {
+        return saveToken(acc, {
+          access_token: ref.json.data.access_token,
+          refresh_token: ref.json.data.refresh_token || cached.refresh_token,
+          expires_in: ref.json.data.expires_in,
+        }, "续期");
       }
+      // 区分 API 拒绝续期和网关返回的 HTML 错误页。
+      const rejected = ref.status === 401 || ([400, 403].includes(ref.status) && ref.json?.code != null && ref.json.code !== 0);
+      if (!rejected) throw httpFail(`POST /auth/refresh 续期失败 (HTTP ${ref.status})`, ref.status);
+      authLog(acc, "续期被拒绝，重新登录");
+      store.clearToken(acc.email);
+    } else {
+      authLog(acc, cached ? "缓存无可用续期凭据，重新登录" : "未命中持久化缓存，开始登录");
     }
-    store.clearToken(acc.email);
     return loginAccount(acc);
   };
 
@@ -1122,6 +1168,7 @@ async function executeMakeup({ api, store, sleepFn, acc, state, st, cfg, srvDate
           }
         }
       } catch (e) {
+        if (e?.pauseSite || e?.category === "budget") throw e;
         logs.push(`补签对账异常(${describeError(e)})，已按单价${fmtUsd(plan.initCost)}记账`);
       }
       logs.push(`补签${dateStr}(-${fmtUsd(actualCost)})成功`);
@@ -1208,6 +1255,7 @@ async function executeMakeup({ api, store, sleepFn, acc, state, st, cfg, srvDate
         }
       }
     } catch (e) {
+      if (e?.pauseSite || e?.category === "budget") throw e;
       logs.push(`补签${d}对账异常(${describeError(e)})，已按单价${fmtUsd(curCost)}记账`);
     }
     logs.push(`余额补签${d}(-${fmtUsd(actualDeducted)})`);
@@ -1269,29 +1317,52 @@ function calcAutoQuota(pendingCount, currentHour, flushHour = 21) {
 /**
  * 纯调度规划：不碰网络、不写状态、不读全局时钟。
  */
-function planWindow({ accounts, store, bj, cfg }) {
+function planWindow({ accounts, store, bj, cfg, now = Infinity }) {
   const ordered = cfg.slotFilter ? accounts.slice() : rotateAccountsByDay(accounts, bj.dayIndex);
   const localSkipEligible = !cfg.force && !cfg.dryRun && !cfg.makeupDate;
   const pending = localSkipEligible
     ? ordered.filter((a) => store.getCheckinDate(a.email) !== bj.date)
     : ordered.slice();
 
-  const remainingWin = remainingKoiWindows(bj.hour, cfg.flushHour);
-  const baseQuota = cfg.perRunMode === "auto"
-    ? calcAutoQuota(pending.length, bj.hour, cfg.flushHour)
-    : cfg.perRun;
-
-  // 末窗口（默认 >=21:00，自然覆盖 23:01 抢救）兜底清完当日全部未签号，且无视失败熔断
+  // 普通定时任务用实际的三小时窗口；23 点是独立的抢救槽。
   const isFlushWindow = (cfg.perRunMode === "auto" || cfg.perRun > 0) && bj.hour >= cfg.flushHour;
-  const fuseBypass = isFlushWindow;
+  const windowHour = bj.hour >= 23 ? 23 : Math.max(3 * Math.floor(bj.hour / 3), isFlushWindow ? cfg.flushHour : 0);
+  const remainingWin = remainingKoiWindows(windowHour, cfg.flushHour);
   const useLocalSkip = localSkipEligible && (cfg.perRunMode === "auto" || cfg.perRun > 0);
-  const targetQuota = (cfg.dryRun || (!cfg.perRun && cfg.perRunMode !== "auto") || isFlushWindow || cfg.makeupDate)
-    ? ordered.length
-    : baseQuota;
+  const trackQueue = localSkipEligible && !cfg.slotFilter;
+  const guardWindow = trackQueue && useLocalSkip;
+  const progress = new Map();
+  let signedHere = 0;
+  let active = false;
+  if (trackQueue) {
+    for (const acc of ordered) {
+      const item = store.getProgress?.(acc.email, bj.date);
+      if (!item) continue;
+      progress.set(acc.email, item);
+      if (guardWindow && item.window === windowHour) {
+        if (item.signed) signedHere += 1;
+        if (item.busyUntil > now) active = true;
+      }
+    }
+  }
 
-  const candidates = useLocalSkip
-    ? pending.filter((a) => fuseBypass || store.getDailyFailCount(a.email, bj.date) < 2)
+  // 同窗口重入时扣除已消耗的额度；增删账号则按当前名单重算。
+  const baseQuota = cfg.perRunMode === "auto"
+    ? calcAutoQuota(pending.length + signedHere, windowHour, cfg.flushHour)
+    : cfg.perRun;
+  const targetQuota = cfg.dryRun || (!cfg.perRun && cfg.perRunMode !== "auto") || isFlushWindow || cfg.makeupDate
+    ? ordered.length : Math.max(0, baseQuota - signedHere);
+  const eligible = useLocalSkip
+    ? pending.filter((a) => isFlushWindow || store.getDailyFailCount(a.email, bj.date) < 2)
     : ordered.slice();
+  const candidates = guardWindow
+    ? eligible.filter((a) => progress.get(a.email)?.window !== windowHour)
+    : eligible.slice();
+  // 先处理从未尝试的账号，其次是最早尝试的。相同时间保留每日轮转的顺序。
+  if (trackQueue) {
+    const last = (a) => progress.get(a.email)?.at ?? -1;
+    candidates.sort((a, b) => last(a) - last(b));
+  }
 
   return {
     ordered,
@@ -1299,10 +1370,16 @@ function planWindow({ accounts, store, bj, cfg }) {
     candidates,
     targetQuota,
     isFlushWindow,
-    fuseBypass,
+    fuseBypass: isFlushWindow,
+    windowHour,
+    trackQueue,
+    guardWindow,
+    active,
+    signedHere,
     remainingWindows: remainingWin,
     signedCount: Math.max(0, ordered.length - pending.length),
-    fuseSkipped: Math.max(0, pending.length - candidates.length),
+    fuseSkipped: Math.max(0, pending.length - eligible.length),
+    triedHere: eligible.length - candidates.length,
   };
 }
 // ============================================================================
@@ -1434,12 +1511,14 @@ async function processAccount({ acc, cfg, bjToday, api, store, nowMs, sleepFn })
 /**
  * 纯报告汇总：不碰通知 IO。
  */
-function buildReport(results, { totalOrdered, remainingLocal, truncatedByBudget, cfg }) {
+function buildReport(results, { totalOrdered, remainingLocal, truncatedByBudget, cfg, paused = "", warnings = [], unstarted = 0 }) {
   const okCount = results.filter((r) => r.ok).length;
   const koiCount = results.filter((r) => r.koiWon).length;
   const effectiveSigned = results.filter((r) => r.didCheckin).length;
   const alreadyCount = results.filter((r) => r.alreadyChecked).length;
-  const hasAlert = truncatedByBudget || results.some((r) => r.alert);
+  const deferred = results.filter((r) => r.deferred).length;
+  const failed = results.length - okCount - deferred;
+  const hasAlert = truncatedByBudget || Boolean(paused) || warnings.length > 0 || results.some((r) => r.alert);
 
   // dryRun 不写本地日期，按“总数 - 本轮已签 - 本轮待签”计算真实剩余（避免已签号被算进剩 N 号）
   const remaining = cfg.dryRun
@@ -1451,13 +1530,18 @@ function buildReport(results, { totalOrdered, remainingLocal, truncatedByBudget,
   if (koiCount > 0) {
     title = "🐟 轻享AI 锦鲤中奖!";
     sub = `中锦鲤 ${koiCount} 份 · 本轮 ${okCount}/${results.length}`;
-  } else if (results.length === 1) {
+  } else if (!results.length) {
+    sub = "本轮未执行";
+  } else if (results.length === 1 && !truncatedByBudget) {
     sub = okCount === 1
       ? (remaining > 0 ? `本窗口完成(今日剩${remaining}号待下窗口)` : "今日全部完成")
       : "需关注/执行失败";
   } else {
-    sub = `成功 ${okCount}/${results.length}${remaining > 0 ? ` · 剩${remaining}号` : " · 今日全清"}${truncatedByBudget ? "(超时保护截断)" : ""}`;
+    sub = `成功 ${okCount}/${results.length}${remaining > 0 ? ` · 剩${remaining}号` : " · 今日全清"}`;
   }
+  if (truncatedByBudget) sub += "(超时保护截断)";
+  if (paused) sub += " · " + paused;
+  if (warnings.length) sub += " · 持久化异常";
   if (cfg.dryRun) sub = `[演练] ${sub}`;
 
   const shouldNotify = koiCount > 0
@@ -1465,10 +1549,14 @@ function buildReport(results, { totalOrdered, remainingLocal, truncatedByBudget,
     || hasAlert
     || (cfg.notifyOn && (effectiveSigned > 0 || cfg.dryRun || Boolean(cfg.makeupDate)));
 
+  const summary = `${cfg.dryRun ? "演练待签" : "本轮新增"}${effectiveSigned}，已签${alreadyCount}，失败${failed}，暂缓${deferred}，本轮未尝试${unstarted}，今日剩余${remaining}`;
+  const lines = [summary];
+  if (warnings.length) lines.push(`持久化写入或回读失败（${warnings.join("、")}），请检查脚本存储权限与空间`);
   return {
     title,
     sub,
-    body: results.map((r) => r.line).join("\n"),
+    summary,
+    body: lines.concat(results.map((r) => r.line)).join("\n"),
     shouldNotify,
     okCount,
     koiCount,
@@ -1542,18 +1630,29 @@ async function run(deps = {}) {
   const startMs = nowMs();
   // iOS 端软截止时间（150s，低于 Loon timeout=180s，确保超时前完整发通知并调 $done）
   const softBudgetMs = deps.softBudgetMs ?? (envObj.isNode ? 600000 : 150000);
+  const deadlineMs = startMs + softBudgetMs;
 
+  let dryRun = cli.dryRun;
   let notifyFn = deps.notifyFn || createNotifier({ envObj, nodeRt, silent: Boolean(cli.noNotify) });
 
   try {
+    dryRun = dryRun || parseBool(envObj.get("QINGXIANG_DRY_RUN"), false);
     const cfg = loadConfig({ envObj, cli, nodeRt });
     notifyFn = deps.notifyFn || createNotifier({ envObj, nodeRt, silent: Boolean(cfg.silent) });
     const store = deps.store || createStore({ envObj, nodeRt, persist: !cfg.dryRun });
     store.ensureSchema();
+    const { source, invalid, duplicates } = cfg.accountStats;
+    console.log(`[Qingxiang] 来源=${source}，有效${cfg.accounts.length}，重复${duplicates}，无效${invalid}`);
+    if (cfg.explicitEmpty) {
+      // 空占位符仍兼容重导配置；显式 [] 表示停用，不能因备份回退重新启用。
+      if (!envObj.isNode && !store.disableBackup()) throw new Error("停用标记持久化失败，未执行");
+      console.log("[Qingxiang] 账号列表显式为空，已停用本轮");
+      return envObj.done();
+    }
     if (cfg.accountsFromArgRaw && typeof store.setAccountsBackup === "function") {
       store.setAccountsBackup(cfg.accountsFromArgRaw);
     }
-    const api = deps.api || createApi({ httpFn: envObj.http, store, nowMs, sleepFn });
+    const api = deps.api || createApi({ httpFn: envObj.http, store, nowMs, sleepFn, deadlineMs });
     const bj = beijingFromMs(nowMs());
 
     if (!cfg.accounts.length) {
@@ -1566,14 +1665,23 @@ async function run(deps = {}) {
       return envObj.done();
     }
 
-    const plan = planWindow({ accounts: cfg.accounts, store, bj, cfg });
-
-    if (!plan.candidates.length) {
-      const hhmm = `${String(bj.hour).padStart(2, "0")}:${String(bj.minute).padStart(2, "0")}`;
-      console.log(`[Qingxiang] ${bj.date} ${hhmm} 无可执行账号(共${cfg.accounts.length}号: 已签${plan.signedCount}，熔断跳过${plan.fuseSkipped})${plan.pending.length ? "，留待 21/23 兜底窗口重试" : "，静默跳过"}`);
-      if (plan.pending.length && !cfg.silent && store.getWarnDay("fuse") !== bj.date) {
+    const pauseUntil = store.getPauseUntil?.() || 0;
+    if (pauseUntil > nowMs()) {
+      console.log(`[Qingxiang] 站点暂停中，剩余 ${Math.ceil((pauseUntil - nowMs()) / 1000)}s，不发请求`);
+      return envObj.done();
+    }
+    const getPlan = () => planWindow({ accounts: cfg.accounts, store, bj, cfg, now: nowMs() });
+    let plan = getPlan();
+    console.log(`[Qingxiang] 今日已签${plan.signedCount}，待签${plan.pending.length}，熔断${plan.fuseSkipped}，本窗口已新增${plan.signedHere}，本轮目标${Math.min(plan.candidates.length, plan.targetQuota)}`);
+    if (plan.active || !plan.targetQuota || !plan.candidates.length) {
+      const reason = plan.active ? "已有任务执行中" : !plan.pending.length ? "今日已完成"
+        : !plan.targetQuota ? "本窗口额度已完成" : `本窗口无新候选，已尝试${plan.triedHere}，熔断${plan.fuseSkipped}`;
+      console.log(`[Qingxiang] ${reason}，跳过`);
+      if (store.warnings?.size) {
+        await notifyFn("轻享AI 签到", "持久化异常", Array.from(store.warnings).join("、"));
+      } else if (!plan.active && plan.fuseSkipped && !plan.candidates.length && !cfg.silent && store.getWarnDay("fuse") !== bj.date) {
         store.setWarnDay("fuse", bj.date);
-        await notifyFn("轻享AI 签到", `剩${plan.pending.length}号未签`, `共${cfg.accounts.length}号，已签${plan.signedCount}，熔断跳过${plan.fuseSkipped}；将在 21/23 点兜底窗口重试`);
+        await notifyFn("轻享AI 签到", `剩${plan.pending.length}号未签`, `熔断跳过${plan.fuseSkipped}，留待兜底窗口`);
       }
       return envObj.done();
     }
@@ -1584,6 +1692,10 @@ async function run(deps = {}) {
       if (delayMs > 0) {
         console.log(`[Qingxiang] 窗口微抖动等待 ${(delayMs / 1000).toFixed(2)}s`);
         await sleepFn(delayMs);
+        if (plan.guardWindow) {
+          plan = getPlan();
+          if (plan.active || !plan.targetQuota || !plan.candidates.length || store.getPauseUntil() > nowMs()) return envObj.done();
+        }
       }
     }
 
@@ -1591,48 +1703,71 @@ async function run(deps = {}) {
     let effectiveSigned = 0;
     let truncatedByBudget = false;
 
-    for (let i = 0; i < plan.candidates.length; i += 1) {
+    let consecutiveNetwork = 0;
+    let paused = "";
+    for (const acc of plan.candidates) {
       if (effectiveSigned >= plan.targetQuota) break;
-      if (nowMs() - startMs >= softBudgetMs) {
-        truncatedByBudget = true;
-        console.log(`[Qingxiang] 已达软时间预算(${Math.round(softBudgetMs / 1000)}s)，提前汇总已完成结果，剩余号留待下窗口`);
+      const delay = results.length ? 600 + Math.floor(randomFn() * 800) : 0;
+      // 未发出请求的任务不标为已尝试。不能为赶截止时间缩短请求超时。
+      const minMs = deps.api ? 1 : REQUEST_TIMEOUT_MS;
+      if (nowMs() + delay + minMs > deadlineMs) { truncatedByBudget = true; break; }
+      if (delay) await sleepFn(delay);
+      const at = nowMs();
+      if (at + minMs > deadlineMs) { truncatedByBudget = true; break; }
+      const progress = { date: bj.date, window: plan.windowHour, at };
+      if (plan.trackQueue && !store.setProgress(acc.email, { ...progress, busyUntil: deadlineMs })) {
+        paused = "调度进度不可写，暂停";
         break;
       }
-      const acc = plan.candidates[i];
-      if (i > 0) {
-        await sleepFn(600 + Math.floor(randomFn() * 800));
-      }
+      let result;
       try {
-        const r = await processAccount({ acc, cfg, bjToday: bj.date, api, store, nowMs, sleepFn });
-        results.push(r);
-        if (r.didCheckin) effectiveSigned += 1;
+        result = await processAccount({ acc, cfg, bjToday: bj.date, api, store, nowMs, sleepFn });
+        consecutiveNetwork = 0;
+        if (result.didCheckin) effectiveSigned += 1;
       } catch (err) {
         const transient = isTransientNetworkError(err);
-        const fails = transient ? store.getDailyFailCount(acc.email, bj.date) : store.bumpDailyFailCount(acc.email, bj.date);
-        const failNote = transient
-          ? "(网络类瞬时失败，不计入熔断，兜底窗口会重试)"
-          : (fails >= 2 ? "(今日已连续失败2次，后续窗口跳过，兜底/抢救窗口仍会重试)" : "");
-        const line = `${acc.label}(${maskEmail(acc.email)}): 失败 - ${describeError(err)}${failNote}`;
+        consecutiveNetwork = transient ? consecutiveNetwork + 1 : 0;
+        truncatedByBudget = err?.category === "budget";
+        const storageFailure = err?.category === "storage";
+        const deferred = transient || truncatedByBudget || storageFailure;
+        let note = deferred ? "（不计入账号熔断）" : "";
+        if (!deferred && store.bumpDailyFailCount(acc.email, bj.date) >= 2) note = "（今日已失败至少2次，留待兜底）";
+        const line = `${acc.label}(${maskEmail(acc.email)}): ${deferred ? "暂缓" : "失败"} - ${describeError(err)}${note}`;
         console.log(`[Qingxiang] ${line}`);
-        results.push({ ok: false, didCheckin: false, alreadyChecked: false, koiWon: false, alert: true, line });
+        result = { ok: false, deferred, alert: true, line };
+        if (storageFailure) paused = "存储读取异常，暂停";
+        if (err?.pauseSite || consecutiveNetwork >= 3) {
+          paused = err?.pauseSite ? `HTTP ${err.status} 站点暂停` : "连续网络异常暂停";
+          const nextHour = KOI_WINDOW_HOURS.concat(23, 24).find((h) => h > bj.hour);
+          const nextWindow = bj.dayIndex * 86400000 + (nextHour - 8) * 3600000;
+          store.setPauseUntil(Math.max(nextWindow, err.retryAt || 0));
+        }
       }
+      results.push(result);
+      if (plan.trackQueue && !store.setProgress(acc.email, { ...progress, signed: Boolean(result.didCheckin) })) {
+        paused = "调度进度写入失败，暂停";
+      }
+      if (truncatedByBudget || paused) break;
     }
-
-    if (!results.length) return envObj.done();
 
     const remainingLocal = cfg.accounts.filter((a) => store.getCheckinDate(a.email) !== bj.date).length;
     const report = buildReport(results, {
       totalOrdered: plan.ordered.length,
       remainingLocal,
       truncatedByBudget,
+      paused,
+      warnings: Array.from(store.warnings || []),
+      unstarted: Math.max(0, (plan.guardWindow ? plan.pending.length : plan.candidates.length) - results.length),
       cfg,
     });
+    console.log(`[Qingxiang] ${report.summary} | ${report.sub}`);
 
     if (report.shouldNotify) {
       await notifyFn(report.title, report.sub, report.body);
     }
     if (!cfg.dryRun && typeof envObj.reportPulse === "function") {
-      const pStatus = report.okCount === results.length ? "ok" : (report.okCount > 0 ? "warn" : "fail");
+      const complete = !truncatedByBudget && !paused && !store.warnings?.size && report.okCount === results.length;
+      const pStatus = complete ? "ok" : (report.okCount > 0 ? "warn" : "fail");
       envObj.reportPulse("qingxiang-checkin", pStatus, report.sub);
     }
     if (envObj.isNode && report.okCount === 0 && typeof process !== "undefined") {
@@ -1643,7 +1778,7 @@ async function run(deps = {}) {
     const msg = describeError(err);
     if (envObj.isNode && typeof process !== "undefined") process.exitCode = 1;
     console.log(`[Qingxiang] 未捕获异常: ${msg}`);
-    if (typeof envObj.reportPulse === "function") {
+    if (!dryRun && typeof envObj.reportPulse === "function") {
       envObj.reportPulse("qingxiang-checkin", "fail", msg.slice(0, 60));
     }
     try {
