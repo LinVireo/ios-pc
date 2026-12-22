@@ -6,7 +6,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -26,7 +26,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -136,7 +136,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -147,8 +149,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -156,12 +159,13 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
 (function () {
+const __mixcEnv = createEnv("MixcSignin");
 const $env = (function () {
   const isLoon = typeof $loon !== "undefined";
   const isSurge = typeof $httpClient !== "undefined" && !isLoon;
@@ -203,12 +207,13 @@ function passthrough() {
 
 function httpPost(url, headers, body, cb) {
   if ($env.isQX) {
-    $task.fetch({ url: url, method: "POST", headers: headers, body: body }).then(
+    $task.fetch({ url: url, method: "POST", headers: headers, body: body, timeout: 10000 }).then(
       function (resp) { cb(null, resp.body); },
       function (err) { cb(err && (err.error || JSON.stringify(err)) || "fetch error", null); }
     );
   } else {
-    $httpClient.post({ url: url, headers: headers, body: body }, function (err, resp, data) {
+    const to = $env.isLoon ? 10000 : 10;
+    $httpClient.post({ url: url, headers: headers, body: body, timeout: to }, function (err, resp, data) {
       if (err) cb(typeof err === "string" ? err : JSON.stringify(err), null);
       else cb(null, data);
     });
@@ -391,21 +396,39 @@ function doSign() {
     "Accept-Language": "zh-CN,zh-Hans;q=0.9"
   };
   httpPost("https://app.mixcapp.com/mixc/gateway", headers, buildBody(p), function (err, body) {
-    if (err) { notify("万象星签到", "请求异常 ❌", "" + err); finish(); return; }
+    if (err) {
+      const em = String(err).slice(0, 120);
+      __mixcEnv.reportPulse("mixc-checkin", "fail", em.slice(0, 60));
+      notify("万象星签到", "请求异常 ❌", em);
+      finish();
+      return;
+    }
     let r = null;
-    try { r = JSON.parse(body); } catch (e) { notify("万象星签到", "解析失败 ❌", (body || "").slice(0, 100)); finish(); return; }
+    try { r = JSON.parse(body); } catch (e) {
+      console.log("[万象星签到] 响应解析失败");
+      __mixcEnv.reportPulse("mixc-checkin", "fail", "响应解析失败");
+      notify("万象星签到", "解析失败 ❌", "网关返回非 JSON，请检查登录态或稍后重试");
+      finish();
+      return;
+    }
     if (r.code === 0 && r.data) {
       const got = r.data.point != null ? r.data.point : (r.data.signDataMap && r.data.signDataMap.todayPoint);
       const total = r.data.userPoints != null ? r.data.userPoints : "";
+      __mixcEnv.reportPulse("mixc-checkin", "ok", `+${got}积分`);
       notify("万象星签到", "签到成功 🎉", "本次+" + got + "积分" + (total !== "" ? " · 当前" + total : ""));
     } else if (r.message && r.message.indexOf("已签到") >= 0) {
-      notify("万象星签到", "今日已签到 ✅", r.message);
+      __mixcEnv.reportPulse("mixc-checkin", "ok", "今日已签到");
+      notify("万象星签到", "今日已签到 ✅", String(r.message).slice(0, 120));
     } else if (r.message && (r.message.indexOf("频繁") >= 0 || r.message.indexOf("稍后") >= 0)) {
-      notify("万象星签到", "请求频繁 ⏳", r.message + "（今日大概率已签到，稍后再看）");
+      __mixcEnv.reportPulse("mixc-checkin", "warn", "请求频繁");
+      notify("万象星签到", "请求频繁 ⏳", String(r.message).slice(0, 120) + "（今日大概率已签到，稍后再看）");
     } else if (r.code === 401 || (r.message && (r.message.indexOf("登录") >= 0 || r.message.indexOf("token") >= 0))) {
+      __mixcEnv.reportPulse("mixc-checkin", "expired", "登录态失效");
       notify("万象星签到", "登录态失效 ❌", "请重新打开App进签到页刷新参数");
     } else {
-      notify("万象星签到", "签到失败 ❌", "code=" + r.code + " " + (r.message || ""));
+      const em = ("code=" + r.code + " " + (r.message || "")).slice(0, 120);
+      __mixcEnv.reportPulse("mixc-checkin", "fail", em.slice(0, 60));
+      notify("万象星签到", "签到失败 ❌", em);
     }
     finish();
   });

@@ -1390,10 +1390,11 @@ function applyClient(c){
 
 function iconHtml(p){
   const ch = esc((p.name || 'P').slice(0,1).toUpperCase());
+  const idArg = esc(JSON.stringify(p.id));
   if (p.icon) {
-    return `<img class="app-ico" src="${esc(p.icon)}" alt="" loading="lazy" onclick='openDetail(${JSON.stringify(p.id)})' onerror="this.outerHTML='<div class=\\'app-ico fb\\'>${ch}</div>'">`;
+    return `<img class="app-ico" src="${esc(p.icon)}" alt="" loading="lazy" onclick='openDetail(${idArg})' onerror="this.outerHTML='<div class=\\'app-ico fb\\'>${ch}</div>'">`;
   }
-  return `<div class="app-ico fb" onclick='openDetail(${JSON.stringify(p.id)})'>${ch}</div>`;
+  return `<div class="app-ico fb" onclick='openDetail(${idArg})'>${ch}</div>`;
 }
 
 function metaLineHtml(p){
@@ -1450,22 +1451,25 @@ function renderTabs(c){
 
 function cardActionHtml(p){
   const inStack = STATE.stack.has(p.id);
+  const idArg = esc(JSON.stringify(p.id));
+  const nameArg = esc(JSON.stringify(p.name));
   const stackBtn = p.supersededNote
     ? ''
-    : `<button class="stack-btn ${inStack ? 'on' : ''}" onclick='toggleStack(${JSON.stringify(p.id)}, event)'>${inStack ? '✓ 已选' : '+ 栈'}</button>`;
+    : `<button class="stack-btn ${inStack ? 'on' : ''}" onclick='toggleStack(${idArg}, event)'>${inStack ? '✓ 已选' : '+ 栈'}</button>`;
   if (STATE.client === 'qx') {
-    if (p.qxImportUrl) return `<a class="get-btn" href="${esc(qxImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "QX")'>导入</a>${stackBtn}`;
+    if (p.qxImportUrl) return `<a class="get-btn" href="${esc(qxImportHref(p))}" onclick='markPending(${nameArg}, "QX")'>导入</a>${stackBtn}`;
     if (p.qxTaskOnly && CATALOG.qxGalleryImportUrl) return `<a class="get-btn" href="${esc(qxGalleryHref())}" onclick='markPending("QX 任务库", "QX")'>任务库</a>${stackBtn}`;
-    return `<a class="get-btn" href="${esc(loonImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "Loon")'>Loon</a>${stackBtn}`;
+    return `<a class="get-btn" href="${esc(loonImportHref(p))}" onclick='markPending(${nameArg}, "Loon")'>Loon</a>${stackBtn}`;
   }
-  return `<a class="get-btn" href="${esc(loonImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "Loon")'>获取</a>${stackBtn}`;
+  return `<a class="get-btn" href="${esc(loonImportHref(p))}" onclick='markPending(${nameArg}, "Loon")'>获取</a>${stackBtn}`;
 }
 
 function cardHtml(p){
+  const idArg = esc(JSON.stringify(p.id));
   return `
     <article class="row-card ${p.supersededNote ? 'dim' : ''}">
       ${iconHtml(p)}
-      <div class="row-body" onclick='openDetail(${JSON.stringify(p.id)})'>
+      <div class="row-body" onclick='openDetail(${idArg})'>
         <div class="row-top"><div class="app-name">${esc(p.name)}</div></div>
         <div class="app-desc">${esc(p.desc)}</div>
         <div class="app-meta">${metaLineHtml(p)}</div>
@@ -1558,10 +1562,10 @@ function openSetup(){
   const isQx = STATE.client === 'qx';
   const btns = [
     `<a class="btn ${isQx ? '' : 'primary'}" href="${esc(loonConfHref())}" onclick='markPending("Loon 主配置", "Loon")'>Loon 主配置（仅新机）</a>`,
-    `<button class="btn" onclick='copyText(${JSON.stringify(CATALOG.qxConfUrl)}, "QX 基线")'>复制 QX 基线 Raw</button>`,
+    `<button class="btn" onclick='copyText(${esc(JSON.stringify(CATALOG.qxConfUrl))}, "QX 基线")'>复制 QX 基线 Raw</button>`,
     CATALOG.qxGalleryImportUrl ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(qxGalleryHref())}" onclick='markPending("QX 任务库", "QX")'>一键导入 QX 任务库</a>` : '',
-    CATALOG.boxjsUrl ? `<button class="btn" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'>复制 BoxJs 订阅</button>` : '',
-    CATALOG.widgetUrl ? `<button class="btn" onclick='copyRemoteSource(${JSON.stringify(CATALOG.widgetUrl)}, "Scriptable 小组件源码")'>一键复制 Scriptable 小组件源码</button>` : '',
+    CATALOG.boxjsUrl ? `<button class="btn" onclick='copyText(${esc(JSON.stringify(CATALOG.boxjsUrl))}, "BoxJs 订阅")'>复制 BoxJs 订阅</button>` : '',
+    CATALOG.widgetUrl ? `<button class="btn" onclick='copyRemoteSource(${esc(JSON.stringify(CATALOG.widgetUrl))}, "Scriptable 小组件源码")'>一键复制 Scriptable 小组件源码</button>` : '',
     CATALOG.widgetUrl ? `<a class="btn" href="${esc(CATALOG.widgetUrl)}" target="_blank" rel="noopener">查看小组件源码 (Raw)</a>` : '',
     `<button class="btn" onclick="resetPwaCache()">清除离线缓存并刷新</button>`,
   ].filter(Boolean).join('');
@@ -1619,7 +1623,7 @@ function openStack(){
     <div class="box-head"><span>同域名 MITM 重叠提示</span><span class="${overlaps.length ? 'badge-n' : 'badge-ok'}">${overlaps.length ? overlaps.length + ' 项同域' : '无同域'}</span></div>` +
     (overlaps.length ? overlaps.map(([h, arr]) => `<div class="radar-row"><div><div class="radar-host mono">${esc(h)}</div><div class="radar-sub">${esc(arr.join(' · '))}（可能命中不同路径，请核对）</div></div></div>`).join('') : '<div class="radar-sub">已排除负向域名；当前方案内未发现正向 MITM 同域重叠。</div>');
   document.getElementById('stackList').innerHTML = picked.length
-    ? picked.map(p => `<div class="radar-row"><div><div class="radar-host">${esc(p.name)}</div><div class="radar-sub">${esc((p.runtimeTags || []).join(' · '))} · ${p.noMitm ? '免 MITM' : 'MITM ' + (p.posMitmCount ?? p.mitmHosts.length)}</div></div><button class="stack-btn on" onclick='toggleStack(${JSON.stringify(p.id)}, event);openStack()'>移除</button></div>`).join('')
+    ? picked.map(p => `<div class="radar-row"><div><div class="radar-host">${esc(p.name)}</div><div class="radar-sub">${esc((p.runtimeTags || []).join(' · '))} · ${p.noMitm ? '免 MITM' : 'MITM ' + (p.posMitmCount ?? p.mitmHosts.length)}</div></div><button class="stack-btn on" onclick='toggleStack(${esc(JSON.stringify(p.id))}, event);openStack()'>移除</button></div>`).join('')
     : '<div class="radar-sub" style="text-align:center;padding:12px 0">方案草案为空，点击卡片右下角「+ 栈」或筛选后批量加入。</div>';
   const bd = document.getElementById('stackBackdrop');
   bd.classList.add('open'); bd.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
@@ -1667,17 +1671,20 @@ async function openDetail(id){
   document.getElementById('sheetMeta').textContent = `${p.id}${isQx && p.qxUrl ? '.snippet' : '.lpx'}${p.date ? ' · ' + p.date : ''}`;
   document.getElementById('sheetDesc').textContent = (p.supersededNote ? `提示：${p.supersededNote}\n\n` : '') + (p.desc || '');
 
+  const nameArg = esc(JSON.stringify(p.name));
+  const loonUrlArg = esc(JSON.stringify(p.loonUrl));
+  const qxUrlArg = esc(JSON.stringify(p.qxUrl || ''));
   const actions = [
-    `<a class="btn ${isQx ? '' : 'primary'}" href="${esc(loonImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "Loon")'>一键导入 Loon</a>`,
+    `<a class="btn ${isQx ? '' : 'primary'}" href="${esc(loonImportHref(p))}" onclick='markPending(${nameArg}, "Loon")'>一键导入 Loon</a>`,
     p.qxImportUrl
-      ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(qxImportHref(p))}" onclick='markPending(${JSON.stringify(p.name)}, "QX")'>一键导入 QX</a>`
+      ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(qxImportHref(p))}" onclick='markPending(${nameArg}, "QX")'>一键导入 QX</a>`
       : (p.qxTaskOnly && CATALOG.qxGalleryImportUrl
           ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(qxGalleryHref())}" onclick='markPending("QX 任务库", "QX")'>导入 QX 任务库</a>`
           : ''),
-    `<button class="btn" onclick='copyText(${JSON.stringify(p.loonUrl)}, "Loon 链接")'>复制 Loon 链接</button>`,
-    p.qxUrl ? `<button class="btn" onclick='copyText(${JSON.stringify(p.qxUrl)}, "QX 链接")'>复制 QX 链接</button>` : '',
-    `<a class="btn" href="${esc(p.loonSchemeUrl)}" onclick='markPending(${JSON.stringify(p.name)}, "Loon")'>loon:// 直拉</a>`,
-    p.qxSchemeUrl ? `<a class="btn" href="${esc(p.qxSchemeUrl)}" onclick='markPending(${JSON.stringify(p.name)}, "QX")'>quantumult-x:// 直拉</a>` : '',
+    `<button class="btn" onclick='copyText(${loonUrlArg}, "Loon 链接")'>复制 Loon 链接</button>`,
+    p.qxUrl ? `<button class="btn" onclick='copyText(${qxUrlArg}, "QX 链接")'>复制 QX 链接</button>` : '',
+    `<a class="btn" href="${esc(p.loonSchemeUrl)}" onclick='markPending(${nameArg}, "Loon")'>loon:// 直拉</a>`,
+    p.qxSchemeUrl ? `<a class="btn" href="${esc(p.qxSchemeUrl)}" onclick='markPending(${nameArg}, "QX")'>quantumult-x:// 直拉</a>` : '',
   ].filter(Boolean).join('');
   document.getElementById('sheetActions').innerHTML = actions;
 
@@ -2205,10 +2212,12 @@ checkPendingReturn();
 
 SW_TEMPLATE = r"""/* iOS-PC Static PWA Service Worker (network-first shell, explicit update activation) */
 const CACHE = 'iospc-__BUILD_VER__';
-const CORE = ['./', './index.html', './catalog.json', './manifest.webmanifest', './apple-touch-icon.png', './icon-512.png', './favicon.svg'];
+const CORE = __CORE_JSON__;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}));
+  event.waitUntil(
+    caches.open(CACHE).then(c => Promise.allSettled(CORE.map(u => c.add(u)))).catch(() => {})
+  );
 });
 
 self.addEventListener('activate', event => {
@@ -2228,7 +2237,26 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isNav = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html') || url.pathname.endsWith('catalog.json');
+  if (url.pathname.endsWith('.json') || url.pathname.endsWith('.webmanifest')) {
+    event.respondWith(
+      Promise.race([
+        fetch(req).then(res => {
+          if (res && res.ok) {
+            const cp = res.clone();
+            caches.open(CACHE).then(c => c.put(req, cp)).catch(() => {});
+          }
+          return res;
+        }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000)),
+      ]).catch(() => caches.match(req).then(r => r || new Response('{"error":"offline"}', {
+        status: 504,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      })))
+    );
+    return;
+  }
+
+  const isNav = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
   if (isNav) {
     event.respondWith(
       Promise.race([
@@ -2240,7 +2268,12 @@ self.addEventListener('fetch', event => {
           return res;
         }),
         new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000)),
-      ]).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
+      ]).catch(() => caches.match(req)
+        .then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : null))
+        .then(r => r || new Response('Offline', {
+          status: 504,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        })))
     );
     return;
   }
@@ -2278,10 +2311,13 @@ def render_site(out_dir: Path, root: Path = ROOT) -> dict[str, object]:
         ("apple-touch-icon.png", "apple-touch-icon.png"),
         ("brand-icon-512.png", "icon-512.png"),
     ]
+    copied_icons: list[str] = []
     for src_name, dst_name in icon_copies:
         src = assets / src_name
-        if src.is_file():
-            shutil.copyfile(src, out_dir / dst_name)
+        if not src.is_file():
+            raise FileNotFoundError(f"Pages 构建缺少必需图标资源: {src}")
+        shutil.copyfile(src, out_dir / dst_name)
+        copied_icons.append(f"./{dst_name}")
 
     manifest = {
         "name": "iOS",
@@ -2300,8 +2336,18 @@ def render_site(out_dir: Path, root: Path = ROOT) -> dict[str, object]:
         encoding="utf-8",
         newline="\n",
     )
-    sw_code = SW_TEMPLATE.replace("__BUILD_VER__", str(catalog.get("buildVersion", "dev")))
-    (out_dir / "sw.js").write_text(sw_code, encoding="utf-8", newline="\n")
+    core_assets = ["./", "./index.html", "./catalog.json", "./manifest.webmanifest", *copied_icons]
+    sw_code = (
+        SW_TEMPLATE
+        .replace("__BUILD_VER__", str(catalog.get("buildVersion", "dev")))
+        .replace("__CORE_JSON__", json.dumps(core_assets, ensure_ascii=False))
+    )
+    if "__CORE_JSON__" in sw_code or "__BUILD_VER__" in sw_code:
+        raise RuntimeError("Pages 构建失败: sw.js 模板占位符未完成替换")
+    sw_path = out_dir / "sw.js"
+    sw_path.write_text(sw_code, encoding="utf-8", newline="\n")
+    if not sw_path.is_file():
+        raise RuntimeError(f"Pages 构建失败: 未生成 {sw_path}")
     return catalog
 
 

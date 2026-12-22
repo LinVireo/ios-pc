@@ -6,7 +6,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -26,7 +26,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -136,7 +136,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -147,8 +149,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -156,12 +159,12 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
-installQXBridge("TaskHotBiliVideo");
+const __biliRankEnv = installQXBridge("TaskHotBiliVideo");
 
 (function () {
 const url = `https://api.bilibili.com/pgc/review/gateway/movie/rank/infos?rank_type=COMBINATION&scene_type=1`;
@@ -188,34 +191,43 @@ const myRequest = {
 };
 
 $task.fetch(myRequest).then(response => {
-    const obj = JSON.parse(response.body);
-    let output = "";
-    let notificationBody = "";
-    let firstMediaCover = ""; 
-    if (obj && obj.data && obj.data.rank_media_list) {
-        obj.data.rank_media_list.forEach((item, index) => {
-            const title = item.media_title;
-            const styles = item.media_style_list.map(style => style.name).join(", ");
-            const category = item.category_name;
-            
+    try {
+        const obj = JSON.parse(response.body);
+        let output = "";
+        let notificationBody = "";
+        let firstMediaCover = "";
+        const list = (obj && obj.data && Array.isArray(obj.data.rank_media_list)) ? obj.data.rank_media_list : [];
+        list.forEach((item, index) => {
+            const title = item?.media_title || "未知标题";
+            const styles = Array.isArray(item?.media_style_list) ? item.media_style_list.map(style => style?.name).filter(Boolean).join(", ") : "";
+            const category = item?.category_name || "";
+
             output += (index + 1) + ". " + title + " [" + category + "]\n   - " + styles + "\n\n";
-            
             notificationBody += (index + 1) + ". " + title + " (" + styles + ") - " + category + "\n";
-            
-            if (index === 0) { 
-                firstMediaCover = item.media_cover;
+
+            if (index === 0) {
+                firstMediaCover = item?.media_cover || "";
             }
         });
+        console.log(response.statusCode + "\n\n" + output);
+        if (firstMediaCover) {
+            $notify("bilibili星榜", "按过去两周热门稿件数量排序，每日18点更新", notificationBody, { 'media-url': firstMediaCover });
+        } else {
+            $notify("bilibili星榜", "按过去两周热门稿件数量排序，每日18点更新", notificationBody);
+        }
+        __biliRankEnv.reportPulse("bili-hot-rank", list.length ? "ok" : "warn", list.length ? `已抓取${list.length}条` : "榜单为空");
+    } catch (e) {
+        const em = String(e?.message || e).slice(0, 80);
+        console.log("bilibili星榜解析异常: " + em);
+        __biliRankEnv.reportPulse("bili-hot-rank", "fail", "响应解析失败");
+        $notify("bilibili星榜", "响应解析失败", `HTTP ${response?.statusCode || 0}`);
+    } finally {
+        $done();
     }
-    console.log(response.statusCode + "\n\n" + output);
-    if (firstMediaCover) {
-        $notify("bilibili星榜", "按过去两周热门稿件数量排序，每日18点更新", notificationBody, { 'media-url': firstMediaCover });
-    } else {
-        $notify("bilibili星榜", "按过去两周热门稿件数量排序，每日18点更新", notificationBody);
-    }
-    $done();
 }, reason => {
-    console.log(reason.error);
+    const em = String(reason?.error || reason?.message || reason).slice(0, 80);
+    console.log(em);
+    __biliRankEnv.reportPulse("bili-hot-rank", "fail", em.slice(0, 60));
     $done();
 });
 })();

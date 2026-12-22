@@ -14,8 +14,8 @@ random = switch, true, type=boolean, tag = 随机鸡腿模式, desc = 开启为�
 cron = input, "1 0 * * *", type=string, tag = 签到定时 (Cron), desc = 默认每天 00:01 执行
 
 [Script]
-request if ${url} ~= /^https:\/\/www\.nodeseek\.com\/api\/account\/getInfo\/\d+\?readme=1$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js") with enable=${capture}, tag="NodeSeek捕获请求头", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/nodeseek.png"
-cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js", {${random}}) with tag="NodeSeek每日签到", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/nodeseek.png"
+request if ${url} ~= /^https:\/\/www\.nodeseek\.com\/api\/account\/getInfo\/\d+\?readme=1$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js") with enable=${capture}, timeout=10, tag="NodeSeek捕获请求头", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/nodeseek.png"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/nodeseek-checkin.js", {${random}}) with timeout=30, tag="NodeSeek每日签到", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/nodeseek.png"
 
 [Mitm]
 hostname = www.nodeseek.com

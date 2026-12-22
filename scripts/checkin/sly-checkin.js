@@ -6,7 +6,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -26,7 +26,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -136,7 +136,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -147,8 +149,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -156,12 +159,12 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
-installQXBridge("SLY");
+const __slyEnv = installQXBridge("SLY");
 
 (function () {
 const ckKey = "suileyoo_signin_headers";
@@ -178,21 +181,30 @@ if (globalThis.$request) {
 
   $prefs.setValueForKey(JSON.stringify(ckObj), ckKey);
 
-  console.log("【随乐游】请求头已安全保存（已脱敏）");
+  console.log("【随乐游】请求头已写入本机持久化存储（不回显明文）");
 
-  $notify("随乐游 签到", "请求头获取成功", "已保存，详情见日志");
+  $notify("随乐游 签到", "请求头获取成功", "已保存至本机存储");
   $done({});
 } else {
   const headersRaw = $prefs.valueForKey(ckKey);
 
   if (!headersRaw) {
+    __slyEnv.reportPulse("sly-checkin", "warn", "未抓包");
     $notify("随乐游 签到", "⚠️ 未获取到请求头", "请先手动打开App触发获取");
     console.log("【随乐游】未获取到请求头，无法执行签到");
     $done();
     return;
   }
-  
-  const ckObj = JSON.parse(headersRaw);
+
+  let ckObj;
+  try {
+    ckObj = JSON.parse(headersRaw);
+  } catch (e) {
+    __slyEnv.reportPulse("sly-checkin", "fail", "本地凭据损坏");
+    $notify("随乐游 签到", "❌ 本地请求头损坏", "请重新开启抓包触发获取");
+    $done();
+    return;
+  }
 
   const url = "https://m.suileyoo.com/api/v3/activity/signin/latest";
 
@@ -208,25 +220,33 @@ if (globalThis.$request) {
   };
 
   $task.fetch(request).then(res => {
-    console.log(`【随乐游】签到响应：\n状态码：${res.statusCode}\n返回内容：\n${res.body}`);
+    console.log(`【随乐游】签到响应：HTTP ${res.statusCode}`);
 
     try {
       const data = JSON.parse(res.body);
 
       if (data.code === 0) {
         const rewardTime = data.data?.reward_play_time || "未知";
+        __slyEnv.reportPulse("sly-checkin", "ok", `+${rewardTime}分钟`);
         $notify("随乐游 签到成功", "", `赠送游戏时间：${rewardTime}分钟`);
       } else if (data.code === 10001) {
-        $notify("随乐游 签到提示", "", data.message || "无返回信息");
+        const msg = String(data.message || "今日已签").slice(0, 120);
+        __slyEnv.reportPulse("sly-checkin", "ok", msg.slice(0, 60));
+        $notify("随乐游 签到提示", "", msg);
       } else {
-        console.log(`【随乐游】签到失败，返回内容：${res.body}`);
+        const msg = String(data.message || `code=${data.code}`).slice(0, 60);
+        __slyEnv.reportPulse("sly-checkin", "fail", msg);
+        console.log(`【随乐游】签到失败：${msg}`);
       }
     } catch (e) {
-      console.log(`【随乐游】解析失败，异常信息：${e}\n原始响应：${res.body}`);
+      __slyEnv.reportPulse("sly-checkin", "fail", "响应解析失败");
+      console.log(`【随乐游】解析失败：${e}`);
     }
     $done();
   }, err => {
-    console.log(`【随乐游】请求失败，错误信息：${err.error}`);
+    const em = String(err?.error || err?.message || err).slice(0, 60);
+    __slyEnv.reportPulse("sly-checkin", "fail", em);
+    console.log(`【随乐游】请求失败：${em}`);
     $done();
   });
 }

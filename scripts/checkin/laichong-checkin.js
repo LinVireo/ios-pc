@@ -6,7 +6,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -26,7 +26,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -136,7 +136,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -147,8 +149,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -156,12 +159,12 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
-installQXBridge("LaiChong");
+const __lcEnv = installQXBridge("LaiChong");
 
 (function () {
 const LC_NAME = "莱充";
@@ -283,6 +286,10 @@ async function lcFinishTask(auth, task, isVideo) {
     const maxAttempts = Math.max(target - progress, 0) + 2;
     let attempts = 0;
     while (progress < target && attempts < maxAttempts) {
+        if (lcBudgetLeft() < (isVideo ? 52000 : 8000)) {
+            lastError = "超时保护提前收尾";
+            break;
+        }
         attempts++;
         if (isVideo && lastAt) await lcWaitVideoSlot(lastAt);
         let result;
@@ -310,9 +317,14 @@ async function lcFinishTask(auth, task, isVideo) {
     return { completed: completed, progress: progress, target: target, claimed: claimed, error: lastError };
 }
 
+let lcDeadline = 0;
+function lcBudgetLeft() { return lcDeadline ? (lcDeadline - Date.now()) : 150000; }
+
 async function lcRun() {
+    lcDeadline = Date.now() + 145000;
     const auth = lcLoad();
     if (!auth.authorization || !auth.openid) {
+        __lcEnv.reportPulse("laichong-checkin", "warn", "未获取CK");
         lcNotify("尚未获取 CK", "请打开莱充小程序，进入积分任务页面");
         return;
     }
@@ -322,7 +334,7 @@ async function lcRun() {
     try {
         beforePoints = lcPoints(await lcApi(auth, "/task/pointsInfo", {}));
     } catch (e) {
-        if (lcMaybeExpired(e)) { lcNotify("CK 已失效", "请重新打开莱充小程序积分页"); return; }
+        if (lcMaybeExpired(e)) { __lcEnv.reportPulse("laichong-checkin", "expired", "CK已失效"); lcNotify("CK 已失效", "请重新打开莱充小程序积分页"); return; }
         throw e;
     }
 
@@ -348,7 +360,7 @@ async function lcRun() {
             lines.push("签到：未找到签到任务");
         }
     } catch (e) {
-        if (lcMaybeExpired(e)) { lcNotify("CK 已失效", "请重新打开莱充小程序积分页"); return; }
+        if (lcMaybeExpired(e)) { __lcEnv.reportPulse("laichong-checkin", "expired", "CK已失效"); lcNotify("CK 已失效", "请重新打开莱充小程序积分页"); return; }
         lines.push("签到：" + lcError(e));
         hasError = true;
     }
@@ -403,6 +415,7 @@ async function lcRun() {
     try { afterPoints = lcPoints(await lcApi(auth, "/task/pointsInfo", {})); } catch (e) {}
     const delta = Math.max(0, afterPoints - beforePoints);
     lines.push("积分：" + beforePoints + " → " + afterPoints + "（+" + delta + "）");
+    __lcEnv.reportPulse("laichong-checkin", hasError ? "warn" : "ok", `积分+${delta}`);
     lcNotify(hasError ? "每日任务需要关注" : "每日任务完成", lines.join("\n"));
 }
 
@@ -429,6 +442,10 @@ if (lcIsRequest) {
     } catch (e) { console.log("[莱充] CK 保存失败：" + lcError(e)); }
     $done({});
 } else {
-    lcRun().catch(e => lcNotify("任务异常", lcError(e))).then(() => $done(), () => $done());
+    lcRun().catch(e => {
+        const em = lcError(e);
+        __lcEnv.reportPulse("laichong-checkin", lcMaybeExpired(e) ? "expired" : "fail", String(em).slice(0, 60));
+        lcNotify("任务异常", em);
+    }).then(() => $done(), () => $done());
 }
 })();

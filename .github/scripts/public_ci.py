@@ -46,6 +46,7 @@ QX_TYPE_MAP = {
 RULE_POLICY = {
     "ai": ("AI", "AI"),
     "direct": ("DIRECT", "direct"),
+    "geoip-cn": ("DIRECT", "direct"),
     "reject": ("REJECT", "reject"),
     "forum-direct": ("DIRECT", "direct"),
     "forum-proxy": ("PROXY", "Forum"),

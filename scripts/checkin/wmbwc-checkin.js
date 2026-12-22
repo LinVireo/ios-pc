@@ -9,7 +9,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -29,7 +29,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -139,7 +139,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -150,8 +152,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -159,7 +162,7 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
@@ -448,21 +451,39 @@ async function main() {
 
   const accounts = loadAccounts();
   if (!accounts.length) {
+    env.reportPulse("wmbwc-checkin", "warn", "缺少登录态");
     env.notify("歪麦霸王餐", "缺少登录态", "请打开歪麦霸王餐 App 进入「我的」页面触发抓包");
     return env.done();
   }
 
   const city = env.arg("city", "南宁市");
+  const deadline = Date.now() + 95000;
   const lines = [];
+  let failCount = 0;
+  let truncated = false;
   for (const acct of accounts) {
+    if (Date.now() > deadline) {
+      truncated = true;
+      lines.push("超时保护：剩余账号留待下次");
+      break;
+    }
     try {
       lines.push(await runAccount(acct, city));
     } catch (e) {
-      lines.push(`${acct.userName || "账号"}: 异常 ${e?.message || e}`);
+      failCount++;
+      const em = String(e?.error || e?.message || e).slice(0, 100);
+      lines.push(`${acct.userName || "账号"}: 异常 ${em}`);
     }
   }
+  const st = failCount === accounts.length ? "fail" : (failCount > 0 || truncated ? "warn" : "ok");
+  env.reportPulse("wmbwc-checkin", st, `${accounts.length - failCount}/${accounts.length}成功`);
   env.notify("歪麦霸王餐签到", `完成 ${accounts.length} 个账号`, lines.join("\n"));
   env.done();
 }
 
-main();
+main().catch((e) => {
+  const em = String(e?.error || e?.message || e).slice(0, 120);
+  env.reportPulse("wmbwc-checkin", "fail", em.slice(0, 60));
+  env.notify("歪麦霸王餐签到", "运行异常", em);
+  env.done();
+});

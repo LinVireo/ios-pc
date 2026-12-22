@@ -6,7 +6,7 @@
       "config": "17 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/apikey-casa-checkin.js, tag=大肥鱼自动签到, img-url=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/apikey-casa.jpg, enabled=true"
     },
     {
-      "config": "0 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js, tag=B站每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg, enabled=true"
+      "config": "13 8 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js, tag=B站每日签到, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg, enabled=true"
     },
     {
       "config": "0 18 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-hot-rank.js, tag=B站星榜全网热播推送, img-url=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg, enabled=true"

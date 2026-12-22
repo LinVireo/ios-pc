@@ -6,7 +6,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -26,7 +26,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -136,7 +136,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -147,8 +149,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -156,12 +159,12 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
 // === SHIM:END ===
-installQXBridge("CalShot");
+const __calEnv = installQXBridge("CalShot");
 
 (function () {
 const ckKey = "calshot_checkin_headers";
@@ -181,22 +184,31 @@ if (globalThis.$request) {
 
     $prefs.setValueForKey(JSON.stringify(ckObj), ckKey);
 
-    console.log("【CalShot】请求头已安全保存（已脱敏）");
+    console.log("【CalShot】请求头已写入本机持久化存储（不回显明文）");
 
-    $notify("CalShot 打卡", "请求头获取成功", "已保存，详情见日志");
+    $notify("CalShot 打卡", "请求头获取成功", "已保存至本机存储");
     $done({});
   }
 } else {
   const headersRaw = $prefs.valueForKey(ckKey);
 
   if (!headersRaw) {
+    __calEnv.reportPulse("calshot-checkin", "warn", "未抓包");
     $notify("CalShot 打卡", "⚠️ 未获取到请求头", "请先手动打开App触发获取");
     console.log("【CalShot】未获取到请求头，无法执行打卡");
     $done();
     return;
   }
 
-  const ckObj = JSON.parse(headersRaw);
+  let ckObj;
+  try {
+    ckObj = JSON.parse(headersRaw);
+  } catch (e) {
+    __calEnv.reportPulse("calshot-checkin", "fail", "本地凭据损坏");
+    $notify("CalShot 打卡", "❌ 本地请求头损坏", "请重新开启抓包触发获取");
+    $done();
+    return;
+  }
 
   const request = {
     url: "https://calshotapi.sdtsdt.net/api/v1/check-ins",
@@ -211,25 +223,32 @@ if (globalThis.$request) {
   };
 
   $task.fetch(request).then(res => {
-    console.log(`【CalShot】打卡响应：\n状态码：${res.statusCode}\n返回内容：\n${res.body}`);
+    console.log(`【CalShot】打卡响应：HTTP ${res.statusCode}`);
 
     try {
       const data = JSON.parse(res.body);
 
       if (data.code === 0) {
         const date = data.data?.checkInDate || "";
+        __calEnv.reportPulse("calshot-checkin", "ok", `已打卡 ${date}`);
         $notify("CalShot 打卡成功", "", `已完成 ${date} 每日打卡 +5 共建积分`);
       } else {
-        $notify("CalShot 打卡提示", "", data.message || res.body);
+        const msg = String(data.message || `HTTP ${res.statusCode || 0}`).slice(0, 120);
+        const st = res.statusCode === 401 || /未登录|过期|unauthorized|token/i.test(msg) ? "expired" : "fail";
+        __calEnv.reportPulse("calshot-checkin", st, msg.slice(0, 60));
+        $notify("CalShot 打卡提示", "", msg);
       }
     } catch (e) {
-      console.log(`【CalShot】解析失败，异常信息：${e}\n原始响应：${res.body}`);
-      $notify("CalShot 打卡", "⚠️ 解析失败", "详情见日志");
+      __calEnv.reportPulse("calshot-checkin", "fail", "响应解析失败");
+      console.log(`【CalShot】解析失败：${e}`);
+      $notify("CalShot 打卡", "⚠️ 解析失败", `HTTP ${res.statusCode || 0}`);
     }
     $done();
   }, err => {
-    console.log(`【CalShot】请求失败，错误信息：${err.error}`);
-    $notify("CalShot 打卡", "⚠️ 请求失败", err.error || "");
+    const em = String(err?.error || err?.message || err).slice(0, 120);
+    __calEnv.reportPulse("calshot-checkin", "fail", em.slice(0, 60));
+    console.log(`【CalShot】请求失败：${em}`);
+    $notify("CalShot 打卡", "⚠️ 请求失败", em);
     $done();
   });
 }

@@ -8,7 +8,7 @@
 function createEnv(name) {
   const g = globalThis;
   const isLoon = g.$loon !== undefined, isSurge = g.$httpClient !== undefined && !isLoon;
-  const isQX = !isLoon && !isSurge && g.$task !== undefined;
+  const isQX = !isLoon && !isSurge && g.$task !== undefined && !g.$task.__envBridge;
   const isNode = g.process !== undefined && !!g.process.versions?.node && !isQX && !isLoon && !isSurge;
   const platform = isLoon ? "Loon" : isQX ? "QX" : isSurge ? "Surge" : isNode ? "Node" : "Unknown";
   const memStore = Object.create(null);
@@ -28,7 +28,7 @@ function createEnv(name) {
     return out;
   })();
 
-  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : process.env[key]);
+  const get = (key) => isQX ? $prefs.valueForKey(key) : (isLoon || isSurge) ? $persistentStore.read(key) : (key in memStore ? memStore[key] : (g.process && g.process.env ? g.process.env[key] : undefined));
 
   const set = (key, val) => {
     if (val == null) {
@@ -138,7 +138,9 @@ function createEnv(name) {
         msg: String(brief || "").replace(/[\r\n]+/g, " ").slice(0, 64),
         ts: Date.now(),
       };
-      const out = JSON.stringify(Object.fromEntries(Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 24)));
+      const sorted = Object.entries(data).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+      let out = JSON.stringify(Object.fromEntries(sorted));
+      while (out.length > 4096 && sorted.length > 1) { sorted.pop(); out = JSON.stringify(Object.fromEntries(sorted)); }
       if (out.length <= 4096) set(k, out);
     } catch {}
   };
@@ -149,8 +151,9 @@ function createEnv(name) {
     canWritePolicy: Boolean(isLoon && g.$config && typeof g.$config.setSelectPolicy === "function"),
   };
 
+  const log = (...a) => console.log(`[${name}]`, ...a);
   const done = (val = {}) => typeof g.$done === "function" ? g.$done(val) : console.log(`[DONE:${name}]`, typeof val === "string" ? val : JSON.stringify(val));
-  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, reportPulse, done };
+  return { name, platform, isQX, isLoon, isSurge, isNode, caps, get, set, arg, http, notify, log, reportPulse, done };
 }
 
 function installQXBridge(name) {
@@ -158,7 +161,7 @@ function installQXBridge(name) {
   if (!env.isQX) {
     g.$prefs = { valueForKey: (k) => env.get(k), setValueForKey: (v, k) => env.set(k, v) };
     g.$notify = (t, s = "", b = "", attach) => env.notify(t, s, b, attach);
-    g.$task = { fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
+    g.$task = { __envBridge: true, fetch: (req) => env.http(req).then((r) => ({ status: r.status, statusCode: r.status, headers: r.headers, body: r.body }), (err) => Promise.reject({ error: err?.message || String(err) })) };
   }
   return env;
 }
@@ -229,10 +232,12 @@ async function run() {
   }
 
   if (!url || !headers || typeof body !== "string") {
+    env.reportPulse("qqmusic-checkin", "warn", "缺少签到参数");
     env.notify("QQ 音乐签到", "缺少签到参数", "请先在 QQ 音乐「我的 → 会员 → 每日签到」手动签到一次");
     return env.done();
   }
   if (!savedCookie) {
+    env.reportPulse("qqmusic-checkin", "warn", "缺少Cookie");
     env.notify("QQ 音乐签到", "缺少 Cookie", "请先打开一次 QQ 音乐刷新 Cookie");
     return env.done();
   }
@@ -249,22 +254,35 @@ async function run() {
     try {
       obj = JSON.parse(resp.body || "{}");
     } catch (e) {
+      env.reportPulse("qqmusic-checkin", "fail", "响应解析失败");
       env.notify("QQ 音乐签到", "响应解析失败", e.message);
       return env.done();
     }
 
     const data = obj?.req_0?.data;
     if (data && data.Total !== undefined && data.Total !== null) {
+      env.reportPulse("qqmusic-checkin", "ok", `+${data.Total}积分`);
       env.notify("QQ 音乐绿钻成长值签到", "签到成功", `获得 ${data.Total} 积分`);
     } else if (data && data.Msg) {
-      env.notify("QQ 音乐绿钻成长值签到", "签到提示", String(data.Msg));
+      const m = String(data.Msg).slice(0, 120);
+      const st = /未登录|过期|失效|cookie/i.test(m) ? "expired" : "ok";
+      env.reportPulse("qqmusic-checkin", st, m.slice(0, 60));
+      env.notify("QQ 音乐绿钻成长值签到", "签到提示", m);
     } else {
+      env.reportPulse("qqmusic-checkin", "fail", `HTTP ${resp.status}`);
       env.notify("QQ 音乐签到", "签到失败", `未返回预期字段 (HTTP ${resp.status})`);
     }
   } catch (err) {
-    env.notify("QQ 音乐签到", "请求失败", err?.error || err?.message || String(err));
+    const em = String(err?.error || err?.message || err).slice(0, 120);
+    env.reportPulse("qqmusic-checkin", "fail", em.slice(0, 60));
+    env.notify("QQ 音乐签到", "请求失败", em);
   }
   env.done();
 }
 
-run();
+run().catch((err) => {
+  const em = String(err?.error || err?.message || err).slice(0, 120);
+  env.reportPulse("qqmusic-checkin", "fail", em.slice(0, 60));
+  env.notify("QQ 音乐签到", "运行异常", em);
+  env.done();
+});
