@@ -89,14 +89,97 @@ PLUGIN_SUBGROUP_MAP: dict[str, str] = {
     "tools/siri-llm": "route-enhance",
 }
 
-def resolve_subgroup(rel_sub: str, cat: str, zero_js: bool) -> str:
+def resolve_subgroup(rel_sub: str, cat: str, zero_js: bool, text_hint: str = "") -> str:
     if rel_sub in PLUGIN_SUBGROUP_MAP:
         return PLUGIN_SUBGROUP_MAP[rel_sub]
     if cat == "adblock":
         return "zerojs-clean" if zero_js else "deep-clean"
+    hint = text_hint.lower()
     if cat == "checkin":
+        if any(k in hint for k in ("ai", "公益", "gpt", "api", "llm", "sub2api")):
+            return "ai-relay"
+        if any(k in hint for k in ("b站", "bili", "音乐", "网盘", "夸克", "论坛", "视频", "读书", "影视")):
+            return "media-community"
+        if any(k in hint for k in ("出行", "旅行", "航空", "车", "充电", "话费", "通信", "电话", "短信")):
+            return "travel-telecom"
         return "commerce-life"
+    if cat == "tools":
+        if any(k in hint for k in ("面板", "panel", "检测", "诊断", "测速", "体检", "dns", "ip")):
+            return "panel-diag"
     return "route-enhance"
+
+
+SHIM_BLOCK_RE = re.compile(r"// === SHIM:BEGIN ===.*?// === SHIM:END ===", re.S)
+
+
+def read_business_js(script_urls: list[str], root: Path = ROOT) -> str:
+    """读取插件引用的业务 JS（优先 shared/ 源码，否则剥离 SHIM 段，防误报五项权限）。"""
+    chunks: list[str] = []
+    seen: set[str] = set()
+    for url in script_urls:
+        if not url.startswith(RAW_PREFIX):
+            continue
+        rel = url[len(RAW_PREFIX):]
+        if rel in seen:
+            continue
+        seen.add(rel)
+        shared_rel = f"shared/{rel}" if rel.startswith("scripts/") else ""
+        src_path = (root / shared_rel) if (shared_rel and (root / shared_rel).is_file()) else (root / rel)
+        if not src_path.is_file():
+            continue
+        raw = src_path.read_text(encoding="utf-8", errors="ignore")
+        # 若入口通过 //#include 引入模块目录，一并读入业务模块
+        for inc in re.findall(r"^//#include\s+(\S+)", raw, re.M):
+            if inc == "shared/shim.js":
+                continue
+            inc_p = root / inc
+            if inc_p.is_file():
+                chunks.append(inc_p.read_text(encoding="utf-8", errors="ignore"))
+        chunks.append(SHIM_BLOCK_RE.sub("", raw))
+    return "\n".join(chunks)
+
+
+def derive_loon_permissions(
+    *,
+    zero_js: bool,
+    has_redirect_rewrite: bool,
+    js_body: str,
+    rel_sub: str,
+) -> tuple[str, list[dict[str, str]]]:
+    """静态派生 Loon 3.5.4 五项最小权限建议（网络/改目标/存储/通知/配置）。"""
+    if zero_js:
+        perms = [
+            {"key": "network", "label": "网络访问", "state": "off"},
+            {"key": "redirect", "label": "修改请求目标", "state": "on" if has_redirect_rewrite else "off"},
+            {"key": "storage", "label": "持久化存储", "state": "off"},
+            {"key": "notification", "label": "通知", "state": "off"},
+            {"key": "config", "label": "访问 Loon 设置", "state": "off"},
+        ]
+    else:
+        has_net = bool(re.search(r"(?<![A-Za-z0-9_$])(?:[A-Za-z0-9_$]*[eE]nv\w*\.http|\$httpClient|\$task\.fetch|\$dns\.query|fetch\s*\()", js_body))
+        has_redir = has_redirect_rewrite or ("siri-llm" in rel_sub)
+        has_store = bool(re.search(r"(?<![A-Za-z0-9_$])(?:[A-Za-z0-9_$]*[eE]nv\w*\.(?:get|set|reportPulse)|\$persistentStore|\$prefs)\b", js_body))
+        has_notify = bool(re.search(r"(?<![A-Za-z0-9_$])(?:[A-Za-z0-9_$]*[eE]nv\w*\.notify|\$notification|\$notify)\b", js_body))
+        has_cfg = bool(re.search(r"(?<![A-Za-z0-9_$])\$config\b", js_body))
+        perms = [
+            {"key": "network", "label": "网络访问", "state": "on" if has_net else "off"},
+            {"key": "redirect", "label": "修改请求目标", "state": "on" if has_redir else "off"},
+            {"key": "storage", "label": "持久化存储", "state": "on" if has_store else "off"},
+            {"key": "notification", "label": "通知", "state": "optional" if has_notify else "off"},
+            {"key": "config", "label": "访问 Loon 设置", "state": "on" if has_cfg else "off"},
+        ]
+
+    must_on = [p["label"] for p in perms if p["state"] == "on"]
+    opt_on = [p["label"] for p in perms if p["state"] == "optional"]
+    if not must_on and not opt_on:
+        summary = "建议 5 项全关"
+    elif must_on and opt_on:
+        summary = f"建议开启：{'、'.join(must_on)}（{'、'.join(opt_on)}按需）"
+    elif must_on:
+        summary = f"建议开启：{'、'.join(must_on)}，其余关闭"
+    else:
+        summary = f"仅{'、'.join(opt_on)}按需开启，其余关闭"
+    return summary, perms
 
 SUPERSEDED_BY_PANEL: dict[str, str] = {
     "tools/edge-preflight": "已整合进「随身全能网管台 (loon-panel)」，仅需独立长按单测时选用",
@@ -179,7 +262,9 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
     meta: dict[str, str] = {}
     hosts: list[str] = []
     args: list[str] = []
-    has_script = False
+    arg_defaults: dict[str, str] = {}
+    script_lines: list[str] = []
+    rewrite_lines: list[str] = []
     cur_sec: str | None = None
 
     for raw in txt.splitlines():
@@ -204,11 +289,17 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
                     if h:
                         hosts.append(h)
         elif cur_sec == "argument":
-            am = re.match(r"^([A-Za-z0-9_]+)\s*=", s)
+            am = re.match(r"^([A-Za-z0-9_]+)\s*=\s*(.+)$", s)
             if am:
-                args.append(am.group(1))
+                k = am.group(1)
+                args.append(k)
+                parts = [p.strip() for p in am.group(2).split(",")]
+                if len(parts) >= 2:
+                    arg_defaults[k] = parts[1].strip("\"'").lower()
         elif cur_sec == "script":
-            has_script = True
+            script_lines.append(s)
+        elif cur_sec == "rewrite":
+            rewrite_lines.append(s)
 
     rel = path.relative_to(root).as_posix()
     rel_sub = path.relative_to(root / "loon" / "plugins").with_suffix("").as_posix()
@@ -222,9 +313,70 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
     name = meta.get("name") or path.stem
     qx_tag = re.sub(r"[,\s]+", "", name)[:24] or path.stem
     pos_hosts = [h for h in hosts if not h.startswith("-")]
+    has_script = bool(script_lines)
     zero_js = not has_script
+
+    # 解析脚本触发特征与引用 URL
+    has_cron = False
+    has_generic = False
+    has_net_change = False
+    has_hot_req = False
+    has_capture_off = False
+    script_urls: list[str] = []
+    for sl in script_lines:
+        script_urls.extend(re.findall(r"https?://[^\s,\"')]+", sl))
+        low = sl.lower()
+        if low.startswith("cron "):
+            has_cron = True
+        elif low.startswith("generic "):
+            has_generic = True
+        elif low.startswith("network-changed"):
+            has_net_change = True
+        elif low.startswith(("request ", "response ", "http-request ", "http-response ")):
+            # 若受 capture 参数门控且 capture 默认关闭，则不计为常驻热路径请求
+            if re.search(r"enable\s*=\s*(?:\$\{capture\}|false)", low) and arg_defaults.get("capture", "false") == "false":
+                has_capture_off = True
+            else:
+                has_hot_req = True
+
+    if "capture" in arg_defaults and arg_defaults["capture"] == "false":
+        has_capture_off = True
+
+    has_redirect_rw = any(
+        re.search(r"\b(?:redirect|url\.replace)\s*\(|\b30[1278]\b", rl, re.I)
+        for rl in rewrite_lines
+    )
+
+    runtime_tags: list[str] = []
+    if zero_js:
+        runtime_tags.append("零 JS")
+    else:
+        if rel_sub == "tools/loon-panel":
+            runtime_tags.extend(["本地页面", "手动", "切网"])
+        else:
+            if has_cron:
+                runtime_tags.append("定时")
+            if has_hot_req:
+                runtime_tags.append("常驻请求")
+            if has_capture_off:
+                runtime_tags.append("抓包默认关")
+            if has_generic:
+                runtime_tags.append("手动")
+            if has_net_change:
+                runtime_tags.append("切网")
+            if not runtime_tags:
+                runtime_tags.append("脚本")
+
+    js_body = "" if zero_js else read_business_js(script_urls, root)
+    perm_summary, permissions = derive_loon_permissions(
+        zero_js=zero_js,
+        has_redirect_rewrite=has_redirect_rw,
+        js_body=js_body,
+        rel_sub=rel_sub,
+    )
+
     weight = 1 if (zero_js and len(pos_hosts) == 0) else (2 if zero_js else (3 if len(pos_hosts) == 0 else 4))
-    sub_group = resolve_subgroup(rel_sub, cat, zero_js)
+    sub_group = resolve_subgroup(rel_sub, cat, zero_js, f"{name} {meta.get('tag', '')} {meta.get('desc', '')}")
     git_date, git_msg = git_last_modified(path, root)
     updated_at = git_date or meta.get("date") or ""
 
@@ -244,6 +396,12 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
         "updatedAt": updated_at,
         "lastCommit": git_msg,
         "weight": weight,
+        "runtimeTags": runtime_tags,
+        "hasCron": has_cron,
+        "hasHotReq": has_hot_req,
+        "hasCaptureOff": has_capture_off,
+        "permSummary": perm_summary,
+        "permissions": permissions,
         "supersededBy": "tools/loon-panel" if rel_sub in SUPERSEDED_BY_PANEL else "",
         "loonUrl": loon_raw,
         "loonWebImportUrl": f"https://www.nsloon.com/openloon/import?plugin={urllib.parse.quote(loon_raw, safe='')}",
@@ -255,6 +413,7 @@ def parse_lpx(path: Path, root: Path = ROOT) -> dict[str, object]:
         "supersededNote": SUPERSEDED_BY_PANEL.get(rel_sub, ""),
         "zeroJs": zero_js,
         "noMitm": len(pos_hosts) == 0,
+        "posMitmCount": len(pos_hosts),
         "hasCaptureSwitch": "capture" in args,
         "args": args,
         "mitmHosts": hosts,
@@ -659,6 +818,16 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
 .group-hdr:first-child{margin-top:0;padding-top:2px}
 .group-title{font-size:13px;font-weight:700;color:var(--ink-2);letter-spacing:-.01em}
 .group-cnt{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.perm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-top:8px}
+.perm-chip{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:8px;background:var(--surface);border:.5px solid var(--sep);font-size:11.5px}
+.perm-st.on{color:var(--blue);font-weight:600}
+.perm-st.optional{color:var(--amber);font-weight:600}
+.perm-st.off{color:var(--muted)}
+.batch-btn{
+  border:none;background:var(--blue-tint);color:var(--blue);
+  font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer;
+}
+.batch-btn:hover{opacity:.85}
 .foot{
   margin-top:44px;padding-top:20px;border-top:.5px solid var(--sep);
   display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
@@ -747,7 +916,7 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
 
   <div class="section-bar">
     <span id="countLabel"></span>
-    <span class="hint-r">点卡片看源码 · 右下加进设备栈</span>
+    <span class="hint-r" id="sectionRight">点卡片看源码与权限 · 右下加方案</span>
   </div>
 
   <section class="grid" id="grid"></section>
@@ -787,16 +956,16 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
   </div>
 </div>
 
-<!-- My Device Stack Sheet (NE ~50MB budget & selected-only MitM conflict radar) -->
+<!-- Install Draft / Device Stack Sheet -->
 <div class="backdrop" id="stackBackdrop" aria-hidden="true">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="stackTitle">
     <div class="handle"></div>
     <div class="sheet-head">
       <div style="min-width:0;flex:1">
-        <div class="sheet-title" id="stackTitle">我的设备栈</div>
-        <div class="sheet-sub">仅保存在本机浏览器 localStorage · 估算 NE 50MB 负载与已选 MitM 重叠</div>
+        <div class="sheet-title" id="stackTitle">安装方案草案</div>
+        <div class="sheet-sub">保存在本机 localStorage（不代表真机全部外部插件）· 结构统计与同域提示</div>
       </div>
-      <button class="icon-btn" id="stackClose" aria-label="关闭设备栈">
+      <button class="icon-btn" id="stackClose" aria-label="关闭方案">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
@@ -804,9 +973,9 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
     <div class="box" id="stackConflicts"></div>
     <div id="stackList"></div>
     <div class="btn-grid" style="margin-top:12px;margin-bottom:0">
-      <button class="btn primary" onclick="copyStackLoonSnippet()">复制 Loon [Plugin] 片段</button>
-      <button class="btn" onclick="copyStackUrls()">复制纯链接清单</button>
-      <button class="btn" onclick="clearStack()">清空设备栈</button>
+      <button class="btn primary" onclick="copyStackLoonSnippet()">复制 Loon [Plugin]（默认停用）</button>
+      <button class="btn" onclick="copyStackUrls()">复制兼容链接清单</button>
+      <button class="btn" onclick="clearStack()">清空方案</button>
     </div>
   </div>
 </div>
@@ -827,6 +996,7 @@ html[data-theme="dark"] .danger-note{background:rgba(255,69,58,.15);color:#FF696
     </div>
     <p class="sheet-desc" id="sheetDesc"></p>
     <div class="btn-grid" id="sheetActions"></div>
+    <div class="box" id="sheetPerms" hidden></div>
     <div class="box" id="sheetMitm" hidden></div>
     <div class="box" style="margin-bottom:0">
       <div class="box-head"><span>完整源码</span></div>
@@ -1015,13 +1185,13 @@ function metaLineHtml(p){
   if (p.supersededNote) {
     parts.push(`<span><i class="dot warn"></i>已被全能面板整合</span>`);
   } else {
-    parts.push(p.zeroJs
-      ? `<span><i class="dot ok"></i>零 JS</span>`
-      : `<span><i class="dot blue"></i>轻量 JS</span>`);
+    const tags = (p.runtimeTags && p.runtimeTags.length) ? p.runtimeTags : [p.zeroJs ? '零 JS' : '轻量 JS'];
+    const dotCls = p.zeroJs ? 'ok' : (p.hasHotReq ? 'warn' : 'blue');
+    parts.push(`<span><i class="dot ${dotCls}"></i>${esc(tags[0])}</span>`);
+    for (let i = 1; i < tags.length; i++) parts.push(esc(tags[i]));
   }
-  parts.push(p.noMitm ? '免 MITM' : `MITM ${p.mitmHosts.length}`);
-  if (p.hasCaptureSwitch) parts.push('含抓包开关');
-  parts.push(esc(p.categoryLabel));
+  const posCnt = typeof p.posMitmCount === 'number' ? p.posMitmCount : (p.mitmHosts || []).filter(h => !String(h).startsWith('-')).length;
+  parts.push(posCnt === 0 ? '免 MITM' : `MITM ${posCnt}`);
   return parts.join(' · ');
 }
 
@@ -1097,7 +1267,7 @@ function render(){
     if (STATE.tab === 'nomitm' && !p.noMitm) return false;
     if (['checkin','adblock','tools'].includes(STATE.tab) && p.category !== STATE.tab) return false;
     if (!q) return true;
-    return [p.name, p.desc, p.id, p.tag, p.subGroupLabel || '', ...(p.mitmHosts || [])].join(' ').toLowerCase().includes(q);
+    return [p.name, p.desc, p.id, p.tag, p.subGroupLabel || '', p.permSummary || '', ...(p.runtimeTags || []), ...(p.mitmHosts || [])].join(' ').toLowerCase().includes(q);
   });
   const activeList = matched.filter(p => !p.supersededNote).sort((a, b) =>
     (CAT_RANK[a.category] ?? 9) - (CAT_RANK[b.category] ?? 9)
@@ -1112,7 +1282,21 @@ function render(){
     || a.id.localeCompare(b.id)
   );
 
+  STATE.lastActiveIds = activeList.map(p => p.id);
   document.getElementById('countLabel').textContent = `显示 ${activeList.length} 项现役插件 · ${STATE.client === 'qx' ? 'Quantumult X' : 'Loon'} 模式`;
+  const sr = document.getElementById('sectionRight');
+  if (sr) {
+    const canBatch = STATE.tab !== 'all' && STATE.tab !== 'stack' && activeList.length > 0 && activeList.some(p => !STATE.stack.has(p.id));
+    if (canBatch) {
+      const addCnt = activeList.filter(p => !STATE.stack.has(p.id)).length;
+      sr.innerHTML = `<button class="batch-btn" onclick="addFilteredToStack()">+ 将当前筛选 (${addCnt}) 加入方案</button>`;
+    } else if (q && activeList.length > 0 && activeList.some(p => !STATE.stack.has(p.id))) {
+      const addCnt = activeList.filter(p => !STATE.stack.has(p.id)).length;
+      sr.innerHTML = `<button class="batch-btn" onclick="addFilteredToStack()">+ 将搜索结果 (${addCnt}) 加入方案</button>`;
+    } else {
+      sr.textContent = '点卡片看源码与权限 · 右下加方案';
+    }
+  }
   const grid = document.getElementById('grid');
   if (!activeList.length) {
     grid.innerHTML = `<div class="empty">${STATE.tab === 'stack' ? '设备栈为空，点击任意插件右下角「+ 栈」加入' : '没有找到匹配的现役插件'}</div>`;
@@ -1163,35 +1347,48 @@ function closeSetup(){
   bd.classList.remove('open'); bd.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
 }
 
+function addFilteredToStack(){
+  const ids = (STATE.lastActiveIds || []).filter(id => ACTIVE_BY_ID.has(id) && !STATE.stack.has(id));
+  if (!ids.length) { toast('当前结果已全部在方案中'); return; }
+  for (const id of ids) STATE.stack.add(id);
+  saveStack();
+  render();
+  toast(`已合并加入 ${ids.length} 项到方案草案`);
+}
+
 function pickedStack(){
   return [...STATE.stack].map(id => ACTIVE_BY_ID.get(id)).filter(Boolean);
 }
 
 function openStack(){
   const picked = pickedStack();
-  const totalWeight = picked.reduce((s, p) => s + (p.weight || 2), 0);
-  const pct = Math.min(100, Math.round((totalWeight / 36) * 100));
-  const cls = totalWeight > 36 ? 'bad' : totalWeight > 24 ? 'warn' : '';
-  const jsCount = picked.filter(p => !p.zeroJs).length;
+  const hotCnt = picked.filter(p => p.hasHotReq).length;
+  const cronCnt = picked.filter(p => p.hasCron).length;
+  const zeroCnt = picked.filter(p => p.zeroJs).length;
   const mitmSet = new Map();
   for (const p of picked) {
     for (const h of (p.mitmHosts || [])) {
-      const k = h.replace(/^-/, '').toLowerCase();
+      const raw = String(h || '').trim();
+      if (!raw || raw.startsWith('-')) continue;
+      const k = raw.toLowerCase();
       if (!mitmSet.has(k)) mitmSet.set(k, []);
       mitmSet.get(k).push(p.name);
     }
   }
   const overlaps = [...mitmSet.entries()].filter(([, arr]) => arr.length > 1).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const totalWeight = picked.reduce((s, p) => s + (p.weight || 2), 0);
+  const pct = Math.min(100, Math.round((totalWeight / 36) * 100));
+  const cls = hotCnt >= 5 || mitmSet.size >= 25 ? 'bad' : (hotCnt >= 3 || mitmSet.size >= 15 ? 'warn' : '');
   document.getElementById('stackBudget').innerHTML = `
-    <div class="box-head"><span>iOS NE ~50MB 负载预算</span><span class="mono">${picked.length} 插件 · ${jsCount} JS · ${mitmSet.size} MitM 域</span></div>
+    <div class="box-head"><span>相对结构复杂度（非实测 MB）</span><span class="mono">${picked.length} 项 · ${hotCnt} 常驻请求 · ${cronCnt} 定时</span></div>
     <div class="budget-bar"><div class="budget-fill ${cls}" style="width:${pct}%"></div></div>
-    <div class="radar-sub">${totalWeight <= 24 ? '负载充裕（绿色区间）' : totalWeight <= 36 ? '负载适中，建议优先保留零 JS 版本' : '负载偏高，请精简高权重 JS/MitM 插件防 OOM'}</div>`;
+    <div class="radar-sub">零 JS ${zeroCnt} 项 · 正向 MITM ${mitmSet.size} 域（仅统计方案草案，不含你真机外部插件；真实 NE 内存请看 QX MCP 或 Loon 实况）</div>`;
   document.getElementById('stackConflicts').innerHTML = `
-    <div class="box-head"><span>已选插件 MitM 重叠检测</span><span class="${overlaps.length ? 'badge-n' : 'badge-ok'}">${overlaps.length ? overlaps.length + ' 项重叠' : 'CLEAN'}</span></div>` +
-    (overlaps.length ? overlaps.map(([h, arr]) => `<div class="radar-row"><div><div class="radar-host mono">${esc(h)}</div><div class="radar-sub">${esc(arr.join(' · '))}</div></div></div>`).join('') : '<div class="radar-sub">仅检测你勾选进设备栈的插件，零假阳性。</div>');
+    <div class="box-head"><span>同域名 MITM 重叠提示</span><span class="${overlaps.length ? 'badge-n' : 'badge-ok'}">${overlaps.length ? overlaps.length + ' 项同域' : '无同域'}</span></div>` +
+    (overlaps.length ? overlaps.map(([h, arr]) => `<div class="radar-row"><div><div class="radar-host mono">${esc(h)}</div><div class="radar-sub">${esc(arr.join(' · '))}（可能命中不同路径，请核对）</div></div></div>`).join('') : '<div class="radar-sub">已排除负向域名；当前方案内未发现正向 MITM 同域重叠。</div>');
   document.getElementById('stackList').innerHTML = picked.length
-    ? picked.map(p => `<div class="radar-row"><div><div class="radar-host">${esc(p.name)}</div><div class="radar-sub">权重 ${p.weight || 2} · ${p.zeroJs ? '零 JS' : 'JS'} · ${p.noMitm ? '免 MITM' : 'MITM ' + p.mitmHosts.length}</div></div><button class="stack-btn on" onclick='toggleStack(${JSON.stringify(p.id)}, event);openStack()'>移除</button></div>`).join('')
-    : '<div class="radar-sub" style="text-align:center;padding:12px 0">尚未勾选插件，点击卡片右下角「+ 栈」即可加入。</div>';
+    ? picked.map(p => `<div class="radar-row"><div><div class="radar-host">${esc(p.name)}</div><div class="radar-sub">${esc((p.runtimeTags || []).join(' · '))} · ${p.noMitm ? '免 MITM' : 'MITM ' + (p.posMitmCount ?? p.mitmHosts.length)}</div></div><button class="stack-btn on" onclick='toggleStack(${JSON.stringify(p.id)}, event);openStack()'>移除</button></div>`).join('')
+    : '<div class="radar-sub" style="text-align:center;padding:12px 0">方案草案为空，点击卡片右下角「+ 栈」或筛选后批量加入。</div>';
   const bd = document.getElementById('stackBackdrop');
   bd.classList.add('open'); bd.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
 }
@@ -1201,23 +1398,29 @@ function closeStack(){
 }
 function copyStackUrls(){
   const picked = pickedStack();
-  if (!picked.length) { toast('设备栈为空'); return; }
+  if (!picked.length) { toast('方案草案为空'); return; }
   const isQx = STATE.client === 'qx';
-  const lines = picked.map(p => (isQx && p.qxUrl ? p.qxUrl : p.loonUrl));
-  copyText(lines.join('\n'), `${lines.length} 条插件链接`);
+  if (isQx) {
+    const compat = picked.filter(p => Boolean(p.qxUrl));
+    const skipped = picked.length - compat.length;
+    if (!compat.length) { toast('当前方案中没有兼容 QX 的片段'); return; }
+    copyText(compat.map(p => p.qxUrl).join('\n'), skipped ? `${compat.length} 条 QX 链接（已跳过 ${skipped} 项 Loon 独占）` : `${compat.length} 条 QX 链接`);
+    return;
+  }
+  copyText(picked.map(p => p.loonUrl).join('\n'), `${picked.length} 条 Loon 链接`);
 }
 function copyStackLoonSnippet(){
   const picked = pickedStack();
-  if (!picked.length) { toast('设备栈为空'); return; }
+  if (!picked.length) { toast('方案草案为空'); return; }
   const lines = picked.map(p => {
     const tag = String(p.name || p.id).replace(/,/g, ' ');
     const pol = p.category === 'tools' && p.id.endsWith('loon-panel') ? 'DIRECT' : '🚀 节点选择';
-    return `${p.loonUrl},policy=${pol},tag=${tag},pin=false,enabled=true`;
+    return `${p.loonUrl},policy=${pol},tag=${tag},pin=false,enabled=false`;
   });
-  copyText(`[Plugin]\n${lines.join('\n')}`, `${lines.length} 条 Loon [Plugin] 片段`);
+  copyText(`[Plugin]\n${lines.join('\n')}`, `${lines.length} 条 Loon [Plugin]（默认停用，导入后逐项开启）`);
 }
 function clearStack(){
-  STATE.stack.clear(); saveStack(); render(); openStack(); toast('已清空设备栈');
+  STATE.stack.clear(); saveStack(); render(); openStack(); toast('已清空方案草案');
 }
 
 const SRC_CACHE = new Map();
@@ -1243,6 +1446,18 @@ async function openDetail(id){
     p.qxSchemeUrl ? `<a class="btn" href="${esc(p.qxSchemeUrl)}">quantumult-x:// 直拉</a>` : '',
   ].filter(Boolean).join('');
   document.getElementById('sheetActions').innerHTML = actions;
+
+  const permsEl = document.getElementById('sheetPerms');
+  if (permsEl && p.permissions && p.permissions.length) {
+    permsEl.hidden = false;
+    const stLbl = { on: '开启', optional: '按需', off: '关闭' };
+    permsEl.innerHTML = `
+      <div class="box-head"><span>Loon 3.5.4 推荐最小权限</span><span class="mono">${esc((p.runtimeTags || []).join(' · '))}</span></div>
+      <div class="radar-sub" style="margin-top:0">${esc(p.permSummary || '')}（导入后请在插件详情页手动收紧权限）</div>
+      <div class="perm-grid">${p.permissions.map(x => `<div class="perm-chip"><span>${esc(x.label)}</span><span class="perm-st ${esc(x.state)}">${esc(stLbl[x.state] || x.state)}</span></div>`).join('')}</div>`;
+  } else if (permsEl) {
+    permsEl.hidden = true;
+  }
 
   const mitmEl = document.getElementById('sheetMitm');
   if (p.mitmHosts && p.mitmHosts.length) {
