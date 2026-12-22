@@ -440,6 +440,8 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
     boxjs_url = f"{RAW_PREFIX}{boxjs_rel}" if (root / boxjs_rel).is_file() else None
     gallery_rel = "qx/gallery.json"
     gallery_url = f"{RAW_PREFIX}{gallery_rel}" if (root / gallery_rel).is_file() else None
+    widget_rel = "scripts/tools/iospc-widget.scriptable.js"
+    widget_url = f"{RAW_PREFIX}{widget_rel}" if (root / widget_rel).is_file() else None
     loon_conf_url = f"{RAW_PREFIX}loon/loon.conf"
     qx_conf_url = f"{RAW_PREFIX}qx/baseline.conf"
 
@@ -454,6 +456,7 @@ def build_public_catalog(root: Path = ROOT) -> dict[str, object]:
         "qxGalleryImportUrl": qx_gallery_import_url(gallery_url, universal=True) if gallery_url else None,
         "qxGallerySchemeUrl": qx_gallery_import_url(gallery_url, universal=False) if gallery_url else None,
         "boxjsUrl": boxjs_url,
+        "widgetUrl": widget_url,
         "counts": {
             "total": len(items),
             "active": sum(1 for x in items if not x["supersededNote"]),
@@ -1326,6 +1329,17 @@ function render(){
   }
 }
 
+async function copyRemoteSource(url, label){
+  try {
+    toast('正在拉取源码...');
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    await copyText(await r.text(), label);
+  } catch {
+    await copyText(url, label + ' 链接（拉取失败，请浏览器打开复制）');
+  }
+}
+
 function openSetup(){
   const isQx = STATE.client === 'qx';
   const btns = [
@@ -1333,6 +1347,8 @@ function openSetup(){
     `<button class="btn" onclick='copyText(${JSON.stringify(CATALOG.qxConfUrl)}, "QX 基线")'>复制 QX 基线 Raw</button>`,
     CATALOG.qxGalleryImportUrl ? `<a class="btn ${isQx ? 'primary' : ''}" href="${esc(CATALOG.qxGalleryImportUrl)}">一键导入 QX 任务库</a>` : '',
     CATALOG.boxjsUrl ? `<button class="btn" onclick='copyText(${JSON.stringify(CATALOG.boxjsUrl)}, "BoxJs 订阅")'>复制 BoxJs 订阅</button>` : '',
+    CATALOG.widgetUrl ? `<button class="btn" onclick='copyRemoteSource(${JSON.stringify(CATALOG.widgetUrl)}, "Scriptable 小组件源码")'>一键复制 Scriptable 小组件源码</button>` : '',
+    CATALOG.widgetUrl ? `<a class="btn" href="${esc(CATALOG.widgetUrl)}" target="_blank" rel="noopener">查看小组件源码 (Raw)</a>` : '',
   ].filter(Boolean).join('');
   document.getElementById('setupActions').innerHTML = btns;
   const commits = CATALOG.recentCommits || [];
