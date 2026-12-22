@@ -305,7 +305,9 @@ function installQXBridge(name) {
       await checkin();
     }
   })().catch((err) => {
-    env.notify("淘宝淘金币签到", "运行异常", String((err && err.message) || err));
+    const m = String((err && err.message) || err);
+    env.reportPulse("淘金币", "fail", m.slice(0, 60));
+    env.notify("淘宝淘金币签到", "运行异常", m);
     env.done({});
   });
 })();

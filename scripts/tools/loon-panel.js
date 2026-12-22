@@ -305,6 +305,7 @@ async function onNet(cfg){
   return{recorded:true,entry};
 }
 
+const pulseMin=()=>{const p=pulseOf();return{ok:true,schema:1,ts:Date.now(),total:p.total,okCount:p.okCount,failCount:p.failCount,items:p.items.map(({id,st,ts})=>({id,st,ts}))}};
 const stateOf=cfg=>({ok:true,platform:env.platform,...snapOf(cfg.groups),pulse:pulseOf(),history:hSum(rHist()),directSince:+env.get(KDS)||0,links:cfg.links,probes:{i:cfg.intranet.join(","),g:cfg.gateways.join(",")}});
 const menuOf=links=>Object.assign({"🚀 自动分流 (默认)":"loon://flowmodel=filter","💳 全局直连 (银行/刷卡)":"loon://flowmodel=direct","🛡️ 临时断 VPN (过活体检测)":"loon://off","🌐 全局代理":"loon://flowmodel=proxy","🔄 更新全部订阅与插件":"loon://update?sub=all","🎛️ 打开全能网管控制台":"http://loon.panel/"},Object.fromEntries(links.map(x=>[x.label,x.url])));
 
@@ -381,6 +382,7 @@ async function main(){
   if(route.startsWith("/api/")){
     if(!okOri(hdr(req.headers,"Origin")))return jRes(403,{ok:false,message:"Forbidden Origin"});
     if(route==="/api/state"||route==="/api/status")return jRes(200,stateOf(cfg));
+    if(route==="/api/pulse")return jRes(200,pulseMin());
     if(route==="/api/preflight")return jRes(200,await preflight(cfg,query.group||""));
     if(route==="/api/probe")return query.mode==="diag"?jRes(...await diagHost(query.host||"",cfg.ms)):jRes(200,query.mode==="ippure"?await pExit(cfg.ms,query.group||"",cfg.maskIp):await pTrace(cfg.ms,query.group||"",cfg.maskIp));
     if(route==="/api/history")return jRes(200,{ok:true,...hSum(rHist())});

@@ -308,7 +308,9 @@ function installQXBridge(name) {
       await checkin();
     }
   })().catch((err) => {
-    env.notify("美团每日领券", "运行异常", String((err && err.message) || err));
+    const m = String((err && err.message) || err);
+    env.reportPulse("美团领券", "fail", m.slice(0, 60));
+    env.notify("美团每日领券", "运行异常", m);
     env.done({});
   });
 })();

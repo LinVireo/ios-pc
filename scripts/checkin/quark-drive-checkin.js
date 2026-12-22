@@ -307,7 +307,9 @@ function installQXBridge(name) {
       await checkin();
     }
   })().catch((err) => {
-    env.notify("夸克网盘签到", "运行异常", String((err && err.message) || err));
+    const m = String((err && err.message) || err);
+    env.reportPulse("夸克网盘", "fail", m.slice(0, 60));
+    env.notify("夸克网盘签到", "运行异常", m);
     env.done({});
   });
 })();
