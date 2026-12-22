@@ -4,9 +4,10 @@
  * 1) 定时 / 手动模式：读取 shared/shim.js reportPulse() 写入本机存储的最近 24 条脚本状态，
  *    严格按白名单仅提取 {id, st, ts}（绝不外传 msg/昵称/Cookie/内网探针），
  *    仅在检测到新时间戳（或手动触发）时 POST 到私有 GitHub 仓库的专用 Issue 评论。
- * 2) 一键配对模式（http://loon.pulse/pair?src=http://<Tailscale或局域网IP>:<port>/pair/<nonce>）：
- *    从电脑临时一次性配对服务拉取 {repo, issue, token} 直接写入本机持久化存储并立刻试传一次，
- *    全程免在手机上复制粘贴 PAT；配对地址严格限定私网/Tailscale CGNAT IPv4，拒绝公网域防 SSRF。
+ * 2) 一键配对模式（响应拦截电脑 Tailscale / 局域网一次性地址 http://<ip>:<port>/pair/<nonce>）：
+ *    不依赖虚拟域名（彻底绕开 bypass-tun 192.0.2.0/24 黑洞）；手机 Safari 直接点开电脑配对页的
+ *    绿色按钮，本脚本在响应返回浏览器前截取一次性 JSON，把 {repo, issue, token} 写入本机
+ *    持久化存储并立刻试传一次，再把响应体替换为不含任何明文 PAT 的状态页。
  */
 // === SHIM:BEGIN (single source: shared/shim.js — do not hand-edit inlined copies) ===
 function createEnv(name) {
@@ -216,7 +217,6 @@ function installQXBridge(name) {
     const o = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
     const port = Number(m[5]);
     if (o.some((x) => x < 0 || x > 255) || port < 1024 || port > 65535) return false;
-    // 仅允许 Tailscale CGNAT (100.64.0.0/10) 或 RFC1918 局域网 IP
     const isTailscale = o[0] === 100 && o[1] >= 64 && o[1] <= 127;
     const isLan =
       o[0] === 10 ||
@@ -229,32 +229,24 @@ function installQXBridge(name) {
     return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
-  function htmlResp(status, title, lines, ok) {
+  function renderHtml(title, lines, ok) {
     const color = ok ? "#16a34a" : "#dc2626";
-    const body =
+    return (
       `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
       `<title>${escHtml(title)}</title><style>body{font-family:-apple-system,sans-serif;padding:24px;background:#0f172a;color:#e2e8f0;line-height:1.6}` +
       `.card{max-width:460px;margin:16px auto;padding:20px;border-radius:16px;background:#1e293b;border:1px solid #334155}` +
       `h1{margin:0 0 12px;font-size:20px;color:${color}}p{margin:8px 0;font-size:15px}code{background:#0f172a;padding:2px 6px;border-radius:6px}</style>` +
-      `<div class="card"><h1>${escHtml(title)}</h1>${lines.map((x) => `<p>${escHtml(x)}</p>`).join("")}</div>`;
-    return env.done({
-      response: {
-        status,
-        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
-        body,
-      },
-    });
+      `<div class="card"><h1>${escHtml(title)}</h1>${lines.map((x) => `<p>${escHtml(x)}</p>`).join("")}</div>`
+    );
   }
 
-  function queryParam(url, key) {
-    const idx = url.indexOf("?");
-    if (idx < 0) return "";
-    for (const part of url.slice(idx + 1).split("&")) {
-      const eq = part.indexOf("=");
-      const k = decodeURIComponent((eq >= 0 ? part.slice(0, eq) : part).replace(/\+/g, " "));
-      if (k === key) return decodeURIComponent((eq >= 0 ? part.slice(eq + 1) : "").replace(/\+/g, " "));
+  function finishHtml(status, title, lines, ok, isResponseHook) {
+    const body = renderHtml(title, lines, ok);
+    const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" };
+    if (isResponseHook) {
+      return env.done({ status: env.isQX ? `HTTP/1.1 ${status} OK` : status, headers, body });
     }
-    return "";
+    return env.done({ response: { status, headers, body } });
   }
 
   async function uploadPulse({ repo, issue, token, watch, force, notifyOk, isManual }) {
@@ -298,7 +290,7 @@ function installQXBridge(name) {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
-        "User-Agent": "ios-pc-pulse-uploader/1.1",
+        "User-Agent": "ios-pc-pulse-uploader/1.2",
       },
       body: JSON.stringify({ body: JSON.stringify(payload) }),
     });
@@ -313,35 +305,14 @@ function installQXBridge(name) {
     return { ok: false, stage: "http", msg: `GitHub API HTTP ${resp.status}（请核对单仓 Issues 写 PAT 与私有仓名）` };
   }
 
-  async function handlePairRequest(reqUrl) {
-    if (!/^http:\/\/loon\.pulse\/pair(?:\?|$)/i.test(reqUrl)) {
-      const savedRepo = String(env.get("pulse_uploader_repo") || "");
-      const hasToken = Boolean(String(env.get("pulse_uploader_token") || "").trim());
-      return htmlResp(
-        200,
-        "运行脉冲回传 · 状态",
-        [
-          `私有仓：${savedRepo || "未配对"}`,
-          `Issue：#${Number(env.get("pulse_uploader_issue") || 1)}`,
-          `凭据状态：${hasToken ? "已保存在本机持久化存储" : "未写入"}`,
-        ],
-        hasToken
-      );
-    }
-
-    const src = queryParam(reqUrl, "src");
-    if (!isPrivateOrTailscaleUrl(src)) {
-      return htmlResp(400, "配对被安全拦截", ["仅允许从本机 Tailscale / 局域网一次性配对地址拉取凭据。", "请重新扫描电脑端生成的二维码。"], false);
-    }
-
-    const resp = await env.http({ method: "GET", url: src, timeout: 10000 });
-    if (resp.status < 200 || resp.status >= 300) {
-      return htmlResp(resp.status || 502, "配对链接已失效", [`电脑配对服务返回 HTTP ${resp.status}（一次性链接用完即焚或已超时）。`, "请让电脑重新生成配对二维码。"], false);
+  async function handlePairResponse(reqUrl, respBody) {
+    if (!isPrivateOrTailscaleUrl(reqUrl)) {
+      return finishHtml(400, "配对被安全拦截", ["仅允许从本机 Tailscale / 局域网一次性地址配对。"], false, true);
     }
 
     let data = null;
     try {
-      data = JSON.parse(resp.body || "{}");
+      data = JSON.parse(String(respBody || "{}"));
     } catch {
       data = null;
     }
@@ -350,7 +321,7 @@ function installQXBridge(name) {
     const token = String(data?.token || "").trim();
     const watch = String(data?.watch || "").trim();
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !Number.isInteger(issue) || issue <= 0 || !token) {
-      return htmlResp(400, "配对数据不完整", ["收到的配置缺少有效 repo / issue / token。"], false);
+      return finishHtml(400, "配对链接已失效或数据不完整", ["请让电脑重新生成一次性配对二维码后再试。"], false, true);
     }
 
     const okRepo = env.set("pulse_uploader_repo", repo);
@@ -358,27 +329,28 @@ function installQXBridge(name) {
     const okTok = env.set("pulse_uploader_token", token);
     if (watch) env.set("pulse_uploader_watch", watch);
     if (!okRepo || !okIssue || !okTok) {
-      return htmlResp(500, "写入本机存储失败", ["请在 Loon 插件详情页开启「持久化存储」后再重新扫码。"], false);
+      return finishHtml(500, "写入本机存储失败", ["请在 Loon 插件详情页开启「持久化存储」后再重新点一次。"], false, true);
     }
 
     const testRes = await uploadPulse({ repo, issue, token, watch, force: true, notifyOk: true, isManual: true });
-    return htmlResp(
+    return finishHtml(
       testRes.ok ? 200 : 502,
       testRes.ok ? "✅ 一键配对成功" : "⚠️ 凭据已存，首次试传失败",
       [
         `目标仓库：${repo} #${issue}`,
-        `PAT 已安全写入本机 Loon 持久化存储（页面不回显明文）`,
+        "PAT 已安全写入本机 Loon 持久化存储（页面已擦除明文）",
         `首次试传结果：${testRes.msg}`,
         "之后每天 09:30 自动上报，无需任何手动操作，可关闭本页面。",
       ],
-      testRes.ok
+      testRes.ok,
+      true
     );
   }
 
   async function main() {
     const reqUrl = String(globalThis.$request?.url || "");
-    if (reqUrl && /^http:\/\/loon\.pulse(?:\/|$)/i.test(reqUrl)) {
-      return handlePairRequest(reqUrl);
+    if (typeof globalThis.$response !== "undefined" && reqUrl) {
+      return handlePairResponse(reqUrl, globalThis.$response?.body || "");
     }
 
     const repo = String(env.arg("Repo", "") || env.get("pulse_uploader_repo") || "").trim();
@@ -400,8 +372,8 @@ function installQXBridge(name) {
 
   main().catch((err) => {
     const m = String((err && err.message) || err).slice(0, 120);
-    if (globalThis.$request?.url) {
-      return htmlResp(500, "配对运行异常", [m], false);
+    if (typeof globalThis.$response !== "undefined") {
+      return finishHtml(500, "配对运行异常", [m], false, true);
     }
     env.notify("运行脉冲回传", "运行异常", m);
     env.done({ title: "运行脉冲回传", content: m });

@@ -1,5 +1,5 @@
 #!name = 运行脉冲定时回传（零快捷指令 · 免粘贴配对）
-#!desc = 免 MITM、无需配置 iPhone 快捷指令，支持电脑端一次性扫码配对（http://loon.pulse/pair 免手动粘贴 PAT）：每天定时读取本机 reportPulse() 记录并严格按白名单仅上传 {id, st, ts}（绝不外传 msg/昵称/Cookie/内网地址）至你的 GitHub 私有仓指定 Issue，无变化自动跳过，失败时才提醒。需在插件详情页确认开启「持久化存储」。
+#!desc = 免 MITM、无需配置 iPhone 快捷指令，支持电脑端 Tailscale 一次性扫码配对（响应拦截免手动粘贴 PAT，绕开虚拟域名）：每天定时读取本机 reportPulse() 记录并严格按白名单仅上传 {id, st, ts}（绝不外传 msg/昵称/Cookie/内网地址）至你的 GitHub 私有仓指定 Issue，无变化自动跳过，失败时才提醒。需在插件详情页确认开启「持久化存储」。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png
@@ -17,14 +17,7 @@ Token = input, "", type=string, tag = 单仓最小权限 PAT, desc = 可留空�
 WatchAssets = input, "", type=string, tag = 可选：仅上报指定脚本 ID, desc = 留空上报全部；逗号分隔如 qingxiang-checkin,linxi-checkin,bili-checkin
 NotifyOnSuccess = switch, false, type=boolean, tag = 成功时推送通知, desc = 默认成功静默，仅失败或手动触发时推送
 
-[Host]
-# RFC 5737 TEST-NET 静态解析：仅用于拦截本地 http://loon.pulse/pair 免粘贴一键配对
-loon.pulse = 192.0.2.2
-
 [Script]
-request if ${url} ~= /^http:\/\/loon\.pulse(?:\/.*)?$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js") with timeout=15, tag="运行脉冲一键配对", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png"
+response if ${url} ~= /^http:\/\/(?:100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])|192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}:\d{2,5}\/pair\/[A-Za-z0-9_-]{16,128}$/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js") with requires_body=true, timeout=15, tag="运行脉冲一键配对", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png"
 cron ${Cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js", {${Repo}, ${Issue}, ${Token}, ${WatchAssets}, ${NotifyOnSuccess}}) with enable=${EnableCron}, timeout=20, tag="运行脉冲定时回传", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png"
 generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/pulse-uploader.js", {${Repo}, ${Issue}, ${Token}, ${WatchAssets}, ${NotifyOnSuccess}}) with timeout=20, tag="立即上传运行脉冲", img_url="https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/GitHub.png"
-
-[Mitm]
-hostname = loon.pulse
