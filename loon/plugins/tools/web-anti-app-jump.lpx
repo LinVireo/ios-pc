@@ -11,28 +11,28 @@
 
 [Rewrite]
 # 1. 知乎手机网页（仅抓 m.zhihu.com 与静态唤端 JS，避免与 url-tracking-clean.lpx 的 www/zhuanlan MITM 重叠）
-request if ${url} ~= /^https?:\/\/m\.zhihu\.com\/api\/v4\/(?:mweb\/)?(?:appview|open_app|launch_app)/ then reject-200
-request if ${url} ~= /^https?:\/\/static\.zhihu\.com\/heifetz\/[^?\s#]*(?:openapp|app_banner|download_guide)[^?\s#]*\.js/ then reject
+request if ${url} ~= /^https?:\/\/m\.zhihu\.com\/api\/v4\/(?:mweb\/)?(?:appview|open_app|launch_app)/ then reject_dict(200)
+request if ${url} ~= /^https?:\/\/static\.zhihu\.com\/heifetz\/[^?\s#]*(?:openapp|app_banner|download_guide)[^?\s#]*\.js/ then reject(200)
 
 # 2. B站手机网页（拦截 m.bilibili.com 唤端与下载条配置接口）
-request if ${url} ~= /^https?:\/\/api\.bilibili\.com\/x\/web-interface\/(?:wbi\/)?(?:m\/)?(?:openapp|app_download|callapp)/ then reject-200
-request if ${url} ~= /^https?:\/\/s1\.hdslb\.com\/bfs\/static\/[^?\s#]*(?:openapp|callapp|download-bar)[^?\s#]*\.js/ then reject
+request if ${url} ~= /^https?:\/\/api\.bilibili\.com\/x\/web-interface\/(?:wbi\/)?(?:m\/)?(?:openapp|app_download|callapp)/ then reject_dict(200)
+request if ${url} ~= /^https?:\/\/s1\.hdslb\.com\/bfs\/static\/[^?\s#]*(?:openapp|callapp|download-bar)[^?\s#]*\.js/ then reject(200)
 
 # 3. 小红书手机网页（拦截唤端引导接口，不触碰正文与 xsec_token 校验）
-request if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/web\/v1\/(?:open_app|app_guide|download_banner)/ then reject-200
-request if ${url} ~= /^https?:\/\/fe-static\.xhscdn\.com\/[^?\s#]*(?:callapp|openapp|download-guide)[^?\s#]*\.js/ then reject
+request if ${url} ~= /^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/web\/v1\/(?:open_app|app_guide|download_banner)/ then reject_dict(200)
+request if ${url} ~= /^https?:\/\/fe-static\.xhscdn\.com\/[^?\s#]*(?:callapp|openapp|download-guide)[^?\s#]*\.js/ then reject(200)
 
 # 4. 百度贴吧 / 百度搜索手机页（拦截 baiduboxapp 唤端检测与下载引导脚本）
-request if ${url} ~= /^https?:\/\/tb1\.bdstatic\.com\/[^?\s#]*(?:callapp|openapp|tb_download|invoke)[^?\s#]*\.js/ then reject
-request if ${url} ~= /^https?:\/\/m\.baidu\.com\/(?:static\/)?[^?\s#]*(?:callapp|invokeapp|openbox)[^?\s#]*\.js/ then reject
+request if ${url} ~= /^https?:\/\/tb1\.bdstatic\.com\/[^?\s#]*(?:callapp|openapp|tb_download|invoke)[^?\s#]*\.js/ then reject(200)
+request if ${url} ~= /^https?:\/\/m\.baidu\.com\/(?:static\/)?[^?\s#]*(?:callapp|invokeapp|openbox)[^?\s#]*\.js/ then reject(200)
 
 # 5. CSDN 手机网页（拦截「前往 App 阅读全文」与下载遮罩脚本）
-request if ${url} ~= /^https?:\/\/g\.csdnimg\.cn\/[^?\s#]*(?:openapp|callapp|download-app|app-guide)[^?\s#]*\.js/ then reject
-request if ${url} ~= /^https?:\/\/csdnimg\.cn\/[^?\s#]*(?:openapp|callapp|app_download)[^?\s#]*\.js/ then reject
+request if ${url} ~= /^https?:\/\/g\.csdnimg\.cn\/[^?\s#]*(?:openapp|callapp|download-app|app-guide)[^?\s#]*\.js/ then reject(200)
+request if ${url} ~= /^https?:\/\/csdnimg\.cn\/[^?\s#]*(?:openapp|callapp|app_download)[^?\s#]*\.js/ then reject(200)
 
 # 6. 微博手机网页 m.weibo.cn（拦截底部/顶栏唤端引导接口）
-request if ${url} ~= /^https?:\/\/m\.weibo\.cn\/api\/(?:config\/openapp|launch\/app)/ then reject-200
-request if ${url} ~= /^https?:\/\/h5\.sinaimg\.cn\/[^?\s#]*(?:callapp|openapp|download-banner)[^?\s#]*\.js/ then reject
+request if ${url} ~= /^https?:\/\/m\.weibo\.cn\/api\/(?:config\/openapp|launch\/app)/ then reject_dict(200)
+request if ${url} ~= /^https?:\/\/h5\.sinaimg\.cn\/[^?\s#]*(?:callapp|openapp|download-banner)[^?\s#]*\.js/ then reject(200)
 
 [Mitm]
 hostname = m.zhihu.com, static.zhihu.com, api.bilibili.com, s1.hdslb.com, edith.xiaohongshu.com, fe-static.xhscdn.com, tb1.bdstatic.com, m.baidu.com, g.csdnimg.cn, csdnimg.cn, m.weibo.cn, h5.sinaimg.cn
