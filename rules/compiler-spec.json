@@ -60,7 +60,8 @@
     "github.com",
     "openai.com",
     "anthropic.com",
-    "claude.ai"
+    "claude.ai",
+    "sentry.io"
   ],
   "rulesets": [
     {
@@ -196,7 +197,9 @@
         "metamask.io",
         "phantom.app",
         "rabby.io",
-        "ledger.com"
+        "ledger.com",
+        "arkoselabs.com",
+        "funcaptcha.com"
       ]
     },
     {
