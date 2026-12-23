@@ -360,10 +360,12 @@ def compile_profile(
                 items |= parse_loon_domain_text(ext_texts[ext_key])
             for rel_path in rs.get("local_files", []):
                 p = ROOT / rel_path
-                if p.is_file():
-                    items |= parse_loon_domain_text(p.read_text(encoding="utf-8-sig"))
-            for d in rs.get("extra_domains", []):
-                items.add(("DOMAIN-SUFFIX", d.lower().lstrip(".")))
+                if not p.is_file():
+                    raise RuntimeError(f"Required local_files missing for [{slug}]: {rel_path}")
+                items |= parse_loon_domain_text(p.read_text(encoding="utf-8-sig"))
+            extra_set = {d.lower().lstrip(".") for d in rs.get("extra_domains", [])}
+            for d in extra_set:
+                items.add(("DOMAIN-SUFFIX", d))
 
             # Explicit exclusions (v2fly_exclude + exclude_domains)
             excl_items: set[RuleItem] = set()
@@ -378,7 +380,8 @@ def compile_profile(
             dropped_excl = 0
             for rt, val in items:
                 if rt in ("DOMAIN", "DOMAIN-SUFFIX"):
-                    if val in shared_cdn:
+                    # Only block shared CDN root unless explicitly pinned in extra_domains
+                    if val in shared_cdn and val not in extra_set:
                         dropped_cdn += 1
                         continue
                     if any(domain_matches_suffix(val, ed) for ed in excl_doms):
@@ -387,9 +390,16 @@ def compile_profile(
                     if slug == "reject" and any(domain_matches_suffix(val, pd) for pd in reject_protect):
                         dropped_protect += 1
                         continue
+                elif rt == "DOMAIN-KEYWORD":
+                    if any(val == ed or ed in val for ed in excl_doms):
+                        dropped_excl += 1
+                        continue
+                    if slug == "reject" and any(val == pd or pd in val for pd in reject_protect):
+                        dropped_protect += 1
+                        continue
                 filtered.add((rt, val))
 
-            # Cross-group priority dedup (if exact same rule already claimed by higher-priority set, drop duplicate)
+            # Cross-group priority dedup (exact + already-shadowed by higher-priority suffix)
             deduped: set[RuleItem] = set()
             cross_dedup = 0
             for rt, val in filtered:
@@ -399,7 +409,6 @@ def compile_profile(
                 if rt == "DOMAIN-SUFFIX" and val in claimed_suffix:
                     cross_dedup += 1
                     continue
-                # Check if a higher-priority group's suffix shadows a lower-priority exact/subdomain
                 if rt in ("DOMAIN", "DOMAIN-SUFFIX"):
                     parts = val.split(".")
                     parent_hit = next(
@@ -408,6 +417,8 @@ def compile_profile(
                     )
                     if parent_hit:
                         shadow_warnings.append(f"{slug}:{val} shadowed by higher-priority suffix {parent_hit}")
+                        cross_dedup += 1
+                        continue
                 deduped.add((rt, val))
 
             folded, trie_dropped = trie_fold_domains(deduped)
@@ -496,11 +507,14 @@ def main() -> int:
     sources = spec["sources"]
     v2fly_files = load_v2fly_tarball(sources["v2fly_tarball"])
     dag = V2FlyDAG(v2fly_files)
-    ext_texts = {
-        k: http_get_bytes(u, timeout=25, retries=2).decode("utf-8-sig", errors="replace")
-        for k, u in sources.items()
-        if k != "v2fly_tarball"
-    }
+    ip_source_keys = {rs.get("ip_source") for rs in spec.get("rulesets", []) if rs.get("phase") == "ip"}
+    ext_texts: dict[str, str] = {}
+    for k, u in sources.items():
+        if k == "v2fly_tarball":
+            continue
+        raw_b = http_get_bytes(u, timeout=25, retries=2)
+        # Strict UTF-8 decoding for BGP/CIDR sources so corrupted bytes fail closed instead of dropping routes
+        ext_texts[k] = raw_b.decode("utf-8-sig", errors="strict" if k in ip_source_keys else "replace")
 
     out_v2 = Path(args.out).resolve() / "rules" / "v2"
     manifest: dict = {
@@ -511,13 +525,27 @@ def main() -> int:
         "profiles": {},
     }
 
+    # Phase 1: compile & run Fail-Closed canaries for ALL profiles before writing any output files
+    staged_outputs: dict[str, tuple[dict[str, str], list[dict], int]] = {}
     all_failures: list[str] = []
     for profile in ("cn", "roam"):
         files, stats, sim_inputs = compile_profile(spec, profile, dag, ext_texts, built_at)
         canary_total, failures = run_canaries(spec, profile, sim_inputs)
         if failures:
             all_failures.extend(failures)
-            continue
+        else:
+            staged_outputs[profile] = (files, stats, canary_total)
+
+    manifest["v2fly_regexp_skipped"] = dag.skipped_regexp
+
+    if all_failures:
+        print(f"FAIL: Canary verification failed ({len(all_failures)} failure(s)):", file=sys.stderr)
+        for f in all_failures:
+            print("  -", f, file=sys.stderr)
+        return 1
+
+    # Phase 2: all profiles passed canaries — commit files & manifest atomically
+    for profile, (files, stats, canary_total) in staged_outputs.items():
         pdir = out_v2 / profile
         pdir.mkdir(parents=True, exist_ok=True)
         for fname, content in files.items():
@@ -531,14 +559,6 @@ def main() -> int:
             "canaries_passed": f"{canary_total}/{canary_total}",
             "rulesets": stats,
         }
-
-    manifest["v2fly_regexp_skipped"] = dag.skipped_regexp
-
-    if all_failures:
-        print(f"FAIL: Canary verification failed ({len(all_failures)} failure(s)):", file=sys.stderr)
-        for f in all_failures:
-            print("  -", f, file=sys.stderr)
-        return 1
 
     out_v2.mkdir(parents=True, exist_ok=True)
     (out_v2 / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

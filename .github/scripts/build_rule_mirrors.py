@@ -443,9 +443,12 @@ def main() -> int:
 
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     entries = parse_remote_rules(LOON_CONF)
+    # If loon/loon.conf already switched to our own /rules/v2/ output, skip mirroring self-hosted v2 URLs
+    # (keep mirroring local repo rules + any external upstream URLs to avoid circular self-fetch).
+    entries = [e for e in entries if "/rules/v2/" not in e["url"]]
     if not entries:
-        print("FAIL: No active [Remote Rule] entries found in loon/loon.conf", file=sys.stderr)
-        return 1
+        print("RULE MIRROR SKIP: all [Remote Rule] entries are already self-hosted /rules/v2/")
+        return 0
 
     prev_manifest = load_previous_manifest(args.cache_base_url)
     prev_rules_map = {
