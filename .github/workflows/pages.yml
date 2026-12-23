@@ -19,8 +19,10 @@ on:
       - "boxjs/**"
       - ".github/scripts/build_pages.py"
       - ".github/scripts/build_rule_mirrors.py"
+      - ".github/scripts/compile_rules_v2.py"
       - ".github/scripts/sync_qx_gallery.py"
       - ".github/workflows/pages.yml"
+      - "rules/compiler-spec.json"
   workflow_dispatch:
 
 permissions:
@@ -53,6 +55,7 @@ jobs:
           python3 .github/scripts/sync_qx_gallery.py
           python3 .github/scripts/build_pages.py --out dist/site
           python3 .github/scripts/build_rule_mirrors.py --out dist/site
+          python3 .github/scripts/compile_rules_v2.py --out dist/site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
