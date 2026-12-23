@@ -1,6 +1,9 @@
-name: Deploy Mobile Plugin Store (GitHub Pages)
+name: Deploy Mobile Plugin Store & Daily Rule Mirrors (GitHub Pages)
 
 on:
+  schedule:
+    # 每日 05:15 (UTC+8) 自动拉取、消毒并熔断发布 29 条自有规则镜像 + 监控上游归档仓库状态
+    - cron: "15 21 * * *"
   push:
     branches: [main]
     paths:
@@ -15,6 +18,7 @@ on:
       - "qx/baseline.conf"
       - "boxjs/**"
       - ".github/scripts/build_pages.py"
+      - ".github/scripts/build_rule_mirrors.py"
       - ".github/scripts/sync_qx_gallery.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -42,10 +46,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Sync QX Task Gallery & build static mobile plugin store
+      - name: Sync QX Task Gallery, build mobile store & daily sanitized rule mirrors
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 .github/scripts/sync_qx_gallery.py
           python3 .github/scripts/build_pages.py --out dist/site
+          python3 .github/scripts/build_rule_mirrors.py --out dist/site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
