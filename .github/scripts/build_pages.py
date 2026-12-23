@@ -75,11 +75,10 @@ PLUGIN_SUBGROUP_MAP: dict[str, str] = {
     "checkin/calshot-checkin": "travel-telecom",
     # tools: panel & diag
     "tools/loon-panel": "panel-diag",
+    "tools/node-xray": "panel-diag",
     "tools/dns-doctor": "panel-diag",
-    "tools/chatgpt-check": "panel-diag",
     "tools/loon-speedtest": "panel-diag",
     "tools/edge-preflight": "panel-diag",
-    "tools/ippure-check": "panel-diag",
     # tools: route & enhance
     "tools/apple-intelligence-route": "route-enhance",
     "tools/tg-redirect": "route-enhance",
@@ -183,7 +182,6 @@ def derive_loon_permissions(
 
 SUPERSEDED_BY_PANEL: dict[str, str] = {
     "tools/edge-preflight": "已整合进「随身全能网管台 (loon-panel)」，仅需独立长按单测时选用",
-    "tools/ippure-check": "出口纯净度探测已内置于「随身全能网管台 (loon-panel)」，仅需单测 IPPure 时选用",
 }
 
 
