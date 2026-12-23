@@ -48,6 +48,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Restore Tier-0 LKG source cache (per-source freeze fallback)
+        uses: actions/cache@v4
+        with:
+          path: .cache/tier0-lkg
+          key: tier0-lkg-${{ github.run_id }}
+          restore-keys: |
+            tier0-lkg-
+
       - name: Sync QX Task Gallery, build mobile store & daily sanitized rule mirrors
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,7 +63,7 @@ jobs:
           python3 .github/scripts/sync_qx_gallery.py
           python3 .github/scripts/build_pages.py --out dist/site
           python3 .github/scripts/build_rule_mirrors.py --out dist/site
-          python3 .github/scripts/compile_rules_v2.py --out dist/site
+          python3 .github/scripts/compile_rules_v2.py --out dist/site --cache-dir .cache/tier0-lkg
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

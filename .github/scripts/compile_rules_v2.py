@@ -25,6 +25,7 @@ import hashlib
 import io
 import ipaddress
 import json
+import os
 import re
 import sys
 import tarfile
@@ -36,6 +37,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 SPEC_PATH = ROOT / "rules" / "compiler-spec.json"
 LOON_UA = "Loon/1026 CFNetwork/3896.100.1.1.1 Darwin/27.0.0"
+DEFAULT_PREV_MANIFEST_URL = "https://linvireo.github.io/ios-pc/rules/v2/manifest.json"
+
+# 4:0 Roundtable Unanimous Hard Caps (NE 50MB guard without brittle per-domain memory weights)
+DEFAULT_LIMITS = {
+    "cn": {"max_total_rules": 30000, "max_total_bytes": 1_800_000},
+    "roam": {"max_total_rules": 8000, "max_total_bytes": 500_000},
+}
+# Delta Guard: fail-closed when a major ruleset drops sharply vs previous published manifest
+DEFAULT_DELTA_GUARD = {
+    "min_prev_rules": 100,
+    "default_max_drop_pct": 15.0,
+    "per_slug_max_drop_pct": {
+        "china-ip-bgp": 5.0,
+        "china-domain": 8.0,
+        "reject": 25.0,
+        "ai": 10.0,
+        "crypto": 10.0,
+        "payment": 10.0,
+    },
+}
 
 # Canonical Rule entry: (rtype, value) where rtype in {"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD"}
 RuleItem = tuple[str, str]
@@ -57,9 +78,36 @@ def http_get_bytes(url: str, timeout: int = 30, retries: int = 2) -> bytes:
     raise RuntimeError(f"Failed fetching {url}: {last_err}")
 
 
-def load_v2fly_tarball(url: str) -> dict[str, str]:
-    """Download v2fly/domain-list-community master tarball once and map `data/<name>` -> text."""
-    raw = http_get_bytes(url, timeout=45, retries=2)
+def fetch_source_with_lkg(
+    source_key: str,
+    url: str,
+    cache_dir: Path | None,
+    timeout: int = 30,
+    retries: int = 2,
+) -> tuple[bytes, bool, str]:
+    """Fetch source bytes; on transient upstream failure, fall back to Last-Known-Good (LKG) snapshot."""
+    cache_file = (cache_dir / f"{source_key}.bin") if cache_dir else None
+    try:
+        raw = http_get_bytes(url, timeout=timeout, retries=retries)
+        if not raw:
+            raise RuntimeError("empty upstream response")
+        if cache_file:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_bytes(raw)
+        return raw, False, hashlib.sha256(raw).hexdigest()[:16]
+    except Exception as exc:
+        if cache_file and cache_file.is_file() and cache_file.stat().st_size > 0:
+            raw = cache_file.read_bytes()
+            print(
+                f"WARN: source [{source_key}] fetch failed ({exc}); frozen to LKG snapshot ({len(raw)} bytes)",
+                file=sys.stderr,
+            )
+            return raw, True, hashlib.sha256(raw).hexdigest()[:16]
+        raise
+
+
+def load_v2fly_tarball_bytes(raw: bytes) -> dict[str, str]:
+    """Parse v2fly/domain-list-community tarball bytes and map `data/<name>` -> text."""
     files: dict[str, str] = {}
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tf:
         for member in tf.getmembers():
@@ -75,68 +123,89 @@ def load_v2fly_tarball(url: str) -> dict[str, str]:
     return files
 
 
+def load_v2fly_tarball(url: str) -> dict[str, str]:
+    """Download v2fly/domain-list-community master tarball once and map `data/<name>` -> text."""
+    return load_v2fly_tarball_bytes(http_get_bytes(url, timeout=45, retries=2))
+
+
 class V2FlyDAG:
     """Recursive expander for v2fly/domain-list-community data files with @attr semantics."""
 
     def __init__(self, files: dict[str, str]):
         self.files = files
         self._cache: dict[str, list[tuple[str, str, frozenset[str]]]] = {}
-        self.skipped_regexp = 0
+        self._regexp_seen: set[tuple[str, str]] = set()
+        self.cycles_detected: list[tuple[str, str]] = []
 
-    def _expand_raw(self, name: str, visiting: set[str]) -> list[tuple[str, str, frozenset[str]]]:
+    @property
+    def skipped_regexp(self) -> int:
+        return len(self._regexp_seen)
+
+    def _expand_raw(self, name: str, visiting: set[str]) -> tuple[list[tuple[str, str, frozenset[str]]], bool]:
+        """Return (items, tainted_by_cycle). Never memoize cycle-tainted partial results."""
         key = name.lower()
         if key in self._cache:
-            return self._cache[key]
+            return self._cache[key], False
         if key in visiting:
-            return []
+            return [], True
         if key not in self.files:
             raise RuntimeError(f"v2fly dataset not found in tarball: {name}")
 
         visiting.add(key)
+        tainted = False
         out: list[tuple[str, str, frozenset[str]]] = []
-        for raw_line in self.files[key].splitlines():
-            line = raw_line.split("#", 1)[0].strip()
-            if not line:
-                continue
-            tokens = line.split()
-            head = tokens[0]
-            attrs = frozenset(t[1:].lower() for t in tokens[1:] if t.startswith("@") and len(t) > 1)
+        try:
+            for raw_line in self.files[key].splitlines():
+                line = raw_line.split("#", 1)[0].strip()
+                if not line:
+                    continue
+                tokens = line.split()
+                head = tokens[0]
+                attrs = frozenset(t[1:].lower() for t in tokens[1:] if t.startswith("@") and len(t) > 1)
 
-            if head.startswith("include:"):
-                target = head[len("include:"):].strip().lower()
-                sub_items = self._expand_raw(target, visiting)
-                if attrs:
-                    # v2fly semantics: `include:foo @cn` selects items from foo having @cn
-                    for rtype, val, item_attrs in sub_items:
-                        if attrs.issubset(item_attrs):
-                            out.append((rtype, val, item_attrs))
+                if head.startswith("include:"):
+                    target = head[len("include:"):].strip().lower()
+                    if target in visiting:
+                        self.cycles_detected.append((key, target))
+                        tainted = True
+                        continue
+                    sub_items, sub_tainted = self._expand_raw(target, visiting)
+                    if sub_tainted:
+                        tainted = True
+                    if attrs:
+                        # v2fly semantics: `include:foo @cn` selects items from foo having @cn
+                        for rtype, val, item_attrs in sub_items:
+                            if attrs.issubset(item_attrs):
+                                out.append((rtype, val, item_attrs))
+                    else:
+                        out.extend(sub_items)
+                    continue
+
+                if head.startswith("regexp:"):
+                    self._regexp_seen.add((key, head))
+                    continue
+                if head.startswith("full:"):
+                    val = head[len("full:"):].strip().lower().lstrip(".")
+                    if val:
+                        out.append(("DOMAIN", val, attrs))
+                elif head.startswith("keyword:"):
+                    val = head[len("keyword:"):].strip().lower()
+                    if val:
+                        out.append(("DOMAIN-KEYWORD", val, attrs))
+                elif head.startswith("domain:"):
+                    val = head[len("domain:"):].strip().lower().lstrip(".")
+                    if val:
+                        out.append(("DOMAIN-SUFFIX", val, attrs))
                 else:
-                    out.extend(sub_items)
-                continue
+                    val = head.strip().lower().lstrip(".")
+                    if val and ":" not in val:
+                        out.append(("DOMAIN-SUFFIX", val, attrs))
+        finally:
+            visiting.discard(key)
 
-            if head.startswith("regexp:"):
-                self.skipped_regexp += 1
-                continue
-            if head.startswith("full:"):
-                val = head[len("full:"):].strip().lower().lstrip(".")
-                if val:
-                    out.append(("DOMAIN", val, attrs))
-            elif head.startswith("keyword:"):
-                val = head[len("keyword:"):].strip().lower()
-                if val:
-                    out.append(("DOMAIN-KEYWORD", val, attrs))
-            elif head.startswith("domain:"):
-                val = head[len("domain:"):].strip().lower().lstrip(".")
-                if val:
-                    out.append(("DOMAIN-SUFFIX", val, attrs))
-            else:
-                val = head.strip().lower().lstrip(".")
-                if val and ":" not in val:
-                    out.append(("DOMAIN-SUFFIX", val, attrs))
-
-        visiting.remove(key)
-        self._cache[key] = out
-        return out
+        if not tainted:
+            self._cache[key] = out
+        return out, tainted
 
     def query(self, expr: str) -> set[RuleItem]:
         """Resolve expression like `openai`, `apple@!cn`, `google@cn`, `geolocation-cn@!ads`."""
@@ -155,7 +224,7 @@ class V2FlyDAG:
         else:
             name = s
 
-        items = self._expand_raw(name, set())
+        items, _ = self._expand_raw(name, set())
         result: set[RuleItem] = set()
         for rtype, val, item_attrs in items:
             if attr_filter is None:
@@ -494,67 +563,190 @@ def run_canaries(spec: dict, profile: str, sim_inputs: list) -> tuple[int, list[
     return len(cases), failures
 
 
+def check_size_limits(profile: str, files: dict[str, str], stats: list[dict], spec: dict) -> tuple[int, int, list[str]]:
+    """Enforce simple, zero-calibration NE scale hard caps (total rules + total bytes)."""
+    limits = spec.get("limits", {}).get(profile) or DEFAULT_LIMITS.get(profile, {})
+    total_rules = sum(s["rules"] for s in stats)
+    total_bytes = sum(len(c.encode("utf-8")) for c in files.values())
+    failures: list[str] = []
+    max_rules = limits.get("max_total_rules")
+    max_bytes = limits.get("max_total_bytes")
+    if isinstance(max_rules, int) and total_rules > max_rules:
+        failures.append(f"[{profile}] total_rules={total_rules} exceeds hard cap max_total_rules={max_rules}")
+    if isinstance(max_bytes, int) and total_bytes > max_bytes:
+        failures.append(f"[{profile}] total_bytes={total_bytes} exceeds hard cap max_total_bytes={max_bytes}")
+    return total_rules, total_bytes, failures
+
+
+def check_delta_guard(
+    profile: str,
+    curr_stats: list[dict],
+    prev_manifest: dict | None,
+    spec: dict,
+) -> tuple[list[dict], list[str]]:
+    """Compare current ruleset counts against previous published manifest; trip fuse on sharp drops."""
+    if not prev_manifest:
+        return [], []
+    prev_profile = (prev_manifest.get("profiles") or {}).get(profile) or {}
+    prev_by_slug = {r["slug"]: int(r.get("rules", 0)) for r in (prev_profile.get("rulesets") or []) if "slug" in r}
+    dg_cfg = spec.get("delta_guard") or DEFAULT_DELTA_GUARD
+    min_prev = int(dg_cfg.get("min_prev_rules", 100))
+    default_max_drop = float(dg_cfg.get("default_max_drop_pct", 15.0))
+    per_slug = dg_cfg.get("per_slug_max_drop_pct") or {}
+
+    diffs: list[dict] = []
+    failures: list[str] = []
+    for s in curr_stats:
+        slug = s["slug"]
+        curr = int(s["rules"])
+        if slug not in prev_by_slug:
+            diffs.append({"slug": slug, "prev": None, "curr": curr, "delta": curr, "drop_pct": 0.0})
+            continue
+        prev = prev_by_slug[slug]
+        delta = curr - prev
+        drop_pct = ((prev - curr) / prev * 100.0) if prev > 0 and curr < prev else 0.0
+        diffs.append({"slug": slug, "prev": prev, "curr": curr, "delta": delta, "drop_pct": round(drop_pct, 2)})
+        if prev >= min_prev and delta < 0:
+            max_drop = float(per_slug.get(slug, default_max_drop))
+            if drop_pct > max_drop:
+                failures.append(
+                    f"[{profile}] Delta Guard tripped on {slug}: {prev} -> {curr} (-{drop_pct:.1f}% > max -{max_drop:.1f}%)"
+                )
+    return diffs, failures
+
+
+def load_prev_manifest(prev_path_or_url: str | None) -> dict | None:
+    if not prev_path_or_url:
+        return None
+    try:
+        if prev_path_or_url.startswith(("http://", "https://")):
+            raw = http_get_bytes(prev_path_or_url, timeout=15, retries=1)
+            return json.loads(raw.decode("utf-8"))
+        p = Path(prev_path_or_url)
+        if p.is_file():
+            return json.loads(p.read_text(encoding="utf-8-sig"))
+    except Exception as exc:
+        print(f"INFO: previous manifest unavailable ({exc}); skipping Delta Guard baseline", file=sys.stderr)
+    return None
+
+
+def write_step_summary(manifest: dict, diffs_by_profile: dict[str, list[dict]]) -> None:
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary_path:
+        return
+    lines = [
+        "### Tier-0 Rules v2 Compiler Summary",
+        f"- Built UTC: `{manifest['built_utc']}`",
+        f"- Frozen LKG sources: `{manifest.get('frozen_sources') or 'none'}`",
+        f"- DAG cycles detected: `{len(manifest.get('dag_cycles') or [])}`",
+        "",
+    ]
+    for profile, pmeta in (manifest.get("profiles") or {}).items():
+        lines.append(
+            f"#### Profile `{profile}` — {pmeta['total_rules']} rules "
+            f"({pmeta['total_bytes']:,} B, folded={pmeta['trie_folded_total']}, canaries={pmeta['canaries_passed']})"
+        )
+        diffs = diffs_by_profile.get(profile) or []
+        if diffs:
+            lines.append("| Ruleset | Prev | Curr | Delta |")
+            lines.append("| --- | ---: | ---: | ---: |")
+            for d in diffs:
+                if d["delta"] != 0 or d["prev"] is None:
+                    prev_s = "-" if d["prev"] is None else str(d["prev"])
+                    delta_s = f"+{d['delta']}" if d["delta"] > 0 else str(d["delta"])
+                    lines.append(f"| `{d['slug']}` | {prev_s} | {d['curr']} | {delta_s} |")
+        lines.append("")
+    with open(summary_path, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Compile Tier-0 truth sources into CN & Roam Loon rulesets with canary gate")
     ap.add_argument("--spec", default=str(SPEC_PATH), help="Path to compiler-spec.json")
     ap.add_argument("--out", default="dist/site", help="Output site root (writes under <out>/rules/v2/)")
+    ap.add_argument("--cache-dir", default="", help="Optional LKG snapshot directory for per-source freeze fallback")
+    ap.add_argument(
+        "--prev-manifest",
+        default=DEFAULT_PREV_MANIFEST_URL,
+        help="Previous manifest path or URL for Delta Guard (pass empty string to disable)",
+    )
     args = ap.parse_args()
 
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8-sig"))
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     t0 = time.perf_counter()
+    cache_dir = Path(args.cache_dir).resolve() if args.cache_dir else None
 
     sources = spec["sources"]
-    v2fly_files = load_v2fly_tarball(sources["v2fly_tarball"])
+    source_hashes: dict[str, str] = {}
+    frozen_sources: list[str] = []
+
+    v2_raw, v2_frozen, v2_sha = fetch_source_with_lkg("v2fly_tarball", sources["v2fly_tarball"], cache_dir, timeout=45, retries=2)
+    source_hashes["v2fly_tarball"] = v2_sha
+    if v2_frozen:
+        frozen_sources.append("v2fly_tarball")
+    v2fly_files = load_v2fly_tarball_bytes(v2_raw)
     dag = V2FlyDAG(v2fly_files)
+
     ip_source_keys = {rs.get("ip_source") for rs in spec.get("rulesets", []) if rs.get("phase") == "ip"}
     ext_texts: dict[str, str] = {}
     for k, u in sources.items():
         if k == "v2fly_tarball":
             continue
-        raw_b = http_get_bytes(u, timeout=25, retries=2)
+        raw_b, is_frozen, sha = fetch_source_with_lkg(k, u, cache_dir, timeout=25, retries=2)
+        source_hashes[k] = sha
+        if is_frozen:
+            frozen_sources.append(k)
         # Strict UTF-8 decoding for BGP/CIDR sources so corrupted bytes fail closed instead of dropping routes
         ext_texts[k] = raw_b.decode("utf-8-sig", errors="strict" if k in ip_source_keys else "replace")
 
+    prev_manifest = load_prev_manifest(args.prev_manifest)
     out_v2 = Path(args.out).resolve() / "rules" / "v2"
     manifest: dict = {
         "schema_version": 2,
         "built_utc": built_at,
+        "source_hashes": source_hashes,
+        "frozen_sources": frozen_sources,
         "v2fly_datasets_loaded": len(v2fly_files),
         "v2fly_regexp_skipped": 0,
+        "dag_cycles": [],
         "profiles": {},
     }
 
-    # Phase 1: compile & run Fail-Closed canaries for ALL profiles before writing any output files
-    staged_outputs: dict[str, tuple[dict[str, str], list[dict], int]] = {}
+    # Phase 1: compile & run Fail-Closed gates (Canaries + Scale Hard Caps + Delta Guard) before writing any output
+    staged_outputs: dict[str, tuple[dict[str, str], list[dict], int, int, int]] = {}
+    diffs_by_profile: dict[str, list[dict]] = {}
     all_failures: list[str] = []
     for profile in ("cn", "roam"):
         files, stats, sim_inputs = compile_profile(spec, profile, dag, ext_texts, built_at)
-        canary_total, failures = run_canaries(spec, profile, sim_inputs)
-        if failures:
-            all_failures.extend(failures)
-        else:
-            staged_outputs[profile] = (files, stats, canary_total)
+        canary_total, c_fail = run_canaries(spec, profile, sim_inputs)
+        total_rules, total_bytes, s_fail = check_size_limits(profile, files, stats, spec)
+        diffs, d_fail = check_delta_guard(profile, stats, prev_manifest, spec)
+        diffs_by_profile[profile] = diffs
+        all_failures.extend(c_fail + s_fail + d_fail)
+        if not (c_fail or s_fail or d_fail):
+            staged_outputs[profile] = (files, stats, canary_total, total_rules, total_bytes)
 
     manifest["v2fly_regexp_skipped"] = dag.skipped_regexp
+    manifest["dag_cycles"] = [f"{a}->{b}" for a, b in dag.cycles_detected]
 
     if all_failures:
-        print(f"FAIL: Canary verification failed ({len(all_failures)} failure(s)):", file=sys.stderr)
+        print(f"FAIL: Compile v2 gate blocked publish ({len(all_failures)} failure(s)):", file=sys.stderr)
         for f in all_failures:
             print("  -", f, file=sys.stderr)
         return 1
 
-    # Phase 2: all profiles passed canaries — commit files & manifest atomically
-    for profile, (files, stats, canary_total) in staged_outputs.items():
+    # Phase 2: all profiles passed every gate — commit files & manifest atomically
+    for profile, (files, stats, canary_total, total_rules, total_bytes) in staged_outputs.items():
         pdir = out_v2 / profile
         pdir.mkdir(parents=True, exist_ok=True)
         for fname, content in files.items():
             (pdir / fname).write_text(content, encoding="utf-8")
-        total_rules = sum(s["rules"] for s in stats)
         total_folded = sum(s.get("trie_folded", 0) for s in stats)
         manifest["profiles"][profile] = {
             "ruleset_count": len(stats),
             "total_rules": total_rules,
+            "total_bytes": total_bytes,
             "trie_folded_total": total_folded,
             "canaries_passed": f"{canary_total}/{canary_total}",
             "rulesets": stats,
@@ -562,13 +754,14 @@ def main() -> int:
 
     out_v2.mkdir(parents=True, exist_ok=True)
     (out_v2 / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_step_summary(manifest, diffs_by_profile)
     elapsed = time.perf_counter() - t0
     cn_m = manifest["profiles"]["cn"]
     roam_m = manifest["profiles"]["roam"]
     print(
-        f"COMPILE V2 PASS ({elapsed:.2f}s, v2fly_datasets={len(v2fly_files)}): "
-        f"CN={cn_m['ruleset_count']} files / {cn_m['total_rules']} rules (folded={cn_m['trie_folded_total']}, canaries={cn_m['canaries_passed']}) | "
-        f"ROAM={roam_m['ruleset_count']} files / {roam_m['total_rules']} rules (folded={roam_m['trie_folded_total']}, canaries={roam_m['canaries_passed']})"
+        f"COMPILE V2 PASS ({elapsed:.2f}s, v2fly_datasets={len(v2fly_files)}, frozen={len(frozen_sources)}): "
+        f"CN={cn_m['ruleset_count']} files / {cn_m['total_rules']} rules ({cn_m['total_bytes']:,}B, folded={cn_m['trie_folded_total']}, canaries={cn_m['canaries_passed']}) | "
+        f"ROAM={roam_m['ruleset_count']} files / {roam_m['total_rules']} rules ({roam_m['total_bytes']:,}B, folded={roam_m['trie_folded_total']}, canaries={roam_m['canaries_passed']})"
     )
     return 0
 
