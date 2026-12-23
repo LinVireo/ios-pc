@@ -1,5 +1,5 @@
 #!name = 林夕公益站 (k40) 双号错峰签到+砍树
-#!desc = 免MITM 灵犀双账号签到、砍树与免费补签
+#!desc = 免MITM 林夕双账号签到、砍树与免费补签
 # 说明: 免 MITM、零验证码：支持双账号独立出口策略隔离与固定 device_id、Token 自动续期、灵台 800 免费体力砍树（自动分解白/绿/蓝装保紫橙）、近 3 天智能接桥补签（仅花免费额度保连签，绝不扣活跃度）、每日签到与免费抽奖券自动消耗。
 #!author = LinVireo
 #!homepage = https://github.com/LinVireo/ios-pc

@@ -6,13 +6,13 @@
 
 | 资源 | 说明 | 入口 |
 | --- | --- | --- |
-| [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **56 项**默认关闭插件（32 项上游精选 + 12 项去广告与 12 项工具；独立轻版 `edge-preflight` 已整合进全能控制面，按需单装） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
+| [Loon 主配置](loon/loon.conf) | 按官方 14 段规范整理，预置多订阅聚合筛选、业务隔离策略组与 **13 项**默认关闭插件（7 项上游精选基石 + 6 项本仓工具底座；所有具体 App 去广告与签到统一通过下方随身装机商店按需单装） | [Loon 一键导入](https://www.nsloon.com/openloon/import?sub=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Floon.conf) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/loon.conf) |
 | [QX 基线配置](qx/baseline.conf) | Quantumult X 1.9.1+ 低内存高稳基线（与 Loon 同源同步六大核心规则、IPv6 兜底、双 IP-DoH、**17 项**默认关闭本仓重写与 5 项交互诊断注释位） | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/baseline.conf) |
 | [QX 任务库 (Gallery)](qx/gallery.json) | 收录全部 33 项任务（26 项签到 + 7 项工具与节点交互诊断），支持 Quantumult X 1.0.29+ 官方一键导入 Task Gallery（自动关联抓包 addons） | [QX 一键导入](https://quantumult.app/x/open-app/ui?module=gallery&type=task&action=add&content=%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Fqx%2Fgallery.json%22%5D) · [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/qx/gallery.json) |
 | 随身装机商店 (GitHub Pages) | 24 小时免电脑手机一键搜索/看源码，支持 Loon 与 QX 双端一键导入 | [打开装机站](https://linvireo.github.io/ios-pc/) |
 | [BoxJs 凭据订阅](boxjs/ios-pc.boxjs.json) | 手机端直接查看、备份或一键清空 6 套抓包重放签到的已存请求，免电脑重置凭据 | [Raw](https://raw.githubusercontent.com/LinVireo/ios-pc/main/boxjs/ios-pc.boxjs.json) |
 
-- **Loon 用法**：导入主配置后，在 App「插件」页按需开启对应开关即可，**无需重复点下方去广告与工具的单独导入**；关闭状态的插件不会加载规则，也不会触发 MitM 解密。下方「定时签到」未挂入主配置，按需单装。
+- **Loon 用法**：主配置仅预置 **13 项基石底座**（全部默认关闭，导入后按需开启）；具体 App 去广告、扩展工具与定时签到全部按需通过 [随身装机商店](https://linvireo.github.io/ios-pc/) 或下方清单一键单装，零冗余零内存浪费。
 - **版本与 MitM**：Loon 插件统一使用 3.5.1 (983)+ 新版 Rewrite / Script 语法。除标注「免 MITM」的项目外，其余均需开启 MitM 并信任本地 CA 证书（Loon 建议同时开启 `MitM over HTTP/2`）。
 - **Quantumult X 用法**：点击 `QX` 打开对应 `.snippet` 按需引入。若片段内同时包含 `host, ..., reject` 分流规则或定时任务，请分别归入 `[filter_local]`、`[rewrite_remote]` 与 `[task_local]`；参数类脚本通过本机 `$prefs`（或配合 BoxJs）填写键值。
 
