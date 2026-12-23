@@ -56,6 +56,12 @@ jobs:
           restore-keys: |
             tier0-lkg-
 
+      - name: Check if 1st day of month (UTC+8) for Dead Man's Switch heartbeat
+        id: check_month_day
+        run: |
+          DAY=$(TZ=Asia/Shanghai date +%d)
+          echo "is_first_day=$([ "$DAY" = "01" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Sync QX Task Gallery, build mobile store & daily sanitized rule mirrors
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -64,6 +70,27 @@ jobs:
           python3 .github/scripts/build_pages.py --out dist/site
           python3 .github/scripts/build_rule_mirrors.py --out dist/site
           python3 .github/scripts/compile_rules_v2.py --out dist/site --cache-dir .cache/tier0-lkg
+
+      - name: Monthly Dead Man's Switch heartbeat (optional Bark APNs if secret BARK_KEY is set)
+        if: github.event_name == 'schedule' && steps.check_month_day.outputs.is_first_day == 'true'
+        env:
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+        run: |
+          python3 - << 'EOF'
+          import json, os, urllib.parse, urllib.request
+          from pathlib import Path
+          key = (os.environ.get("BARK_KEY") or "").strip()
+          if not key:
+              print("INFO: secrets.BARK_KEY not configured; skipping monthly Dead Man's Switch heartbeat")
+              raise SystemExit(0)
+          m = json.loads(Path("dist/site/rules/v2/manifest.json").read_text(encoding="utf-8"))
+          cn = m["profiles"]["cn"]
+          body = f"云端规则编译存活 | CN={cn['total_rules']}条 ({cn['canaries_passed']}) | frozen={len(m.get('frozen_sources') or [])}"
+          payload = json.dumps({"title": "[IOS-OPS 月度心跳] 规则引擎存活", "body": body, "group": "ios-ops", "level": "passive"}, ensure_ascii=False).encode("utf-8")
+          req = urllib.request.Request(f"https://api.day.app/{urllib.parse.quote(key, safe='')}", data=payload, headers={"Content-Type": "application/json; charset=utf-8"}, method="POST")
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print("BARK HEARTBEAT HTTP", r.status)
+          EOF
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
