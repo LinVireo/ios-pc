@@ -10,8 +10,8 @@
 #!date = 2026-12-21
 
 [General]
+# 注：主配置 [General] real-ip 已覆盖 *.apple.com 与 *.push.apple.com；本插件仅补充中文 Siri 直连所必需的 guzzoni.apple.com skip-proxy，不再全量覆写主配置 real-ip
 skip-proxy = guzzoni.apple.com
-real-ip = guzzoni.apple.com, *.guzzoni.apple.com, *.siri.apple.com, dejavu.apple.com, sequoia.apple.com, *.smoot.apple.com, *.push.apple.com
 
 [Rule]
 # 1. 中文 Siri 与普通话来电筛选直连（真实 IP 防转写/语音失灵）

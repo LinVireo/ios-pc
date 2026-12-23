@@ -1,0 +1,29 @@
+#!name = 网页防强制跳 App (零JS)
+#!desc = 零 JS 纯重写：拦截知乎、B站、小红书、贴吧、CSDN 与微博手机网页版的 App 唤起/下载引导脚本与接口，不触碰登录与正文数据，让 Safari 直接阅读全文；0 脚本、0 内存增量
+#!author = LinVireo
+
+# 1. 知乎手机网页（仅抓 m.zhihu.com 与静态唤端 JS，零 MITM 重叠）
+^https?:\/\/m\.zhihu\.com\/api\/v4\/(?:mweb\/)?(?:appview|open_app|launch_app) url reject-200
+^https?:\/\/static\.zhihu\.com\/heifetz\/[^?\s#]*(?:openapp|app_banner|download_guide)[^?\s#]*\.js url reject
+
+# 2. B站手机网页
+^https?:\/\/api\.bilibili\.com\/x\/web-interface\/(?:wbi\/)?(?:m\/)?(?:openapp|app_download|callapp) url reject-200
+^https?:\/\/s1\.hdslb\.com\/bfs\/static\/[^?\s#]*(?:openapp|callapp|download-bar)[^?\s#]*\.js url reject
+
+# 3. 小红书手机网页
+^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/web\/v1\/(?:open_app|app_guide|download_banner) url reject-200
+^https?:\/\/fe-static\.xhscdn\.com\/[^?\s#]*(?:callapp|openapp|download-guide)[^?\s#]*\.js url reject
+
+# 4. 百度贴吧 / 百度搜索手机页
+^https?:\/\/tb1\.bdstatic\.com\/[^?\s#]*(?:callapp|openapp|tb_download|invoke)[^?\s#]*\.js url reject
+^https?:\/\/m\.baidu\.com\/(?:static\/)?[^?\s#]*(?:callapp|invokeapp|openbox)[^?\s#]*\.js url reject
+
+# 5. CSDN 手机网页
+^https?:\/\/g\.csdnimg\.cn\/[^?\s#]*(?:openapp|callapp|download-app|app-guide)[^?\s#]*\.js url reject
+^https?:\/\/csdnimg\.cn\/[^?\s#]*(?:openapp|callapp|app_download)[^?\s#]*\.js url reject
+
+# 6. 微博手机网页
+^https?:\/\/m\.weibo\.cn\/api\/(?:config\/openapp|launch\/app) url reject-200
+^https?:\/\/h5\.sinaimg\.cn\/[^?\s#]*(?:callapp|openapp|download-banner)[^?\s#]*\.js url reject
+
+hostname = m.zhihu.com, static.zhihu.com, api.bilibili.com, s1.hdslb.com, edith.xiaohongshu.com, fe-static.xhscdn.com, tb1.bdstatic.com, m.baidu.com, g.csdnimg.cn, csdnimg.cn, m.weibo.cn, h5.sinaimg.cn

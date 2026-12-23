@@ -39,9 +39,9 @@
 
 ---
 
-## 网络诊断与工具（14）
+## 网络诊断与工具（15）
 
-> 以下 14 项工具中，12 项已预置在 `loon/loon.conf`（默认关闭）；`edge-preflight`（已整合进全能控制面）与 `pulse-uploader`（手机脉冲回传）为独立单装项。
+> 以下 15 项工具中，6 项核心底座已预置在 `loon/loon.conf`（默认关闭），其余均可通过随身装机商店按需一键单装。
 
 | 插件 | 说明 | 导入 |
 | --- | --- | --- |
@@ -55,6 +55,7 @@
 | [Safari 谷歌搜索重定向](loon/plugins/tools/google-rewrite.lpx) | 将 `google.cn` / `g.cn` 重定向至 `www.google.com` 并保留路径参数（纯重写，零 JS） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fgoogle-rewrite.lpx) · [QX](qx/rewrites/tools/google-rewrite.snippet) |
 | [Telegram 第三方客户端跳转](loon/plugins/tools/tg-redirect.lpx) | 将 `t.me`/`telegram.me`/`telegram.dog` 外链本地 302 跳转至指定 Telegram 客户端（Loon 支持下拉选 `tg`/`sg`/`turrit`/`ime`/`ng`/`lingo`；纯重写，零 JS） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Ftg-redirect.lpx) · [QX](qx/rewrites/tools/tg-redirect.snippet) |
 | [分享链接隐私去追踪](loon/plugins/tools/url-tracking-clean.lpx) | 本地 302 剥离 B站/YouTube/X/知乎/小红书/淘宝天猫/网易云分享链接中的 `spm`/`vd_source`/`si`/`utm_*`/`userid` 等追踪指纹，保留业务参数与小红书 `xsec_token`（纯重写，零 JS） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Furl-tracking-clean.lpx) · [QX](qx/rewrites/tools/url-tracking-clean.snippet) |
+| [网页防强制跳 App](loon/plugins/tools/web-anti-app-jump.lpx) | 零 JS 拦截知乎/B站/小红书/贴吧/CSDN/微博手机网页版 App 唤起与下载引导接口，不触碰正文与登录，让 Safari 直接阅读全文 | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fweb-anti-app-jump.lpx) · [QX](qx/rewrites/tools/web-anti-app-jump.snippet) |
 | [随身本地控制面](loon/plugins/tools/loon-panel.lpx) | 全能随身网管台：本地拦截 `http://loon.panel/` 提供大按钮控制台（后台静默切模式、网页内一键三合一预检、网络时光机最近 10 次切网基线）、`/menu.json` 动态快捷指令菜单及长按节点三合一预检（免 MITM、零密钥） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Floon-panel.lpx) · [QX](qx/rewrites/tools/loon-panel.snippet) |
 | [智能网络环境联动](loon/plugins/tools/network-auto-switch.lpx) | 按 Wi-Fi SSID / 蜂窝自动切换运行模式与策略组，支持切网节点探活与 Failover（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fnetwork-auto-switch.lpx) |
 | [DNS 全景体检 (DNS Doctor)](loon/plugins/tools/dns-doctor.lpx) | 调用 Loon 原生 `$dns.query` 与本地 GeoIP/ASN 库并发对比 Default/System/DoH/DoH3/DoQ 延迟与污染（免 MITM） | [Loon](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FLinVireo%2Fios-pc%2Fmain%2Floon%2Fplugins%2Ftools%2Fdns-doctor.lpx) |
