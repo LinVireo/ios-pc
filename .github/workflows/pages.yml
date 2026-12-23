@@ -92,6 +92,24 @@ jobs:
               print("BARK HEARTBEAT HTTP", r.status)
           EOF
 
+      - name: Alert via Bark APNs on build or Delta Guard failure
+        if: failure()
+        env:
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+        run: |
+          python3 - << 'EOF'
+          import json, os, urllib.parse, urllib.request
+          key = (os.environ.get("BARK_KEY") or "").strip()
+          if not key:
+              raise SystemExit(0)
+          run_url = f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+          body = f"云端规则编译或门禁阻断，请查看日志：{run_url}"
+          payload = json.dumps({"title": "[IOS-OPS P0] GitHub Pages 构建失败", "body": body, "group": "ios-ops", "level": "timeSensitive"}, ensure_ascii=False).encode("utf-8")
+          req = urllib.request.Request(f"https://api.day.app/{urllib.parse.quote(key, safe='')}", data=payload, headers={"Content-Type": "application/json; charset=utf-8"}, method="POST")
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print("BARK FAILURE ALERT HTTP", r.status)
+          EOF
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
