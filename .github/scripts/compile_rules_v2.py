@@ -21,6 +21,7 @@ Pipeline:
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import io
 import ipaddress
@@ -359,14 +360,15 @@ class LoonRouteSimulator:
 
     def __init__(self, ordered_sets: list[tuple[str, str, str, list[tuple[str, str]]]]):
         # Each entry: (slug, phase, policy, rules)
-        self.domain_sets: list[tuple[str, str, set[str], set[str], list[str]]] = []
+        self.domain_sets: list[tuple[str, str, set[str], set[str], list[str], list[str]]] = []
         self.ip_sets: list[tuple[str, str, list[ipaddress.IPv4Network | ipaddress.IPv6Network]]] = []
         for slug, phase, policy, rules in ordered_sets:
             if phase == "domain":
                 exact = {v for rt, v in rules if rt == "DOMAIN"}
                 suffix = {v for rt, v in rules if rt == "DOMAIN-SUFFIX"}
                 kw = [v for rt, v in rules if rt == "DOMAIN-KEYWORD"]
-                self.domain_sets.append((slug, policy, exact, suffix, kw))
+                wc = [v for rt, v in rules if rt == "DOMAIN-WILDCARD"]
+                self.domain_sets.append((slug, policy, exact, suffix, kw, wc))
             else:
                 nets = [ipaddress.ip_network(v, strict=False) for _, v in rules]
                 self.ip_sets.append((slug, policy, nets))
@@ -375,11 +377,14 @@ class LoonRouteSimulator:
         h = host.lower().strip(".")
         parts = h.split(".")
         candidate_suffixes = [".".join(parts[i:]) for i in range(len(parts))]
-        for slug, policy, exact, suffix, kw in self.domain_sets:
+        for slug, policy, exact, suffix, kw, wc in self.domain_sets:
             if h in exact:
                 return policy, slug
             for cs in candidate_suffixes:
                 if cs in suffix:
+                    return policy, slug
+            for pat in wc:
+                if fnmatch.fnmatchcase(h, pat):
                     return policy, slug
             for k in kw:
                 if k in h:
@@ -491,6 +496,8 @@ def compile_profile(
                 deduped.add((rt, val))
 
             folded, trie_dropped = trie_fold_domains(deduped)
+            wildcards = sorted({w.lower().strip() for w in rs.get("extra_wildcards", []) if w.strip()})
+            emitted_rules: list[RuleItem] = list(folded) + [("DOMAIN-WILDCARD", w) for w in wildcards]
             for rt, val in folded:
                 if rt == "DOMAIN":
                     claimed_exact.add(val)
@@ -499,18 +506,20 @@ def compile_profile(
 
             lines = [
                 f"# ios-pc v2 Tier-0 compiled ruleset: {slug} (profile={profile})",
-                f"# policy: {policy} | phase: domain | built_utc: {built_at}",
-                f"# rules: {len(folded)} | trie_folded: {trie_dropped} | cross_dedup: {cross_dedup} | cdn_guard: {dropped_cdn} | excl: {dropped_excl + dropped_protect}",
-            ] + [f"{rt},{val}" for rt, val in folded]
+                f"# policy: {policy} | phase: domain | intent: {rs.get('intent', 'route')} | built_utc: {built_at}",
+                f"# rules: {len(emitted_rules)} | trie_folded: {trie_dropped} | wildcards: {len(wildcards)} | cross_dedup: {cross_dedup} | cdn_guard: {dropped_cdn} | excl: {dropped_excl + dropped_protect}",
+            ] + [f"{rt},{val}" for rt, val in emitted_rules]
             content = "\n".join(lines) + "\n"
             rendered_files[f"{slug}.list"] = content
-            sim_inputs.append((slug, "domain", policy, folded))
+            sim_inputs.append((slug, "domain", policy, emitted_rules))
             stats_list.append(
                 {
                     "slug": slug,
                     "phase": "domain",
                     "policy": policy,
-                    "rules": len(folded),
+                    "intent": rs.get("intent", "route"),
+                    "qx_downgrade": rs.get("qx_downgrade"),
+                    "rules": len(emitted_rules),
                     "trie_folded": trie_dropped,
                     "cross_dedup": cross_dedup,
                     "sanitized_dropped": dropped_cdn + dropped_excl + dropped_protect,
@@ -660,6 +669,37 @@ def write_step_summary(manifest: dict, diffs_by_profile: dict[str, list[dict]]) 
         fh.write("\n".join(lines) + "\n")
 
 
+def emit_qx_ruleset(loon_content: str, qx_downgrade: str | None = None) -> tuple[str, int]:
+    """One-source dual-target emitter: convert compiled Loon ruleset text into native Quantumult X filter syntax."""
+    qx_map = {
+        "DOMAIN": "host",
+        "DOMAIN-SUFFIX": "host-suffix",
+        "DOMAIN-KEYWORD": "host-keyword",
+        "DOMAIN-WILDCARD": "host-wildcard",
+        "IP-CIDR": "ip-cidr",
+        "IP-CIDR6": "ip6-cidr",
+    }
+    out_lines: list[str] = []
+    if qx_downgrade:
+        out_lines.append(f"# QX explicit downgrade: Loon intent mapped to force-policy={qx_downgrade}")
+    count = 0
+    for raw in loon_content.splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            out_lines.append(raw.replace("Loon", "Quantumult X") if s.startswith("#") else raw)
+            continue
+        parts = [p.strip() for p in s.split(",")]
+        head = parts[0].upper()
+        if head in qx_map and len(parts) >= 2:
+            # Preserve QX-compatible payload (policy is injected via filter_remote force-policy=)
+            qx_head = qx_map[head]
+            val = parts[1]
+            extra = [p for p in parts[2:] if p.lower() == "no-resolve"]
+            out_lines.append(",".join([qx_head, val] + extra))
+            count += 1
+    return "\n".join(out_lines) + "\n", count
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Compile Tier-0 truth sources into CN & Roam Loon rulesets with canary gate")
     ap.add_argument("--spec", default=str(SPEC_PATH), help="Path to compiler-spec.json")
@@ -736,12 +776,22 @@ def main() -> int:
             print("  -", f, file=sys.stderr)
         return 1
 
-    # Phase 2: all profiles passed every gate — commit files & manifest atomically
+    # Phase 2: all profiles passed every gate — commit Loon + QX dual-target files & manifest atomically
+    qx_total_files = 0
     for profile, (files, stats, canary_total, total_rules, total_bytes) in staged_outputs.items():
         pdir = out_v2 / profile
         pdir.mkdir(parents=True, exist_ok=True)
+        stats_by_file = {f"{s['slug']}.list": s for s in stats}
         for fname, content in files.items():
             (pdir / fname).write_text(content, encoding="utf-8")
+            # Emit native Quantumult X dual-target lists under rules/v2/qx/ (from canonical cn profile)
+            if profile == "cn":
+                qx_dir = out_v2 / "qx"
+                qx_dir.mkdir(parents=True, exist_ok=True)
+                qx_down = (stats_by_file.get(fname) or {}).get("qx_downgrade")
+                qx_txt, _ = emit_qx_ruleset(content, qx_downgrade=qx_down)
+                (qx_dir / fname).write_text(qx_txt, encoding="utf-8")
+                qx_total_files += 1
         total_folded = sum(s.get("trie_folded", 0) for s in stats)
         manifest["profiles"][profile] = {
             "ruleset_count": len(stats),
@@ -751,6 +801,7 @@ def main() -> int:
             "canaries_passed": f"{canary_total}/{canary_total}",
             "rulesets": stats,
         }
+    manifest["qx_dual_target_files"] = qx_total_files
 
     out_v2.mkdir(parents=True, exist_ok=True)
     (out_v2 / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
