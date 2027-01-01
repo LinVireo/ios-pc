@@ -1,0 +1,38 @@
+#!name = 拼多多底栏与弹窗净化
+#!desc = 精简拼多多底栏并净化弹窗推荐
+# 说明: 精简拼多多底栏为首页/聊天/我的，净化弹窗与顶部推荐（适用 v8.29.0）。
+#!author = 怎么肥事 (Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 去广告
+#!date = 2026-12-16
+
+[Rule]
+DOMAIN, titan.pinduoduo.com, REJECT
+DOMAIN, titan-mt.pinduoduo.com, REJECT
+IP-CIDR, 81.69.105.47/32, REJECT, no-resolve
+IP-CIDR, 81.69.104.17/32, REJECT, no-resolve
+IP-CIDR, 81.69.104.33/32, REJECT, no-resolve
+IP-CIDR, 81.69.204.21/32, REJECT, no-resolve
+IP-CIDR, 81.69.105.56/32, REJECT, no-resolve
+IP-CIDR, 81.69.116.33/32, REJECT, no-resolve
+IP-CIDR, 49.235.102.145/32, REJECT, no-resolve
+IP-CIDR, 49.235.102.190/32, REJECT, no-resolve
+IP-CIDR, 49.235.102.235/32, REJECT, no-resolve
+IP-CIDR, 111.231.130.223/32, REJECT, no-resolve
+IP-CIDR, 212.129.232.162/32, REJECT, no-resolve
+IP-CIDR, 111.231.95.17/32, REJECT, no-resolve
+IP-CIDR, 183.194.214.14/32, REJECT, no-resolve
+IP-CIDR, 183.194.214.20/32, REJECT, no-resolve
+IP-CIDR, 183.194.214.21/32, REJECT, no-resolve
+IP-CIDR, 117.185.244.145/32, REJECT, no-resolve
+
+[Script]
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(\/refresh)?\?/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js") with requires_body=true, tag="拼多多底栏净化", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg"
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/(aquarius|flow)\/hungary\/(window\/)?global\// then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js") with requires_body=true, tag="拼多多全局弹窗净化", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg"
+response if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/growth\/nagato\/app\/index\/gather/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js") with requires_body=true, tag="拼多多横幅净化", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/59/ef/8759ef70-c24c-7779-dc29-56e3768f8ebf/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/256x256bb.jpg"
+
+[Mitm]
+hostname = api.pinduoduo.com

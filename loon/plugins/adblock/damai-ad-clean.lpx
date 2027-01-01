@@ -1,0 +1,16 @@
+#!name = 大麦精简
+#!desc = 零JS 移除大麦开屏广告
+# 说明: 零 JS 纯重写：移除大麦开屏广告（源自 Surge yisaings/damai.sgmodule）。
+#!author = yisaings (Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/36/08/f8/3608f805-a263-acdf-8693-ba8c4f457320/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/256x256bb.jpg
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 去广告
+#!date = 2026-12-17
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/youku-crm-product\.youku\.com\/adm-creative-manage\// then reject_dict(200)
+
+[Mitm]
+hostname = youku-crm-product.youku.com

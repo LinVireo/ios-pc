@@ -1,0 +1,6 @@
+# 个人精准拦截黑名单（纯类型与值，不含策略名）
+# 保持克制，大规模去广告列表交给上游成熟规则集
+
+# --- 常见无用上报 ---
+DOMAIN,app-measurement.com
+DOMAIN-SUFFIX,crashlytics.com

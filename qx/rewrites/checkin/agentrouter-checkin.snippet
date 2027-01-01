@@ -1,0 +1,14 @@
+# AgentRouter 每日签到 - Quantumult X 任务片段（2027-01-01 重写，免 MITM）
+# 站点按北京时间 00:00 重置；登录响应 checked_in 恒为 true 不可信，脚本以 /api/log/self?type=4
+# 当日「每日签到成功，增加额度 ＄25.000000 额度」日志为到账唯一凭证，再读 /api/user/self 余额。
+# 配置持久化键（BoxJs 或 $prefs.setValueForKey）：
+#   agentrouter_accounts   必填，精确登录用户名:密码（分号分隔）或 JSON 数组 [{"user":"u@x.com","password":"p","name":"GitHub"}]
+#                          （可选 name 作为通知昵称；不填时按 github_/linuxdo_ 登录名或登录返回 username 自动识别 GitHub / Linux.do）
+#   agentrouter_jitter_max 可选，第 2 号起随机等待上限秒数，默认 30（0 关闭）
+#   agentrouter_notify     可选，true 时定时成功也推送简报，默认 false（正常静默；失败/进 probation 分组/手动立即签到均必推）
+#   agentrouter_origin     可选，自定义站点 origin（仅允许 https 的 agentrouter.org / air-outer.com 及其子域）
+# 全部请求 "auto-cookie": false 并在脚本内按号维护 Cookie Jar，正确拆分 Loon/QX 逗号合并的 Set-Cookie。
+# 强烈建议在主配置 [filter_local] 加：DOMAIN,ps.air-outer.com,direct
+# （代理出口 IP 易触发阿里云 WAF 200 HTML 挑战页；默认域名顺序为 ps.air-outer.com -> agentrouter.org，遇 WAF/网络/5xx 自动切换）
+# 将下方任务行加入 [task_local]：
+5 12 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/agentrouter-checkin.js, tag=AgentRouter每日签到, img-url=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/agentrouter.png, enabled=true

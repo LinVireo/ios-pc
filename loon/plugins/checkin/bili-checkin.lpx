@@ -1,0 +1,24 @@
+#!name = B站每日签到
+#!desc = 免MITM B站每日签到、分享与可选投币；扫码后自动轮询存登录态，Cookie 到期自动免扫码续期
+# 说明: 免 MITM 证书：支持扫码登录（长按「B站扫码登录」出码后自动轮询保存）或手动填写 Cookie（仅存本机）；登录态到期自动用 refresh_token 免扫码续期。每日自动完成任务检查、分享(+5经验)与可选投币。
+#!author = zhiaon (v1.2.2, Loon v2 port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+auto = switch, true, type=boolean, tag = 开启自动签到, desc = 控制每日定时任务启停
+cron = input, "13 8 * * *", type=string, tag = 定时表达式(非整点), desc = 每天自动执行签到的 Cron（默认 08:13）
+share = switch, true, type=boolean, tag = 自动分享视频, desc = 分享任务未完成时自动分享一个热门视频 (+5 经验)
+coin = select, 0, 1, 2, type=number, tag = 自动投币数量, desc = 0 不投币；1 或 2 会真实消耗账号硬币
+notifyFail = switch, true, type=boolean, tag = 失败时发送通知, desc = 登录失效或网络异常时弹窗提醒
+cookie = input, "", type=string, tag = 手动Cookie(可选), desc = 留空则使用扫码登录保存的本机登录态；需含 SESSDATA 与 bili_jct
+
+[Script]
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", {${auto}, ${share}, ${coin}, ${notifyFail}, ${cookie}}) with enable=${auto}, timeout=60, tag="B站自动签到", img_url="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.jpg"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "scan|true|true|0||true|true|") with timeout=60, img_url="qrcode.viewfinder.system", tag="B站扫码登录"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "manual|true|true|0||true|false|") with timeout=60, img_url="checkmark.seal.fill.system", tag="B站立即签到"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/bili-checkin.js", "status|true|true|0||true|false|") with timeout=30, img_url="info.circle.system", tag="B站签到状态"

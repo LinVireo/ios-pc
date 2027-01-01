@@ -1,0 +1,20 @@
+#!name = 老百姓大药房小程序签到
+#!desc = 手动签到一次捕获请求体，后续每日定时自动签到
+#!author = 怎么肥事 (Loon port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Category_Medical.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭以节省日常内存；首次捕获凭据或凭据失效时手动开启一次，抓完即关
+cron = input, "1 0 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 1 0 * * *
+
+[Script]
+request if ${url} ~= /^https:\/\/mall\.lbxcn\.com\/mall\/scc-point-member\/crm-api\/bonus\/sign-in/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/lkxdyf-checkin.js") with enable=${capture}, requires_body=true, tag="老百姓大药房捕获参数", img_url="https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Category_Medical.png"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/lkxdyf-checkin.js") with timeout=30, tag="老百姓大药房小程序签到", img_url="https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Category_Medical.png"
+
+[Mitm]
+hostname = mall.lbxcn.com

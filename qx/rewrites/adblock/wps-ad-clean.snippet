@@ -1,0 +1,8 @@
+#!name = WPS 去推广
+#!desc = 移除 WPS 营销活动与稻壳推广（仅解密 tiance/docer-api 推广域，不触碰账号/VIP/购买接口）
+#!author = yisaings (QX port by LinVireo)
+
+^https:\/\/tiance\.wps\.cn\/dce\/exec\/api\/(market\/activity|resource\/display|precise\/activity) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js
+^https:\/\/docer-api\.wps\.cn\/deliver\/(topic\/v1\/rec|meta\/v1\/rec|meta\/v2\/rec) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/wps-ad-clean.js
+
+hostname = tiance.wps.cn, docer-api.wps.cn

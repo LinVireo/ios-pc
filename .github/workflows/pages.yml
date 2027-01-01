@@ -1,0 +1,130 @@
+name: Deploy Mobile Plugin Store & Daily Rule Mirrors (GitHub Pages)
+
+on:
+  schedule:
+    # 每日 05:15 (UTC+8) 自动拉取、消毒并熔断发布 29 条自有规则镜像 + 监控上游归档仓库状态
+    - cron: "15 21 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "loon/plugins/**"
+      - "loon/assets/**"
+      - "loon/rules/**"
+      - "qx/rewrites/**"
+      - "qx/rules/**"
+      - "rules/src/**"
+      - "scripts/**"
+      - "loon/loon.conf"
+      - "qx/baseline.conf"
+      - "boxjs/**"
+      - ".github/scripts/build_pages.py"
+      - ".github/scripts/build_rule_mirrors.py"
+      - ".github/scripts/compile_rules_v2.py"
+      - ".github/scripts/sync_qx_gallery.py"
+      - ".github/workflows/pages.yml"
+      - "rules/compiler-spec.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore Tier-0 LKG source cache (per-source freeze fallback)
+        uses: actions/cache@v4
+        with:
+          path: .cache/tier0-lkg
+          key: tier0-lkg-${{ github.run_id }}
+          restore-keys: |
+            tier0-lkg-
+
+      - name: Check if 1st day of month (UTC+8) for Dead Man's Switch heartbeat
+        id: check_month_day
+        run: |
+          DAY=$(TZ=Asia/Shanghai date +%d)
+          echo "is_first_day=$([ "$DAY" = "01" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Sync QX Task Gallery, build mobile store & daily sanitized rule mirrors
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 .github/scripts/sync_qx_gallery.py
+          python3 .github/scripts/build_pages.py --out dist/site
+          python3 .github/scripts/build_rule_mirrors.py --out dist/site
+          python3 .github/scripts/compile_rules_v2.py --out dist/site --cache-dir .cache/tier0-lkg
+
+      - name: Monthly Dead Man's Switch heartbeat (optional Bark APNs if secret BARK_KEY is set)
+        if: github.event_name == 'schedule' && steps.check_month_day.outputs.is_first_day == 'true'
+        env:
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+        run: |
+          python3 - << 'EOF'
+          import json, os, urllib.parse, urllib.request
+          from pathlib import Path
+          key = (os.environ.get("BARK_KEY") or "").strip()
+          if not key:
+              print("INFO: secrets.BARK_KEY not configured; skipping monthly Dead Man's Switch heartbeat")
+              raise SystemExit(0)
+          m = json.loads(Path("dist/site/rules/v2/manifest.json").read_text(encoding="utf-8"))
+          cn = m["profiles"]["cn"]
+          body = f"云端规则编译存活 | CN={cn['total_rules']}条 ({cn['canaries_passed']}) | frozen={len(m.get('frozen_sources') or [])}"
+          payload = json.dumps({"title": "[IOS-OPS 月度心跳] 规则引擎存活", "body": body, "group": "ios-ops", "level": "passive"}, ensure_ascii=False).encode("utf-8")
+          req = urllib.request.Request(f"https://api.day.app/{urllib.parse.quote(key, safe='')}", data=payload, headers={"Content-Type": "application/json; charset=utf-8"}, method="POST")
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print("BARK HEARTBEAT HTTP", r.status)
+          EOF
+
+      - name: Alert via Bark APNs on build or Delta Guard failure
+        if: failure()
+        env:
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+        run: |
+          python3 - << 'EOF'
+          import json, os, urllib.parse, urllib.request
+          key = (os.environ.get("BARK_KEY") or "").strip()
+          if not key:
+              raise SystemExit(0)
+          run_url = f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+          body = f"云端规则编译或门禁阻断，请查看日志：{run_url}"
+          payload = json.dumps({"title": "[IOS-OPS P0] GitHub Pages 构建失败", "body": body, "group": "ios-ops", "level": "timeSensitive"}, ensure_ascii=False).encode("utf-8")
+          req = urllib.request.Request(f"https://api.day.app/{urllib.parse.quote(key, safe='')}", data=payload, headers={"Content-Type": "application/json; charset=utf-8"}, method="POST")
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print("BARK FAILURE ALERT HTTP", r.status)
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

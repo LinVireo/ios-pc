@@ -1,0 +1,28 @@
+#!name = 拼多多底栏与弹窗净化
+#!desc = 精简拼多多底栏为首页/聊天/我的，净化弹窗与顶部推荐（v8.29.0）
+#!author = 怎么肥事 (synced by LinVireo)
+
+host, titan.pinduoduo.com, reject
+host, titan-mt.pinduoduo.com, reject
+ip-cidr, 81.69.105.47/32, reject
+ip-cidr, 81.69.104.17/32, reject
+ip-cidr, 81.69.104.33/32, reject
+ip-cidr, 81.69.204.21/32, reject
+ip-cidr, 81.69.105.56/32, reject
+ip-cidr, 81.69.116.33/32, reject
+ip-cidr, 49.235.102.145/32, reject
+ip-cidr, 49.235.102.190/32, reject
+ip-cidr, 49.235.102.235/32, reject
+ip-cidr, 111.231.130.223/32, reject
+ip-cidr, 212.129.232.162/32, reject
+ip-cidr, 111.231.95.17/32, reject
+ip-cidr, 183.194.214.14/32, reject
+ip-cidr, 183.194.214.20/32, reject
+ip-cidr, 183.194.214.21/32, reject
+ip-cidr, 117.185.244.145/32, reject
+
+^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(\/refresh)?\? url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js
+^https:\/\/api\.pinduoduo\.com\/api\/(aquarius|flow)\/hungary\/(window\/)?global\/ url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js
+^https:\/\/api\.pinduoduo\.com\/api\/growth\/nagato\/app\/index\/gather url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/pinduoduo-ad-clean.js
+
+hostname = api.pinduoduo.com

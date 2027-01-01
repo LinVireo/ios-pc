@@ -1,0 +1,21 @@
+#!name = 莱充签到与视频分享任务
+#!desc = 莱充小程序每日签到与视频分享任务
+# 说明: 自动捕获并刷新莱充小程序登录态，每日定时完成签到、视频与分享任务
+#!author = 怎么肥事 (Loon port by LinVireo)
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/EasyCharge.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 签到
+#!date = 2026-12-16
+
+[Argument]
+capture = switch, false, type=boolean, tag = 抓包开关, desc = 默认关闭以节省日常内存；首次捕获凭据或凭据失效时手动开启一次，抓完即关
+cron = input, "45 8 * * *", type=string, tag = 定时任务 (Cron), desc = 默认 45 8 * * *
+
+[Script]
+request if ${url} ~= /^https:\/\/saas\.laichon\.com\/api\/app\/.*/ then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js") with enable=${capture}, tag="莱充捕获凭据", img_url="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/EasyCharge.png"
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/laichong-checkin.js") with timeout=180, tag="莱充签到与视频分享任务", img_url="https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/EasyCharge.png"
+
+[Mitm]
+hostname = saas.laichon.com

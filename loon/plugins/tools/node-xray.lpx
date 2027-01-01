@@ -1,0 +1,20 @@
+#!name = 节点全科 X 光诊断 (Node X-Ray)
+#!desc = 免MITM 长按节点一站式查纯净度、AI与DNS对照
+# 说明: 免 MITM、零常驻内存：合并并替代原 IPPure 纯净度检测与 ChatGPT 可用性检测。在 Loon 长按任意节点/策略组（含双跳代理链），3 秒内并发输出出口 IP/ASN/住宅风控评分（IPPure 失败自动降级 Cloudflare Trace + 本地离线库）、ChatGPT/OpenAI API/Claude/Gemini 连通矩阵、Loon Build 988+ $dns.query 落点观测对照与分组准入建议。
+#!author = LinVireo
+#!homepage = https://github.com/LinVireo/ios-pc
+#!icon = https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/brand-icon-512.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 节点检测
+#!date = 2026-12-23
+
+[Argument]
+CheckPurity = switch, true, tag = 出口身份与纯净度, desc = 探测 IPPure 住宅/原生/风控评分（不可用时自动降级 CF Trace + 离线 ASN）
+CheckAI = switch, true, tag = AI 风控与连通矩阵, desc = 并发轻测 ChatGPT（网页/会话/API）、Claude 与 Gemini 可用性
+CheckDNS = switch, true, tag = DNS 与落点对照, desc = 调用 Loon Build 988+ $dns.query 对照解析地与出口地（仅报观测差异）
+MaskIP = switch, false, tag = 脱敏显示出口 IP, desc = 开启后隐藏出口 IP、DNS IP 及链路中的地址末段，便于截图分享
+TimeoutMs = input, 5500, type=number, tag = 单项探测超时 (ms), desc = 毫秒，范围 2000~10000，默认 5500
+
+[Script]
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/node-xray.js", {${CheckPurity}, ${CheckAI}, ${CheckDNS}, ${MaskIP}, ${TimeoutMs}}) with timeout=20, img_url="waveform.path.ecg.rectangle.system", tag="节点全科X光诊断"

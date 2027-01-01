@@ -1,0 +1,23 @@
+#!name = AgentRouter 每日签到
+#!desc = 登录签到领每日 $25 额度，按北京时间当日到账日志实锤核验，不再只看 checked_in
+#!author = LinVireo
+#!homepage = https://agentrouter.org
+#!icon = https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/agentrouter.png
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 签到
+#!date = 2027-01-01
+
+[Argument]
+enable = switch, true, type=boolean, tag = 启用定时签到, desc = 控制每日定时签到启停（不影响下方立即签到）
+accounts = input, "", type=string, tag = 账号(用户名:密码), desc = 用户名:密码（多号分号分隔，密码含冒号也可）或 JSON 数组（可用 name 指定昵称；github_/linuxdo_ 登录名或登录返回的渠道名自动标为 GitHub / Linux.do）
+cron = input, "5 12 * * *", type=string, tag = 每日执行时间, desc = 默认每天 12:05（站点按北京时间 00:00 重置），设备按本地时区调度
+jitter_max = input, 30, type=number, tag = 账号间隔上限(秒), desc = 定时跑多个号时第 2 号起随机等待 0~N 秒，0 为不等待；手动立即签到不等待
+notify = switch, false, type=boolean, tag = 推送成功通知, desc = 开启后定时成功也推简报；关闭时正常静默（仍写日志/脉冲）。失败、掉 probation 分组、手动立即签到一律必推
+
+[Rule]
+DOMAIN,ps.air-outer.com,DIRECT
+
+[Script]
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/agentrouter-checkin.js", {${accounts}, ${jitter_max}, ${notify}}) with enable=${enable}, timeout=300, tag="AgentRouter 每日签到", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/agentrouter.png"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/agentrouter-checkin.js", {${accounts}, ${jitter_max}, ${notify}}) with timeout=300, tag="AgentRouter 立即签到", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/agentrouter.png"

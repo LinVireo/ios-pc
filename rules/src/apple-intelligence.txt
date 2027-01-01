@@ -1,0 +1,18 @@
+# Apple Intelligence PCC 隐私云计算与区域准入（QX filter_remote 同源规则源）
+# 由 tools/sync_rules.py 编译生成 loon/rules/apple-intelligence.list 与 qx/rules/apple-intelligence.list
+# 注意：中文 Siri 直连域（guzzoni/siri/dejavu/sequoia/smoot.apple.com）需按需在 [filter_local] 与 dns_exclusion_list 直连
+
+DOMAIN,gspe1-ssl.ls.apple.com
+DOMAIN,api-siri-prod.apple.com
+DOMAIN-SUFFIX,issuer.apple.com
+DOMAIN-SUFFIX,ropes.apple.com
+DOMAIN,mask-api.icloud.com
+DOMAIN,mask.icloud.com
+DOMAIN,mask-h2.icloud.com
+DOMAIN,ss-cleanup-proxy-prod.us-east-1m.app.apple.com
+DOMAIN-SUFFIX,app.apple.com
+DOMAIN-SUFFIX,apple-relay.apple.com
+DOMAIN-SUFFIX,apple-relay.cloudflare.com
+DOMAIN-SUFFIX,apple-relay.fastly-edge.com
+DOMAIN-SUFFIX,apple-relay.akamaized.net
+DOMAIN-SUFFIX,cp4.cloudflare.com

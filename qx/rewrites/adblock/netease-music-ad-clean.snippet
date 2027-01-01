@@ -1,0 +1,17 @@
+#!name = 网易云音乐去广告 v2
+#!desc = 拦截网易云 9.5.x 开屏广告、运营商免流弹窗与会员投放卡（注：首页 AES+gzip 加密响应清洗脚本依赖 Loon 专属 $utils.ungzip 与 binary_body_mode，QX 侧已保留全部域名拒连与零 JS reject-dict 拦截规则）
+#!author = zbsdsb (QX port by LinVireo)
+
+host, iadmusicmat.music.126.net, reject
+host, iadmusicmatvideo.music.126.net, reject
+host, iadmat.nosdn.127.net, reject
+host, iadmatapk.nosdn.127.net, reject
+host, iad.g.163.com, reject
+host, iad.service.163.org, reject
+host, bdlog.tanx.com, reject
+
+^https?:\/\/(ipv4|interface[139]?)\.music\.163\.com\/x?e?api\/ad(?:\/|\?|$) url reject-dict
+^https?:\/\/(ipv4|interface[139]?)\.music\.163\.com\/x?e?api\/sp\/flow\/popup url reject-dict
+^https?:\/\/(ipv4|interface[139]?)\.music\.163\.com\/x?e?api\/delivery\/(batch-deliver|deliver) url reject-dict
+
+hostname = ipv4.music.163.com, interface.music.163.com, interface1.music.163.com, interface3.music.163.com, interface9.music.163.com

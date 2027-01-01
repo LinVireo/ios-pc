@@ -1,0 +1,9 @@
+# Siri 大模型 (SiriLLM) - Quantumult X 重写片段
+# 上游来源: Rabbit-Spec/Surge (baby v1.6.0)
+# 说明: 在「iOS 设置 → 千问 → 反馈与申诉」打开可视化配置页填写中转地址/密钥；QX 暂不支持画图二进制回传，文本问答/写作/视觉/设置页可用。
+
+hostname = prod-yabuli.qianwen.com, oauth2-open.qianwen.com
+
+^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[^\/]+\/)?responses(?:\?.*)?$ url script-request-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/siri-llm/SiriLLM.request.js
+^https:\/\/oauth2-open\.qianwen\.com\/gateway\/oauth2\/me(?:\?.*)?$ url script-request-header https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/siri-llm/SiriLLM.account.js
+^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$ url script-request-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/tools/siri-llm/SiriLLM.web.js

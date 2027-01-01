@@ -1,0 +1,4 @@
+# Generated from rules/src/geoip-cn.txt — DO NOT EDIT DIRECTLY
+# 大陆 GeoIP 最终直连兜底（仅挂在 Loon [Remote Rule] 最末尾，绝不写入本地 [Rule] 以免抢跑海外规则）
+# 由 tools/sync_rules.py 编译生成 loon/rules/geoip-cn.list 与 qx/rules/geoip-cn.list
+geoip, CN, direct

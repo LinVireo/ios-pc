@@ -1,0 +1,7 @@
+#!name = 微信读书精简
+#!desc = 去除底部小红点、阅读页小圈子提示、评论分享数字与发现流推广卡片（源自 Surge Maasea/WeRead.sgmodule）
+#!author = Maasea (QX port by LinVireo)
+
+^https:\/\/i\.weread\.qq\.com\/(book\/(reading[sS]tat|chapterReview)|user\/profile|groups\/readerEntrance|review\/list|mobileSync) url script-response-body https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/adblock/weread-clean.js
+
+hostname = i.weread.qq.com

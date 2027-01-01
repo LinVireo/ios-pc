@@ -1,0 +1,10 @@
+# ChatFlowsAI 站内每日签到 - Quantumult X 任务片段（2027-01-01 重写，免 MITM）
+# 仅做站内 /api/checkin 签到（不含 Telegram 机器人任务）；每天北京时间 12:00 重置，默认 12:05 执行。
+# 配置持久化键（BoxJs 或 $prefs.setValueForKey）：
+#   chatflowsai_accounts    必填，邮箱:密码（分号或换行分隔，按首个冒号切分兼容密码含冒号）
+#                           或 JSON 数组 [{"email":"a@example.com","password":"pass1","name":"可选昵称"}]
+#   chatflowsai_jitter_max  可选，第 2 号起随机等待上限秒数，默认 45（0 关闭；兼容旧键 jitter_max）
+#   chatflowsai_notify      可选，true 时定时成功也推送简报，默认 false（正常静默；失败/手动补签异常均必推）
+# 全部请求固定 iPhone Safari UA（非浏览器 UA 会被 Cloudflare 1010 拦截）并关闭 auto-cookie。
+# 将下方任务行加入 [task_local]：
+5 12 * * * https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/chatflowsai-checkin.js, tag=ChatFlowsAI每日签到, img-url=https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/chatflowsai.jpg, enabled=true

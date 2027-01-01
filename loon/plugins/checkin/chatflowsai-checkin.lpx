@@ -1,0 +1,20 @@
+#!name = ChatFlowsAI 每日签到
+#!desc = 站内每日签到领额度（以接口 amount 为准），每天北京时间 12:00 重置后回读 status 确认到账；仅站内签到，不含 Telegram 任务
+#!author = LinVireo
+#!homepage = https://ai.chatflowsai.com/checkin/
+#!icon = https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/chatflowsai.jpg
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!tag = 签到
+#!date = 2027-01-01
+
+[Argument]
+accounts = input, "", type=string, tag = 账号(邮箱:密码), desc = 邮箱:密码（多号分号分隔，按首个冒号切分兼容密码含冒号）或 JSON 数组（可用 name 指定昵称、node 指定节点）；保留原有参数名，原位更新插件不会清空已填账号
+cron = input, "5 12 * * *", type=string, tag = 每日执行时间, desc = 默认每天 12:05（站点按北京时间 12:00 重置周期），设备按本地时区调度
+jitter_max = input, 45, type=number, tag = 账号间隔上限(秒), desc = 定时跑多个号时第 2 号起随机等待 0~N 秒，0 为不等待；手动立即签到不等待
+notify = switch, false, type=boolean, tag = 推送成功通知, desc = 开启后定时成功推简报；关闭时正常静默（仍写 KV 报告与脉冲）。失败、异常或手动「立即签到」一律必推
+enable = switch, true, type=boolean, tag = 启用定时签到, desc = 控制每日定时签到启停（不影响下方手动立即签到）
+
+[Script]
+cron ${cron} then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/chatflowsai-checkin.js", {${accounts}, ${jitter_max}, ${notify}}) with enable=${enable}, timeout=300, tag="ChatFlowsAI 多账号签到", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/chatflowsai.jpg"
+generic then script("https://raw.githubusercontent.com/LinVireo/ios-pc/main/scripts/checkin/chatflowsai-checkin.js", {${accounts}, ${jitter_max}, ${notify}}) with timeout=300, tag="ChatFlowsAI 立即签到", img_url="https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/assets/chatflowsai.jpg"

@@ -1,0 +1,32 @@
+name: Public CI & Rules Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-and-rules-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run public CI guardrails (privacy + rules sync + Loon/QX gates)
+        run: python3 .github/scripts/public_ci.py check
