@@ -29,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 LOON_CONF = ROOT / "loon" / "loon.conf"
 REPO_RAW_PREFIX = "https://raw.githubusercontent.com/LinVireo/ios-pc/main/"
+PAGES_RAW_PREFIX = "https://linvireo.github.io/ios-pc/raw/"
 DEFAULT_CACHE_BASE = "https://linvireo.github.io/ios-pc/rules/mirror"
 UA = "Loon/1026 CFNetwork/3896.100.1.1.1 Darwin/27.0.0"
 
@@ -88,6 +89,7 @@ CANONICAL_SLUGS: dict[str, str] = {
     "https://raw.githubusercontent.com/Repcz/Tool/X/Loon/Rules/ChinaDomain.list": "china-domain",
     "https://ruleset.skk.moe/List/ip/telegram.conf": "telegram-ip",
     "https://raw.githubusercontent.com/LinVireo/ios-pc/main/loon/rules/geoip-cn.list": "geoip-cn",
+    "https://linvireo.github.io/ios-pc/raw/loon/rules/geoip-cn.list": "geoip-cn",
 }
 
 # Verified false-positive / cross-contamination domains stripped during daily mirror build
@@ -323,9 +325,10 @@ def build_one(
     slug = entry["slug"]
     prev_count = int(prev_rules_map.get(slug, 0) or 0)
 
-    # Local repo rules are read straight from workspace (zero external latency)
-    if url.startswith(REPO_RAW_PREFIX):
-        rel = url[len(REPO_RAW_PREFIX):]
+    # Local repo rules are read straight from workspace (zero external latency & avoids Pages cold-start 404)
+    local_prefix = next((p for p in (REPO_RAW_PREFIX, PAGES_RAW_PREFIX) if url.startswith(p)), None)
+    if local_prefix:
+        rel = url[len(local_prefix):]
         local_file = ROOT / rel
         if not local_file.is_file():
             raise RuntimeError(f"Local repo rule file missing: {local_file}")
