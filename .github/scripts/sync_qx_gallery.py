@@ -55,13 +55,31 @@ def normalize_task_config(raw_cfg: str, icon_url: str) -> str:
     return cfg
 
 
+def load_public_excludes(root: Path = ROOT) -> list[str]:
+    layout_path = root / "tools" / "repo" / "layout.json"
+    if not layout_path.is_file():
+        return []
+    try:
+        data = json.loads(layout_path.read_text(encoding="utf-8"))
+        return [str(x) for x in ((data.get("public_export") or {}).get("exclude") or [])]
+    except Exception:
+        return []
+
+
+def is_excluded(rel: str, excludes: list[str]) -> bool:
+    return any((r.endswith("/") and rel.startswith(r)) or rel == r for r in excludes)
+
+
 def build_gallery(root: Path = ROOT) -> dict[str, object]:
     tasks: list[dict[str, str]] = []
     seen_configs: set[str] = set()
     rewrites_dir = root / "qx" / "rewrites"
+    excludes = load_public_excludes(root)
 
     for snp in sorted(rewrites_dir.rglob("*.snippet")):
         rel = snp.relative_to(root).as_posix()
+        if is_excluded(rel, excludes):
+            continue
         rel_sub = snp.relative_to(rewrites_dir).with_suffix("").as_posix()
         txt = snp.read_text(encoding="utf-8", errors="ignore")
         icon_url = read_lpx_icon(rel_sub, root)
