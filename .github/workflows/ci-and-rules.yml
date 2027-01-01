@@ -18,7 +18,7 @@ jobs:
   sync-and-check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout PR/branch head
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -28,5 +28,71 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run public CI guardrails (privacy + rules sync + Loon/QX gates)
-        run: python3 .github/scripts/public_ci.py check
+      - name: Run public CI from TRUSTED base main (anti-tamper on PRs)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            git fetch origin "$BASE_REF" --depth=1
+            TRUSTED_DIR=$(mktemp -d)
+            trap 'rm -rf "$TRUSTED_DIR"' EXIT
+            if git cat-file -e "origin/${BASE_REF}:.github/scripts/public_ci.py" 2>/dev/null; then
+              git show "origin/${BASE_REF}:.github/scripts/public_ci.py" > "$TRUSTED_DIR/public_ci.py"
+              if git cat-file -e "origin/${BASE_REF}:.github/scripts/privacy_rules.py" 2>/dev/null; then
+                git show "origin/${BASE_REF}:.github/scripts/privacy_rules.py" > "$TRUSTED_DIR/privacy_rules.py"
+              fi
+              echo "Running trusted base (${BASE_REF}) public_ci.py against PR workspace..."
+              PYTHONPATH="$TRUSTED_DIR" python3 - "$TRUSTED_DIR/public_ci.py" <<'PYEOF'
+          import importlib.util, pathlib, sys
+          script_path = pathlib.Path(sys.argv[1])
+          sys.path.insert(0, str(script_path.parent))
+          spec = importlib.util.spec_from_file_location("trusted_public_ci", script_path)
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          # Force ROOT to current PR checkout so trusted checker inspects PR files
+          mod.ROOT = pathlib.Path.cwd()
+          mod.RULES_SRC = mod.ROOT / "rules" / "src"
+          mod.LOON_RULES = mod.ROOT / "loon" / "rules"
+          mod.QX_RULES = mod.ROOT / "qx" / "rules"
+          mod.LOON_CONF = mod.ROOT / "loon" / "loon.conf"
+          mod.QX_CONF = mod.ROOT / "qx" / "baseline.conf"
+          mod.cmd_check()
+          PYEOF
+            fi
+          fi
+          # Also run head public_ci.py so new stricter checks on the PR itself are exercised
+          python3 .github/scripts/public_ci.py check
+
+      - name: Independent Gitleaks v8.30.1 secret scan (SHA-256 verified, trusted base config)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          GL_VER="8.30.1"
+          GL_SHA="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          TMPD=$(mktemp -d)
+          trap 'rm -rf "$TMPD"' EXIT
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GL_VER}/gitleaks_${GL_VER}_linux_x64.tar.gz" -o "$TMPD/gitleaks.tgz"
+          echo "${GL_SHA}  $TMPD/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$TMPD/gitleaks.tgz" -C "$TMPD" gitleaks
+          chmod +x "$TMPD/gitleaks"
+
+          # On PRs, prefer trusted base .gitleaks.toml so a PR cannot weaken allowlists to sneak secrets in
+          CFG_ARGS=()
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ] && git cat-file -e "origin/${BASE_REF}:.gitleaks.toml" 2>/dev/null; then
+            git show "origin/${BASE_REF}:.gitleaks.toml" > "$TMPD/trusted.gitleaks.toml"
+            CFG_ARGS=(--config "$TMPD/trusted.gitleaks.toml")
+          elif [ -f ".gitleaks.toml" ]; then
+            CFG_ARGS=(--config ".gitleaks.toml")
+          fi
+
+          # Scan working tree (all files regardless of git history) + PR commit range
+          "$TMPD/gitleaks" dir . "${CFG_ARGS[@]}" --no-banner --redact --exit-code 1
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            "$TMPD/gitleaks" git . "${CFG_ARGS[@]}" --log-opts="origin/${BASE_REF}..HEAD" --no-banner --redact --exit-code 1
+          else
+            "$TMPD/gitleaks" git . "${CFG_ARGS[@]}" --no-banner --redact --exit-code 1
+          fi

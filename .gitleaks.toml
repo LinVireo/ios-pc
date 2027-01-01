@@ -1,0 +1,42 @@
+# Gitleaks configuration for LinVireo/ios-pc (and local pre-commit/pre-push scans).
+# RE2-compatible (no lookahead/lookbehind). Extends built-in gitleaks rules + custom raw-hex/crypto rules.
+
+title = "ios-pc gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "ios-raw-rsa-hex-literal"
+description = "Raw hex RSA/asymmetric key literal (>=64 hex chars assigned to key/modulus/exponent var)"
+regex = '''(?i)\b[A-Z0-9_]*(?:PRIV(?:ATE)?|DEC_D|DEC_N|ENC_N|RSA_?[A-Z0-9_]*|PRIVATE_EXPONENT|V2_DEC|V2_ENC|MODULUS)[A-Z0-9_]*\s*[:=]\s*['"`]([0-9a-fA-F]{64,})['"`]'''
+secretGroup = 1
+keywords = ["dec_d", "dec_n", "enc_n", "rsa", "priv", "modulus", "v2_dec", "v2_enc"]
+
+[[rules]]
+id = "ios-hardcoded-crypto-key"
+description = "Hardcoded symmetric/signing key or salt literal"
+regex = '''(?i)\b(?:AES|DES|SM4|RSA|HMAC|SIGN|ENCRYPT|DECRYPT|CIPHER|PRIV|PRIVATE|APP)_?(?:KEY|SECRET|IV|SALT|PRIV|D|N)\s*[:=]\s*['"`]([A-Za-z0-9+/=_-]{16,})['"`]'''
+secretGroup = 1
+entropy = 3.2
+keywords = ["aes", "sm4", "sign", "hmac", "secret", "cipher", "salt", "encrypt", "decrypt", "appsecret", "app_secret"]
+  [[rules.allowlists]]
+  regexes = ['''(?i)^(?:example|dummy|test|placeholder|redacted)''']
+
+# Temporary allowlist for 5 legacy community check-in protocol constants queued for Step 8 triage
+# (scoped to exact file path + rule; removing/migrating Step 8 scripts lets us delete this block).
+[[allowlists]]
+description = "Legacy community check-in protocol constants pending Step 8 triage (no RSA private keys or user tokens)"
+paths = [
+  '''(?:^|[\\/])(?:shared[\\/])?scripts[\\/]checkin[\\/](?:gqsh|mixc|pingme|wetalk|wxnwhchd)-checkin\.js$''',
+]
+rules = ["generic-api-key", "ios-raw-rsa-hex-literal", "ios-hardcoded-crypto-key"]
+
+[[allowlists]]
+description = "Scanner test fixtures and regex definitions"
+paths = [
+  '''(?:^|[\\/])tools[\\/]tests[\\/](?:golden-evals|incident-guards|repo-boundary)\.test\.mjs$''',
+  '''(?:^|[\\/])\.github[\\/]scripts[\\/](?:public_ci|privacy_rules)\.py$''',
+  '''(?:^|[\\/])tools[\\/]sanitize_har\.py$''',
+  '''(?:^|[\\/])docs[\\/]loon-official[\\/]''',
+]

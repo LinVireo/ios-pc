@@ -19,6 +19,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from privacy_rules import (  # noqa: E402
+    SELF_PATTERN_FILES,
+    SHARED_SECRET_PATTERNS,
+    read_text_lossy,
+    scan_text_lines,
+)
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 RULES_SRC = ROOT / "rules" / "src"
 LOON_RULES = ROOT / "loon" / "rules"
@@ -59,36 +67,13 @@ EXPECTED_LOON_SECTIONS = [
     "[Plugin]", "[MITM]",
 ]
 
-PUBLIC_SCAN_DIRS = ("loon", "qx", "rules", "scripts", "boxjs", "intent", "policy", "evals", "memory", ".github")
-PUBLIC_SCAN_FILES = ("README.md",)
+PUBLIC_SCAN_EXCLUDE_DIRS: frozenset[str] = frozenset({
+    ".git", "dist", ".cache", "node_modules", "__pycache__",
+    "local", "tools", "shared", "ql", "docs", "archive", ".agents", ".pi", ".claude", ".cursor",
+})
 
-PRIVACY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("CA private key (ca-p12)", re.compile(r"(?im)^\s*ca-p12\s*=\s*\S+")),
-    ("CA passphrase", re.compile(r"(?im)^\s*ca-passphrase\s*=\s*\S+")),
-    ("Base64 PKCS12 blob", re.compile(r"MII[A-Za-z0-9+/=]{40,}")),
-    ("Tailscale auth-key", re.compile(r"tskey-auth-[A-Za-z0-9_-]{12,}")),
-    ("Private tailnet hostname", re.compile(r"(?i)tail[a-f0-9]{6,}\.ts\.net")),
-    ("Private sync domain", re.compile(r"(?i)sync\.0xlin\.uk")),
-    ("URnetwork hosted proxy host", re.compile(r"(?i)\.bringyour\.com\b")),
-    ("PEM private key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
-    ("OpenAI/Anthropic key", re.compile(r"\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{24,}\b")),
-    ("GitHub PAT", re.compile(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}\b")),
-    ("NVIDIA key", re.compile(r"\bnvapi-[A-Za-z0-9_-]{20,}\b")),
-    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b")),
-    ("Subscription token query", re.compile(r"(?i)https?://(?!example\.com\b)[^/\s]+/[^\s,]*[?&]token=[A-Za-z0-9._-]{8,}")),
-    (
-        "Raw RSA/asymmetric key hex literal",
-        re.compile(
-            r"""(?i)\b[A-Z0-9_]*(?:PRIV(?:ATE)?|DEC_D|DEC_N|ENC_N|RSA_?[A-Z0-9_]*|PRIVATE_EXPONENT|V2_DEC|V2_ENC)[A-Z0-9_]*\s*[:=]\s*['"`][0-9a-fA-F]{64,}['"`]"""
-        ),
-    ),
-    (
-        "Hardcoded crypto/signing key literal",
-        re.compile(
-            r"""(?i)\b(?:AES|DES|RSA|HMAC|SIGN|ENCRYPT|DECRYPT|CIPHER|PRIV|PRIVATE)_?(?:KEY|SECRET|PRIV|D|N)\s*[:=]\s*['"`](?!<REDACTED|\{\{|example|dummy|test|placeholder)[A-Za-z0-9+/=_-]{16,}['"`]"""
-        ),
-    ),
-]
+# 复用唯一真源隐私规则表（.github/scripts/privacy_rules.py），杜绝多套扫描器漂移
+PRIVACY_PATTERNS: list[tuple[str, re.Pattern[str]]] = list(SHARED_SECRET_PATTERNS)
 
 # 公开侧第二道防线：与 intent/invariants.yaml 同步的金融/支付/身份认证 never_mitm 禁区 + 禁止宽通配符
 NEVER_MITM_PATTERNS: tuple[str, ...] = (
@@ -257,27 +242,35 @@ def split_sections(path: Path) -> tuple[list[str], dict[str, list[str]]]:
     return order, secs
 
 
-def cmd_check() -> None:
-    # 1. Privacy & secret scan on public tree (skip this script itself which holds regex patterns)
-    self_path = Path(__file__).resolve()
-    scan_targets: list[Path] = []
-    for fn in PUBLIC_SCAN_FILES:
-        p = ROOT / fn
-        if p.is_file():
-            scan_targets.append(p)
-    for d in PUBLIC_SCAN_DIRS:
-        dp = ROOT / d
-        if dp.is_dir():
-            scan_targets.extend(p for p in dp.rglob("*") if p.is_file() and p.resolve() != self_path)
-
-    for fp in sorted(scan_targets):
-        try:
-            text = fp.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
+def _iter_public_scan_targets() -> list[Path]:
+    """扫描公开仓全树文件（不按硬编码目录清单白名单漏扫顶层/新增目录，且绝不因非 UTF-8 跳过）。"""
+    targets: list[Path] = []
+    for p in sorted(ROOT.rglob("*")):
+        if p.is_symlink() or not p.is_file():
             continue
-        for label, pat in PRIVACY_PATTERNS:
-            if pat.search(text):
-                fail(f"Privacy leak [{label}] detected in {fp.relative_to(ROOT).as_posix()}")
+        rel = p.relative_to(ROOT)
+        if any(part in PUBLIC_SCAN_EXCLUDE_DIRS for part in rel.parts[:-1]):
+            continue
+        rel_posix = rel.as_posix()
+        if rel_posix in SELF_PATTERN_FILES:
+            continue
+        targets.append(p)
+    return targets
+
+
+def cmd_check() -> None:
+    # 1. Privacy & secret scan on full public tree (using shared SSOT secret_patterns + lossy decode)
+    scan_targets = _iter_public_scan_targets()
+
+    for fp in scan_targets:
+        text = read_text_lossy(fp)
+        if text is None:
+            continue
+        rel_posix = fp.relative_to(ROOT).as_posix()
+        hits = scan_text_lines(rel_posix, text)
+        if hits:
+            h = hits[0]
+            fail(f"Privacy leak [{h['rule']}] detected in {h['file']}:{h['line']}")
 
     # 2. Rule source lint, deduplication, mutex (forum-direct vs forum-proxy), and exact sync check
     rule_sets: dict[str, set[str]] = {}
